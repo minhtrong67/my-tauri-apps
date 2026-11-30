@@ -1,79 +1,137 @@
 <div align="center">
 
-<img src="src-tauri/icons/icon.png" width="120" alt="Fluent Note">
+<img src="src-tauri/icons/icon.png" width="112" alt="Logo Fluent Note">
 
 # Fluent Note
 
-**Ứng dụng ghi chú nhanh, nhiều tab, theo phong cách Microsoft Fluent Design.**
-Nhiều thẻ · Tìm & thay thế · Bảng lệnh · Giao diện tuỳ chỉnh · Tiếng Anh & Tiếng Việt
+**Ứng dụng ghi chú nhanh, nhiều thẻ cho Windows, thiết kế theo Microsoft Fluent.**
 
-[English](README.md)
+[![Nền tảng](https://img.shields.io/badge/n%E1%BB%81n%20t%E1%BA%A3ng-Windows%2010%20%7C%2011-0078D4?logo=windows&logoColor=white)](#cài-đặt)
+[![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![Giấy phép: MIT](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-green)](LICENSE)
+
+[English](README.md) · Tiếng Việt
+
+<img src="screenshots/editor-light.png" width="860" alt="Fluent Note với chất liệu Mica">
 
 </div>
 
----
+## Điểm nổi bật
 
-## Giới thiệu
+- **Giống ứng dụng Windows 11** – điều khiển Fluent 2, Segoe UI Variable, icon Fluent, chuyển động mượt.
+- **Năm chất liệu cửa sổ** – Mica, Mica Alt, Acrylic, Frosted Glass và Liquid Glass.
+- **Dành cho việc viết** – nhiều thẻ, tìm & thay thế (regex), số dòng, xuống dòng tự động, chế độ tập trung, thu phóng.
+- **An toàn** – tự lưu, khôi phục nội dung chưa lưu sau khi khởi động lại, phát hiện tệp bị chương trình khác sửa.
+- **Ngôn ngữ và màu của bạn** – Tiếng Anh, Tiếng Việt (hoặc theo hệ thống), 11 màu nhấn, hoặc tự theo màu Windows.
+- **Nhẹ** – lõi Rust gọn; giao diện chỉ animate `opacity` và `transform`.
 
-Fluent Note là ứng dụng ghi chú gọn nhẹ cho máy tính, xây dựng bằng **Tauri**, **React** và **TypeScript**. Mở lên là chạy, không vướng tay và mang giao diện Windows 11 (Microsoft Fluent 2): nền Mica gốc, nút bo 4 px, ô nhập có gạch nhấn dưới, menu acrylic, đổ bóng Fluent, chuyển động nhẹ nhàng và màu nhấn tuỳ chọn.
+## Ảnh chụp
 
-Dự án thuộc bộ sưu tập mã nguồn mở [my-tauri-apps](https://github.com/minhtrong67/my-tauri-apps).
+| Sáng | Tối |
+| :---: | :---: |
+| <img src="screenshots/editor-light.png" alt="Giao diện sáng"> | <img src="screenshots/editor-dark.png" alt="Giao diện tối với Liquid Glass"> |
+| **Cài đặt** | **Thẻ bên (kéo đổi độ rộng)** |
+| <img src="screenshots/settings.png" alt="Cài đặt"> | <img src="screenshots/side-tabs.png" alt="Bố cục thẻ bên"> |
 
-## Ảnh màn hình
+<details>
+<summary><b>Hiệu ứng cửa sổ</b></summary>
 
-| | |
-|---|---|
-| ![Soạn thảo](screenshots/image01.png) | ![Tìm và thay thế](screenshots/image02.png) |
-| ![Cài đặt](screenshots/image03.png) | ![Bảng lệnh](screenshots/image04.png) |
+<img src="screenshots/window-effects.png" alt="Năm hiệu ứng cửa sổ">
+
+*Chụp trên hình nền mẫu để thấy mỗi chất liệu cho nền màn hình lộ ra thế nào.*
+
+| Hiệu ứng | Diện mạo |
+| --- | --- |
+| **Mica** (mặc định) | Nội dung đặc trên chất liệu nhẹ nhuốm màu hình nền. |
+| **Mica Alt** | Mica với thanh tiêu đề tối và dịu hơn. |
+| **Acrylic** | Bề mặt mờ, trong suốt. |
+| **Frosted Glass** | Kính mờ nhạt, viền phủ sương trắng. |
+| **Liquid Glass** | Kính trong, viền sáng bóng, bo góc lớn. |
+
+Mica và Mica Alt cần Windows 11. Hệ thống khác dùng nền đặc.
+
+</details>
 
 ## Tính năng
 
-- **Thẻ nhớ phiên làm việc** – kéo thả sắp xếp, nhấn chuột giữa để đóng, thẻ ngang hoặc dọc; tự khôi phục tệp đang mở, vị trí con trỏ, vị trí cuộn và cả nội dung chưa lưu.
-- **Tìm & thay thế** – tô sáng trực tiếp, phân biệt hoa thường, cả từ, biểu thức chính quy, bộ đếm kết quả, thay tất cả.
-- **Bảng lệnh** – `Ctrl+Shift+P` chạy mọi thao tác theo tên.
-- **Bảng mã & lưu an toàn** – UTF-8 (có/không BOM), UTF-16, Windows-125x, Shift-JIS, GBK…; đổi kiểu xuống dòng LF/CRLF; lưu nguyên tử; cảnh báo khi tệp bị đổi trên ổ đĩa.
-- **Tiện ích soạn thảo** – đi tới dòng, nhân đôi/xoá dòng, chữ hoa/thường, chèn giờ/ngày, thu phóng bằng `Ctrl+Cuộn`, tự xuống dòng, chế độ tập trung, toàn màn hình, in.
-- **Tự động lưu** cho tệp đã có tên, tự khôi phục phiên làm việc và **thư mục lưu mặc định** tuỳ chỉnh.
-- **Cài đặt** – sáng / tối / hệ thống, 10 màu nhấn kiểu Windows và bộ chọn màu tuỳ ý, 14 phông chữ (System UI, Google Sans Flex, Roboto Flex, Roboto, Arial, Inter, Be Vietnam Pro, Open Sans, Noto Sans, Source Sans 3, Lora, JetBrains Mono, Cascadia Code, Consolas), hiển thị số dòng, hiệu ứng cửa sổ (Mica / Acrylic / Mica Alt), cỡ chữ Nhỏ / Vừa / Lớn, tiếng Anh và tiếng Việt, cách cửa sổ mở (ghi nhớ kích thước hoặc luôn phóng to tối đa).
-- **Cảm giác Windows 11** – thanh tiêu đề tích hợp với nút cửa sổ (hoặc thanh gốc), màu nhấn theo Windows, menu chuột phải kiểu Fluent trong vùng soạn thảo và trên tab, ghim tab, điều hướng menu bằng phím Alt, bấm hoặc kéo trên số dòng để chọn dòng.
-- **Phiên làm việc an toàn hơn** – các tab đang mở và bản nháp chưa lưu được lưu thành tệp trong thư mục dữ liệu của app (không bị giới hạn dung lượng trình duyệt). Cài đặt có thể tìm kiếm, xuất và nhập.
-- **Trải nghiệm trau chuốt** – tooltip và dropdown tự thiết kế, toast 4 loại (thông tin, thành công, cảnh báo, lỗi), nút hành động luôn có icon + nhãn + màu, nút lên đầu trang, kéo thả tệp, chỉ chạy một cửa sổ.
+| | |
+| --- | --- |
+| **Thẻ** | Bố cục trên hoặc bên (thanh bên kéo đổi độ rộng), kéo để sắp xếp, ghim thẻ, menu chuột phải. |
+| **Soạn thảo** | Tìm & thay thế regex, đến dòng, nhân đôi/xoá dòng, chèn giờ & ngày, kiểm tra chính tả. |
+| **Tệp** | Nhận diện bảng mã (UTF-8, UTF-16, bảng mã Windows), CRLF/LF, kéo thả, tệp gần đây. |
+| **Phiên làm việc** | Thẻ đang mở và bản nháp chưa lưu được lưu ra tệp và khôi phục khi mở lại. |
+| **Cửa sổ** | Nhớ kích thước và vị trí, hoặc luôn mở phóng to. Thanh tiêu đề tích hợp hoặc chuẩn. |
+| **Cài đặt** | Có tìm kiếm, xuất và nhập. Nhấn `Ctrl+,`. |
+| **Bảng lệnh** | Mọi lệnh ở một nơi: `Ctrl+Shift+P`. |
+
+## Phím tắt
+
+| Thao tác | Phím | Thao tác | Phím |
+| --- | --- | --- | --- |
+| Thẻ mới | `Ctrl+N` | Tìm / Thay thế | `Ctrl+F` / `Ctrl+H` |
+| Mở | `Ctrl+O` | Tìm tiếp / trước | `F3` / `Shift+F3` |
+| Lưu / Lưu thành | `Ctrl+S` / `Ctrl+Shift+S` | Đến dòng | `Ctrl+G` |
+| Đóng thẻ | `Ctrl+W` | Nhân đôi / xoá dòng | `Ctrl+Shift+D` / `Ctrl+Shift+K` |
+| Thẻ sau / trước | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Tự động xuống dòng | `Alt+Z` |
+| Bảng lệnh | `Ctrl+Shift+P` | Phóng to / thu nhỏ / đặt lại | `Ctrl++` / `Ctrl+-` / `Ctrl+0` |
+| Cài đặt | `Ctrl+,` | Chế độ tập trung / Toàn màn hình | `Ctrl+Shift+Enter` / `F11` |
+
+Nhấn `Alt` để mở thanh menu, rồi dùng phím mũi tên.
 
 ## Cài đặt
 
-1. Tạo bộ cài (xem mục [Build](#build)) hoặc tải từ trang releases của bạn.
-2. Chạy bộ cài (cài cho người dùng hiện tại, không cần quyền quản trị).
-3. Mở **Fluent Note** từ Start, hoặc nhấn chuột phải vào tệp văn bản và chọn *Open with*.
+1. [Tạo bộ cài](#build) (hoặc dùng bộ cài từ trang releases của bạn).
+2. Chạy **Fluent Note_x.y.z_x64-setup.exe**.
 
-> Yêu cầu Windows 10 / 11 (64-bit). Trên Windows 11 cửa sổ dùng chất liệu **Mica** gốc; Windows 10 tự chuyển sang nền đặc kiểu Fluent.
-
-## Công nghệ
-
-Tauri 2 (Rust) · React 18 · TypeScript · Vite · Tailwind CSS 4 · Zustand · Fluent System Icons · phông Google Sans Flex, Roboto Flex, Roboto, Inter, Be Vietnam Pro, Open Sans, Noto Sans, Source Sans 3, Lora, JetBrains Mono (kèm sẵn, dùng offline).
-
-## Phát triển
-
-```bash
-pnpm install     # cài thư viện
-pnpm dev     # chạy ứng dụng desktop (hot reload)
-```
-
-Thêm: `pnpm web:dev` (chỉ giao diện trên trình duyệt), `pnpm icons` (tạo lại toàn bộ icon).
+Yêu cầu Windows 10 hoặc 11 (64-bit) và WebView2 runtime (Windows 11 đã có sẵn).
 
 ## Build
 
+Cần: [Node.js 20+](https://nodejs.org), [pnpm](https://pnpm.io), [Rust](https://rustup.rs) và
+[các yêu cầu của Tauri trên Windows](https://tauri.app/start/prerequisites/).
+
 ```bash
-pnpm build
+pnpm install        # cài thư viện
+pnpm dev            # chạy ứng dụng desktop (hot reload)
+pnpm build          # tạo bộ cài trong src-tauri/target/release/bundle
 ```
 
-Bộ cài nằm ở `target/release/bundle/`.
+Thêm: `pnpm web:dev` (chỉ giao diện trên trình duyệt) và `pnpm icons` (tạo lại toàn bộ icon, cần Python + Pillow).
 
 ## Cấu trúc dự án
 
-Xem sơ đồ trong [README.md](README.md#project-structure).
+```text
+fluent-note
+├─ app/                    Giao diện React
+│  └─ src/
+│     ├─ components/       Soạn thảo, thẻ, cài đặt, hộp thoại, thành phần UI
+│     ├─ lib/              Giao diện, hiệu ứng cửa sổ, lệnh, i18n, phiên
+│     └─ store/            Cài đặt, tài liệu và trạng thái UI (Zustand)
+├─ src-tauri/              Lõi Rust: tệp, bảng mã, hiệu ứng cửa sổ, phiên
+│  └─ icons/               Icon ứng dụng, cài đặt và gỡ cài đặt (.ico, .icns, .png)
+├─ tools/generate_icons.py Vẽ toàn bộ bộ icon bằng code
+└─ screenshots/
+```
+
+## Lưu ý
+
+- **Dữ liệu nằm ở đâu** – cài đặt do web view giữ; thẻ đang mở và bản nháp lưu trong `session.json` ở thư mục dữ liệu của ứng dụng.
+- **Acrylic có thể nặng** khi kéo cửa sổ trên một số bản Windows. Hãy dùng Mica nếu bạn thấy giật.
+- **Tệp rất lớn** – số dòng tự tắt khi vượt vài triệu ký tự để việc gõ luôn tức thì.
+
+## Công nghệ
+
+[Tauri 2](https://tauri.app) (Rust) · [React 18](https://react.dev) · TypeScript · [Vite](https://vite.dev) ·
+[Tailwind CSS 4](https://tailwindcss.com) · [Zustand](https://zustand-demo.pmnd.rs) ·
+[Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) ·
+phông: Google Sans Flex, Roboto Flex, Roboto, Inter, Be Vietnam Pro, Open Sans, Noto Sans, Source Sans 3, Lora, JetBrains Mono (kèm sẵn, dùng offline).
+
+## Ghi công
+
+Tạo bởi [**minhtrong67**](https://github.com/minhtrong67) với sự hỗ trợ của AI (Claude Sonnet 5.5).
+Mã nguồn: [minhtrong67/my-tauri-apps](https://github.com/minhtrong67/my-tauri-apps).
 
 ## Giấy phép
 
-Mã nguồn mở theo [giấy phép MIT](LICENSE).
-
-Tạo bởi **minhtrong67** với sự hỗ trợ của **Claude** · <https://github.com/minhtrong67/my-tauri-apps>
+[MIT](LICENSE) © 2026 minhtrong67

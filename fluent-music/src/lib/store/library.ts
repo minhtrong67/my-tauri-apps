@@ -106,8 +106,7 @@ export const createLibrarySlice = (set: SetFn, get: GetFn, core: Core): LibraryS
         }
         const removed = await pruneMissing();
         const parts = [added && tr('libAdded', { n: added }), !silent && updated && tr('libUpdated', { n: updated }), removed && tr('libRemoved', { n: removed })].filter(Boolean);
-        if (parts.length) get().showToast(`${tr('libraryWord')}: ${parts.join(', ')}`);
-        else if (!silent) get().showToast(tr('libUpToDate'));
+        if (!silent) get().showToast(parts.length ? `${tr('libraryWord')}: ${parts.join(', ')}` : tr('libUpToDate'));
       } finally {
         flags.syncing = false;
         set({ syncing: false });

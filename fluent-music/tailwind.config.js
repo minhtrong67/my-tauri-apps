@@ -49,7 +49,7 @@ export default {
         'label-md': ['12px', { lineHeight: '16px', fontWeight: '600' }],
       },
       // Fluent 2: 4px controls, 8px cards / overlays. Larger legacy steps collapse onto 8px.
-      borderRadius: { lg: '4px', xl: '6px', '2xl': '8px', '3xl': '8px', 'm3-xl': '8px' },
+      borderRadius: { lg: 'var(--r-1)', xl: 'var(--r-2)', '2xl': 'var(--r-3)', '3xl': 'var(--r-3)', 'm3-xl': 'var(--r-3)' },
       transitionDuration: { fast: '83ms', normal: '167ms', slow: '250ms', slower: '333ms' },
       transitionTimingFunction: { emphasized: 'var(--ease-decel)', decel: 'var(--ease-decel)', fluent: 'var(--ease-std)' },
       keyframes: {

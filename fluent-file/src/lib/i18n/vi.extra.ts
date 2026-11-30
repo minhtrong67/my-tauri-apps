@@ -304,4 +304,7 @@ export const viExtra: Record<string, string> = {
   "settings.autoFitCols": "Luôn tự vừa khít các cột",
   "settings.d.autoFitCols": "Giữ mỗi cột vừa đúng nội dung; tắt việc kéo đổi độ rộng cột thủ công",
   "cmd.autoFitAlways": "Luôn tự vừa khít các cột",
+  "drag.items": "{n} mục",
+  "drag.copyTo": "Sao chép vào {target}",
+  "drag.moveTo": "Di chuyển vào {target}",
 };

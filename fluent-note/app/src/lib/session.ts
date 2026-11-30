@@ -27,9 +27,13 @@ interface SessionTab {
   pinned?: boolean;
 }
 
+// Saving the session writes every unsaved draft, so the wait grows with its size: typing in a large
+// document never triggers a multi-megabyte write after every pause. Closing the window always saves at once.
+let lastSize = 0;
+let lastJson = "";
 export const queuePersist = () => {
   clearTimeout(timer);
-  timer = window.setTimeout(persistSession, 400);
+  timer = window.setTimeout(persistSession, Math.min(6000, 400 + lastSize / 1500));
 };
 
 export function persistSession() {
@@ -56,6 +60,9 @@ export function persistSession() {
     }),
   };
   const json = JSON.stringify(data);
+  lastSize = json.length;
+  if (json === lastJson) return; // nothing changed since the last write
+  lastJson = json;
   const warn = () => {
     // could not store the session: unsaved text would be lost on the next launch, so say so (once)
     if (!useUi.getState().draftWarned) {
@@ -78,6 +85,7 @@ export function persistSession() {
 let writing: Promise<void> = Promise.resolve();
 
 export const clearSession = () => {
+  lastJson = "";
   clearTimeout(timer);
   try {
     localStorage.removeItem(SESSION_KEY);

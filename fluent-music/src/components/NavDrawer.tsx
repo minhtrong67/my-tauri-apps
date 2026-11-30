@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Icon, IconButton, openMenuAt } from './ui';
 import { tr } from '../lib/i18n';
 import { useStore } from '../lib/store';
@@ -5,7 +6,6 @@ import type { View } from '../lib/types';
 
 const getItems = (): { icon: string; label: string; view: View }[] => [
   { icon: 'home', label: tr('navHome'), view: { name: 'home' } },
-  { icon: 'explore', label: tr('navDiscover'), view: { name: 'discover' } },
   { icon: 'music_note', label: tr('navSongs'), view: { name: 'songs' } },
   { icon: 'album', label: tr('navAlbums'), view: { name: 'albums' } },
   { icon: 'person', label: tr('navArtists'), view: { name: 'artists' } },
@@ -13,6 +13,11 @@ const getItems = (): { icon: string; label: string; view: View }[] => [
   { icon: 'history', label: tr('navRecent'), view: { name: 'recent' } },
   { icon: 'bar_chart', label: tr('navStats'), view: { name: 'stats' } },
 ];
+
+export const NAV_MIN = 200;
+export const NAV_MAX = 360;
+export const NAV_DEFAULT = 260;
+const clampNav = (w: number) => Math.min(NAV_MAX, Math.max(NAV_MIN, Math.round(w)));
 
 const activeFor = (v: View, t: View) =>
   v.name === t.name ||
@@ -23,11 +28,36 @@ const activeFor = (v: View, t: View) =>
 export function NavDrawer() {
   const view = useStore((s) => s.view);
   const collapsed = useStore((s) => s.navCollapsed);
+  const savedWidth = useStore((s) => s.navWidth);
+  const [drag, setDrag] = useState<number | null>(null);
+  const start = useRef<{ x: number; w: number } | null>(null);
+  const width = drag ?? savedWidth;
   const playlists = useStore((s) => s.playlists);
   const smartLists = useStore((s) => s.smartLists);
   const nav = useStore((s) => s.nav);
   const toggle = useStore((s) => s.set);
   const st = useStore.getState();
+
+  // drag the right edge to resize (double-click or Home resets); the width is saved when the drag ends
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = { x: e.clientX, w: width };
+    setDrag(width);
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (start.current) setDrag(clampNav(start.current.w + e.clientX - start.current.x));
+  };
+  const onUp = () => {
+    if (start.current && drag !== null) toggle({ navWidth: drag });
+    start.current = null;
+    setDrag(null);
+  };
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+    if (step) { e.preventDefault(); toggle({ navWidth: clampNav(width + step) }); }
+    else if (e.key === 'Home') { e.preventDefault(); toggle({ navWidth: NAV_DEFAULT }); }
+  };
 
   const item = (icon: string, label: string, active: boolean, onClick: () => void, extra?: React.ReactNode, onContext?: (e: React.MouseEvent) => void) => (
     <button
@@ -41,7 +71,10 @@ export function NavDrawer() {
   );
 
   return (
-    <nav aria-label="Navigation" className={`${collapsed ? 'w-14' : 'w-[260px]'} shrink-0 flex flex-col px-2 pb-2 transition-[width] duration-slow ease-decel`}>
+    <nav
+      aria-label="Navigation" style={collapsed ? undefined : { width }}
+      className={`app-nav ${collapsed ? 'w-14' : ''} relative shrink-0 flex flex-col px-2 pb-2 ${drag === null ? 'transition-[width] duration-slow ease-decel' : ''}`}
+    >
       <div className="mb-1"><IconButton icon="menu" size="md" title={tr('toggleNav')} onClick={() => toggle({ navCollapsed: !collapsed })} /></div>
       <div className="space-y-0.5">{getItems().map((i) => item(i.icon, i.label, activeFor(view, i.view), () => nav(i.view)))}</div>
       <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between pl-3'} mt-3 mb-1`}>
@@ -61,6 +94,15 @@ export function NavDrawer() {
         )}
       </div>
       <div className="pt-1">{item('settings', tr('navSettings'), view.name === 'settings', () => nav({ name: 'settings' }))}</div>
+      {!collapsed && (
+        <div
+          role="separator" aria-orientation="vertical" aria-label={tr('resizeNav')} aria-valuemin={NAV_MIN} aria-valuemax={NAV_MAX} aria-valuenow={width} tabIndex={0}
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={() => toggle({ navWidth: NAV_DEFAULT })} onKeyDown={onKey}
+          className="group absolute top-0 -right-1.5 bottom-0 w-3 z-10 cursor-col-resize flex justify-center touch-none outline-none"
+        >
+          <span className={`h-full w-[3px] rounded-full transition-colors duration-fast ${drag !== null ? 'bg-primary' : 'group-hover:bg-primary/60 group-focus-visible:bg-primary/60'}`} />
+        </div>
+      )}
     </nav>
   );
 }

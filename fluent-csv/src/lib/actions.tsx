@@ -168,13 +168,19 @@ export function applySetting<K extends keyof Settings>(key: K, value: Settings[K
   saveSettings();
   switch (key) {
     case 'theme': TH.applyTheme(); break;
-    case 'accent': TH.applyAccent(); break;
+    case 'accent': case 'accentAuto': TH.applyAccent(); if (key === 'accentAuto' && value) TH.refreshSystemAccent(); break;
     case 'material': TH.applyMaterial(); break;
     case 'anim': case 'zebra': case 'gridLines': TH.applyAppearance(); break;
-    case 'font': case 'fontSize': TH.applyTypography(); break;
+    case 'fontSize': TH.applyTypography(); break;
     case 'lang': setLang(app.settings.lang); break;
     case 'windowMode': TH.applyWindowMode(); break;
   }
+}
+
+/** Picks a fixed accent colour (turns "Automatic" off). */
+export function setAccent(hex: string) {
+  app.settings.accent = hex; app.settings.accentAuto = false;
+  saveSettings(); TH.applyAccent();
 }
 
 export function resetSettings() {
@@ -183,6 +189,8 @@ export function resetSettings() {
   saveSettings();
   setLang(app.settings.lang);
   TH.applyAppearance();
+  TH.refreshSystemAccent();
+  TH.applyWindowMode();
 }
 
 export function cycleTheme() { applySetting('theme', { system: 'light', light: 'dark', dark: 'system' }[app.settings.theme] as Settings['theme']); }

@@ -202,6 +202,31 @@ input:focus-visible, textarea:focus-visible { outline: none; }
   -webkit-backdrop-filter: blur(30px) saturate(1.25); backdrop-filter: blur(30px) saturate(1.25);
 }
 
+/* ---------- Window effects (native backdrop active) ---------- */
+.fl-header { background: var(--fl-header-bg, transparent); }
+:root[data-mica] .fl-main {
+  box-shadow: inset 0 1px 0 var(--fl-edge-hi, transparent), inset 0 -1px 0 var(--fl-edge-lo, transparent), var(--fl-layer-shadow, none);
+}
+:root[data-mica] [role="dialog"] { box-shadow: inset 0 1px 0 var(--fl-edge-hi, transparent), var(--fl-shadow-28); }
+:root[data-effect="frosted"] [role="dialog"], :root[data-effect="liquid"] [role="dialog"] {
+  -webkit-backdrop-filter: blur(var(--fl-blur)) saturate(var(--fl-sat)); backdrop-filter: blur(var(--fl-blur)) saturate(var(--fl-sat));
+}
+:root[data-effect="frosted"] .fl-flyout, :root[data-effect="liquid"] .fl-flyout {
+  -webkit-backdrop-filter: blur(var(--fl-blur)) saturate(var(--fl-sat)); backdrop-filter: blur(var(--fl-blur)) saturate(var(--fl-sat));
+  box-shadow: inset 0 1px 0 var(--fl-edge-hi), var(--fl-shadow-16);
+}
+/* line numbers sit on the translucent layer: no second background, or they would look lighter */
+:root[data-effect="acrylic"] .gutter, :root[data-effect="frosted"] .gutter, :root[data-effect="liquid"] .gutter { background: transparent; }
+/* Liquid Glass: deeper corners all around */
+:root[data-effect="liquid"] .fl-main-v { border-radius: 20px; }
+:root[data-effect="liquid"] .fl-main-h { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+:root[data-effect="liquid"] [role="dialog"] { border-radius: 20px; }
+:root[data-effect="liquid"] .fl-flyout { border-radius: 14px; }
+:root[data-effect="liquid"] .btn, :root[data-effect="liquid"] .fl-ctl, :root[data-effect="liquid"] .fl-field { border-radius: 8px; }
+:root[data-effect="liquid"] .fl-card { border-radius: 10px; }
+/* Frosted Glass: slightly softer corners */
+:root[data-effect="frosted"] [role="dialog"] { border-radius: 12px; }
+
 /* ---------- Editor ---------- */
 .editor-text {
   font-family: var(--app-font); font-size: var(--editor-size); line-height: 1.5; tab-size: 4; letter-spacing: 0;
@@ -247,19 +272,19 @@ textarea.editor-text:not([wrap="off"]) { overflow-x: hidden; }
 @keyframes fl-pill-in { from { transform: translateY(-50%) scaleY(0.25); opacity: 0; } to { transform: translateY(-50%) scaleY(1); opacity: 1; } }
 @keyframes progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
-.anim-fade-in { animation: fl-fade-in 200ms var(--ease-decel) both; }
+.anim-fade-in { animation: fl-fade-in 200ms var(--ease-decel) backwards; }
 .anim-fade-out { animation: fl-fade-out 140ms var(--ease-accel) both; }
-.anim-pop-in { animation: fl-dialog-in 320ms var(--ease-decel) both; }
+.anim-pop-in { animation: fl-dialog-in 320ms var(--ease-decel) backwards; }
 .anim-pop-out { animation: fl-dialog-out 150ms var(--ease-accel) both; }
-.anim-menu-in { animation: fl-menu-in 220ms var(--ease-decel) both; transform-origin: top center; }
+.anim-menu-in { animation: fl-menu-in 220ms var(--ease-decel) backwards; transform-origin: top center; }
 .anim-menu-in[data-up="true"] { animation-name: fl-menu-in-up; transform-origin: bottom center; }
-.anim-slide-up { animation: fl-toast-in 320ms var(--ease-decel) both; }
-.anim-slide-down { animation: fl-bar-in 240ms var(--ease-decel) both; }
-.anim-tab-in { animation: fl-tab-in 220ms var(--ease-decel) both; }
-.anim-page-in { animation: fl-page-in 320ms var(--ease-decel) both; }
+.anim-slide-up { animation: fl-toast-in 320ms var(--ease-decel) backwards; }
+.anim-slide-down { animation: fl-bar-in 240ms var(--ease-decel) backwards; }
+.anim-tab-in { animation: fl-tab-in 220ms var(--ease-decel) backwards; }
+.anim-page-in { animation: fl-page-in 320ms var(--ease-decel) backwards; }
 .anim-toast-out { animation: fl-toast-out 160ms var(--ease-accel) both; }
 /* children of a page appear one after another */
-.stagger > * { animation: fl-page-in 260ms var(--ease-decel) both; }
+.stagger > * { animation: fl-page-in 260ms var(--ease-decel) backwards; }
 .stagger > *:nth-child(2) { animation-delay: 20ms; }
 .stagger > *:nth-child(3) { animation-delay: 40ms; }
 .stagger > *:nth-child(4) { animation-delay: 60ms; }

@@ -6,7 +6,7 @@ import * as O from './lib/ops';
 import * as A from './lib/actions';
 import * as TH from './lib/theme';
 import { win, onFiles, onDragDrop, inTauri } from './lib/tauri';
-import { hasModal, menuOpen, toast } from './lib/overlay';
+import { hasModal, menuOpen } from './lib/overlay';
 import { listDrafts, clearDrafts, draftToDoc, startRecovery } from './lib/recovery';
 import { t } from './lib/i18n';
 import { Titlebar } from './components/Titlebar';
@@ -26,9 +26,12 @@ export function App() {
     if (booted.current) return;
     booted.current = true;
     (async () => {
-      // Show the window first so nothing (a dialog, a failed call) can leave it hidden.
+      // Resolve the Windows accent and the window effect first, then show the window, so nothing flashes.
+      // Nothing here can leave the window hidden (Rust also shows it after 3 s).
+      try { await Promise.race([TH.refreshSystemAccent(), new Promise(r => setTimeout(r, 600))]); } catch { /* ignore */ }
+      try { await Promise.race([TH.themeReady, new Promise(r => setTimeout(r, 1200))]); } catch { /* ignore */ }
       try { await TH.applyWindowMode(); } catch { /* ignore */ }
-      try { await TH.applyMaterial(); } catch { /* ignore */ }
+      try { await TH.keepOnScreen(); } catch { /* ignore */ }
       try { await win?.show(); await win?.setFocus(); } catch { /* ignore */ }
       document.documentElement.classList.add('ready');
       try {
@@ -110,9 +113,6 @@ export function App() {
     document.title = title;
     try { win?.setTitle(title); } catch { /* ignore */ }
   }, [d, d?.dirty, d?.name]);
-
-  // theme-color / html lang follow the settings
-  useEffect(() => { TH.applyAppearance(); }, [app.settings.accent, app.settings.material, app.settings.font, app.settings.fontSize, app.settings.anim]);
 
   return (
     <div className="flex h-full flex-col text-fg">

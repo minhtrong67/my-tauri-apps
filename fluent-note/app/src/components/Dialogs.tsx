@@ -1,46 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, X, Search, Github, Heart, Sparkles, Info, Check } from "./ui/icons";
+import { ArrowDownToLine, X, Search, Check } from "./ui/icons";
 import { Dialog } from "./ui/Dialog";
 import { Button } from "./ui/Button";
-import { Logo } from "./AppBar";
 import { useUi, resolveConfirm } from "../store/ui";
 import { useSettings } from "../store/settings";
 import { commands, type Command, type Group } from "../lib/commands";
 import { goToLine, lineCount } from "../lib/editorOps";
 import { activeEditor } from "../lib/editors";
-import { openUrl } from "../lib/tauri";
 import { useT } from "../lib/i18n";
 import { cn } from "../lib/utils";
-
-export const REPO_URL = "https://github.com/minhtrong67/my-tauri-apps";
-
-/** Author credit (always the last thing in Settings, also shown in About). */
-export function CreditCard({ compact }: { compact?: boolean }) {
-  const t = useT();
-  return (
-    <div className="fl-card flex w-full items-center gap-3 px-4 py-3">
-      <Heart size={18} strokeWidth={1.6} className="flex-none text-brand" aria-hidden />
-      <p className="min-w-0 flex-1 text-sm leading-snug text-fg2">
-        {t("credit.by")} <strong className="font-semibold text-fg">minhtrong67</strong>{" "}
-        {t("credit.with")}{" "}
-        <strong className="inline-flex items-center gap-1 font-semibold text-fg">
-          <Sparkles size={12} strokeWidth={1.8} /> Claude
-        </strong>
-      </p>
-      {!compact && (
-        <button
-          type="button"
-          data-tip={t("credit.open")}
-          aria-label={t("credit.open")}
-          onClick={() => void openUrl(REPO_URL)}
-          className="icon-btn"
-        >
-          <Github size={17} strokeWidth={1.6} />
-        </button>
-      )}
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------------- Confirm */
 export function ConfirmDialog() {
@@ -117,41 +85,6 @@ export function GotoDialog() {
           />
         </div>
         <p className="mt-2 text-xs text-fg2">{t("goto.hint", { n: total })}</p>
-      </div>
-    </Dialog>
-  );
-}
-
-/* ------------------------------------------------------------------ About */
-export function AboutDialog() {
-  const t = useT();
-  const open = useUi((s) => s.aboutOpen);
-  const close = () => useUi.setState({ aboutOpen: false });
-  return (
-    <Dialog
-      open={open}
-      onClose={close}
-      title={t("about.title")}
-      icon={Info}
-      size="md"
-      footer={
-        <>
-          <Button tone="neutral" icon={Github} onClick={() => void openUrl(REPO_URL)}>GitHub</Button>
-          <Button tone="primary" icon={Check} onClick={close} data-autofocus>{t("common.close")}</Button>
-        </>
-      }
-    >
-      <div className="px-6 pb-6">
-        <div className="flex items-center gap-4 pb-5">
-          <Logo size={56} />
-          <div className="min-w-0">
-            <h3 className="text-xl font-semibold leading-7">{t("app.name")}</h3>
-            <p className="text-sm text-fg2">{t("about.version")} {__APP_VERSION__}</p>
-          </div>
-        </div>
-        <p className="selectable pb-4 text-sm leading-5">{t("about.desc")}</p>
-        <CreditCard compact />
-        <p className="mt-3 text-xs text-fg2">{t("about.ai")}</p>
       </div>
     </Dialog>
   );

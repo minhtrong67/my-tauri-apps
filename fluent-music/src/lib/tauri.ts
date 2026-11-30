@@ -22,6 +22,8 @@ export const readLyrics = (path: string) => invoke<string | null>('read_lyrics',
 export interface LoadedState { data: string | null; recovered: boolean }
 export const loadState = (name: 'library' | 'user') => invoke<LoadedState>('load_state', { name });
 export const getBackupDir = () => invoke<string | null>('get_backup_dir');
+export const openUrl = (url: string) => invoke<void>('open_url', { url });
+export const systemAccent = () => invoke<string | null>('system_accent');
 export const openFolder = (path: string) => invoke<void>('open_folder', { path });
 export const saveState = (name: 'library' | 'user', data: string) => invoke<void>('save_state', { name, data });
 export const getCoverDir = () => invoke<string | null>('get_cover_dir');
@@ -60,7 +62,7 @@ export const setStartMode = (mode: 'remember' | 'maximized') => invoke<void>('se
 export const appReady = () => invoke<void>('app_ready').catch(() => undefined);
 /** Windows material behind the window. Resolves with the material actually applied ("none" = unsupported → solid colours). */
 export const setBackdrop = (kind: string, dark: boolean) => invoke<string>('set_backdrop', { kind, dark }).catch(() => 'none');
-export interface BackdropSupport { build: number; mica: boolean; micaAlt: boolean; acrylic: boolean }
+export interface BackdropSupport { build: number; mica: boolean; micaAlt: boolean; acrylic: boolean; blur: boolean }
 export const backdropSupport = () => invoke<BackdropSupport>('backdrop_support').catch(() => null);
 export const setTrayLabels = (labels: string[]) => invoke<void>('set_tray_labels', { labels }).catch(() => undefined);
 
@@ -84,29 +86,3 @@ export const fetchLyricsOnline = (title: string, artist: string, album: string, 
   invoke<OnlineLyrics | null>('fetch_lyrics_online', { title, artist, album, duration });
 
 
-// ---------- online music ----------
-export interface OnlineTrack {
-  source: 'youtube';
-  id: string;
-  title: string;
-  artist: string;
-  album: string;
-  duration: number;
-  coverUrl: string;
-}
-export interface YtdlpStatus { installed: boolean; path: string; version: string; managed: boolean; runtime: string }
-export interface OnlineProgress { stage: 'checksum' | 'ytdlp' | 'runtime'; done: number; total: number }
-
-export const onlineSearch = (query: string, limit = 20) => invoke<OnlineTrack[]>('online_search', { query, limit });
-export const onlineResolve = (id: string, fresh = false) => invoke<{ url: string }>('online_resolve', { id, fresh });
-/** cover bytes fetched by the backend (the web view cannot read pixels of a cross-origin image) */
-export const onlineImage = (url: string) => invoke<ArrayBuffer>('online_image', { url });
-export const ytdlpConfigure = (path: string) => invoke<YtdlpStatus>('online_ytdlp_configure', { path });
-export const onlinePin = (ids: string[]) => invoke<void>('online_pin', { ids });
-export const onlineDiag = () => invoke<string>('online_diag');
-export const ytdlpStatus = () => invoke<YtdlpStatus>('online_ytdlp_status');
-export const ytdlpInstall = (runtime: boolean) => invoke<YtdlpStatus>('online_ytdlp_install', { runtime });
-export const ytdlpRemove = () => invoke<YtdlpStatus>('online_ytdlp_remove');
-export const lyricsCacheGet = (key: string) => invoke<string | null>('lyrics_cache_get', { key });
-export const lyricsCachePut = (key: string, data: string) => invoke<void>('lyrics_cache_put', { key, data });
-export const lyricsCacheClear = () => invoke<number>('lyrics_cache_clear');

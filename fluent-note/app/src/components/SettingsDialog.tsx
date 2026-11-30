@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import {
   Settings, Palette, PenLine, AppWindow, Sun, Moon, Monitor, Languages, Type, PanelTop, PanelLeft, WrapText,
   PanelBottom, SpellCheck, History, Save, Check, RotateCcw, Pipette, Move, LineNumbers, Blur, Maximize2, Brush, LayoutPanelTop, CaseSensitive,
-  TriangleAlert, FolderOpen, FolderCog, Search, Download, Upload, type IconType,
+  TriangleAlert, FolderOpen, FolderCog, Search, Download, Upload, Person, Sparkles, Github, Info, type IconType,
 } from "./ui/icons";
 import { Dialog } from "./ui/Dialog";
 import { Button } from "./ui/Button";
@@ -10,11 +10,14 @@ import { Select } from "./ui/Popover";
 import { Segmented, Switch, ScrollArea } from "./ui/Controls";
 import { useSettings, sanitize, type Settings as S } from "../store/settings";
 import { useUi, confirmDialog, toast, type SettingsTab } from "../store/ui";
-import { isTauri, pickFiles, pickFolder, pickSavePath, readTextFile, writeTextFile } from "../lib/tauri";
+import { isTauri, openUrl, pickFiles, pickFolder, pickSavePath, readTextFile, writeTextFile } from "../lib/tauri";
 import { PRESETS, isHex } from "../lib/theme";
 import { FONTS } from "../lib/fonts";
 import { useT } from "../lib/i18n";
 import { cn } from "../lib/utils";
+import { Logo } from "./AppBar";
+import { EffectPicker } from "./EffectPicker";
+import { AUTHOR, AUTHOR_URL, AI_NAME } from "../lib/links";
 import { X } from "./ui/icons";
 
 /* ---- search: while a query is typed, every page is shown and only matching cards stay visible ---- */
@@ -86,7 +89,7 @@ export function SettingsDialog() {
   useEffect(() => {
     setNoMatch(!!q && pages.current?.children.length === 0);
   });
-  const show = (id: SettingsTab) => (q ? id !== "reset" : tab === id);
+  const show = (id: SettingsTab) => (q ? true : tab === id);
   const sysAccent = useUi((u) => u.systemAccent);
   const useSystem = st.systemAccent && !!sysAccent;
   const isPreset = useSystem || PRESETS.some((p) => p.hex.toLowerCase() === st.seed.toLowerCase());
@@ -104,7 +107,6 @@ export function SettingsDialog() {
     });
     if (r === "reset") {
       st.reset();
-      toast.success(t("msg.settingsReset"));
     }
   };
 
@@ -140,7 +142,6 @@ export function SettingsDialog() {
       const dir = await pickFolder(st.saveDir);
       if (dir) {
         set({ saveDir: dir });
-        toast.success(t("msg.saveDirSet"));
       }
     } catch (e) {
       toast.error(String(e));
@@ -152,6 +153,7 @@ export function SettingsDialog() {
     { id: "editor", label: t("settings.editor"), icon: PenLine },
     { id: "window", label: t("settings.window"), icon: AppWindow },
     { id: "reset", label: t("settings.resetTab"), icon: RotateCcw },
+    { id: "about", label: t("settings.about"), icon: Info },
   ];
 
   return (
@@ -214,24 +216,17 @@ export function SettingsDialog() {
               </Row>
 
               <Row icon={Brush} title={t("settings.color")} desc={t("settings.d.color")} stack>
-                <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t("settings.color")}>
-                  {sysAccent && (
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={useSystem}
-                      aria-label={t("settings.systemColor")}
-                      data-tip={t("settings.systemColor")}
-                      onClick={() => set({ systemAccent: true })}
-                      className={cn(
-                        "grid h-8 w-8 place-items-center rounded text-white transition-shadow duration-100",
-                        useSystem ? "outline outline-2 outline-offset-2 outline-fg" : "hover:shadow-fl4",
-                      )}
-                      style={{ background: sysAccent }}
-                    >
-                      {useSystem ? <Check size={16} strokeWidth={2.4} /> : <AppWindow size={16} />}
-                    </button>
-                  )}
+                {sysAccent && (
+                  <div className="flex items-center gap-3 rounded border border-stroke bg-recess px-3 py-2">
+                    <span className="h-5 w-5 flex-none rounded-full border border-stroke" style={{ background: sysAccent }} aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm leading-5">{t("settings.autoColor")}</div>
+                      <div className="text-xs leading-4 text-fg2">{t("settings.d.autoColor")}</div>
+                    </div>
+                    <Switch checked={useSystem} onChange={(v) => set({ systemAccent: v })} label={t("settings.autoColor")} />
+                  </div>
+                )}
+                <div className={cn("grid grid-cols-6 gap-2 transition-opacity duration-200", useSystem && "opacity-50")} role="radiogroup" aria-label={t("settings.color")}>
                   {PRESETS.map((p) => {
                     const on = !useSystem && p.hex.toLowerCase() === st.seed.toLowerCase();
                     return (
@@ -244,7 +239,7 @@ export function SettingsDialog() {
                         data-tip={t(p.key)}
                         onClick={() => set({ seed: p.hex, systemAccent: false })}
                         className={cn(
-                          "grid h-8 w-8 place-items-center rounded text-white transition-shadow duration-100",
+                          "grid h-9 w-full place-items-center rounded text-white transition-shadow duration-100",
                           on ? "outline outline-2 outline-offset-2 outline-fg" : "hover:shadow-fl4",
                         )}
                         style={{ background: p.hex }}
@@ -259,7 +254,7 @@ export function SettingsDialog() {
                     aria-label={t("settings.custom")}
                     onClick={() => colorInput.current?.click()}
                     className={cn(
-                      "relative grid h-8 w-8 place-items-center overflow-hidden rounded text-white transition-shadow duration-100",
+                      "relative grid h-9 w-full place-items-center overflow-hidden rounded text-white transition-shadow duration-100",
                       !isPreset ? "outline outline-2 outline-offset-2 outline-fg" : "hover:shadow-fl4",
                     )}
                     style={{ background: isPreset ? "conic-gradient(#f44, #fa0, #ee0, #4c4, #0bf, #64f, #f4a, #f44)" : st.seed }}
@@ -286,6 +281,7 @@ export function SettingsDialog() {
                   options={[
                     { value: "en", label: "English" },
                     { value: "vi", label: "Tiếng Việt" },
+                    { value: "system", label: t("settings.system") },
                   ]}
                 />
               </Row>
@@ -393,16 +389,8 @@ export function SettingsDialog() {
               )}
               {isTauri && (
                 <Row icon={Blur} title={t("settings.effect")} desc={t("settings.d.effect")} stack>
-                  <Segmented
-                    ariaLabel={t("settings.effect")}
-                    value={st.windowEffect}
-                    onChange={(v) => set({ windowEffect: v })}
-                    options={[
-                      { value: "mica", label: t("effect.mica") },
-                      { value: "acrylic", label: t("effect.acrylic") },
-                      { value: "micaAlt", label: t("effect.micaAlt") },
-                    ]}
-                  />
+                  <EffectPicker value={st.windowEffect} onChange={(v) => set({ windowEffect: v })} />
+                  <p className="text-xs text-fg2">{t("effect.d." + st.windowEffect)}</p>
                 </Row>
               )}
             </>
@@ -421,6 +409,26 @@ export function SettingsDialog() {
             <Row icon={RotateCcw} title={t("settings.reset")} desc={t("settings.d.reset")}>
               <Button tone="danger" icon={RotateCcw} small onClick={reset}>{t("reset.confirm")}</Button>
             </Row>
+            </>
+          )}
+
+          {show("about") && (
+            <>
+              {!q && (
+                <div className="flex items-center gap-4 px-1 pb-2 pt-1">
+                  <Logo size={56} />
+                  <div className="min-w-0">
+                    <div className="text-xl font-semibold leading-7">{t("app.name")}</div>
+                    <div className="text-sm text-fg2">{t("about.version")} {__APP_VERSION__}</div>
+                  </div>
+                </div>
+              )}
+              <Row icon={Person} title={t("about.author")} desc={AUTHOR}>
+                <Button tone="neutral" icon={Github} small onClick={() => void openUrl(AUTHOR_URL)}>GitHub</Button>
+              </Row>
+              <Row icon={Sparkles} title={t("about.ai")} desc={AI_NAME}>
+                {null}
+              </Row>
             </>
           )}
         </div>

@@ -22,8 +22,8 @@
   const handlers = {
     load_state: (a) => ({ data: a.name === 'library' ? JSON.stringify({ v: 1, tracks }) : JSON.stringify(user), recovered: false }),
     get_music_dir: () => null, get_launch_args: () => [], scan_paths: () => ({ tracks: [], found: [] }), find_removed: () => [], get_backup_dir: () => null,
-    get_cover: () => null, read_lyrics: () => null, backdrop_support: () => ({ build: 22631, mica: true, micaAlt: true, acrylic: true }),
-    set_backdrop: (a) => a.kind, online_ytdlp_status: () => ({ installed: false, path: '', version: '', managed: false, runtime: '' }),
+    get_cover: () => null, read_lyrics: () => null, backdrop_support: () => ({ build: 22631, mica: true, micaAlt: true, acrylic: true, blur: true }),
+    set_backdrop: (a) => ({ frosted: 'blur', liquid: 'acrylic' })[a.kind] || a.kind, system_accent: () => '#0078D4', open_url: () => null,
     'plugin:window|is_maximized': () => false, 'plugin:event|listen': () => cbId++, 'plugin:event|unlisten': () => null,
   };
   window.__TAURI_INTERNALS__ = {

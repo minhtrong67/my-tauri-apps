@@ -83,7 +83,7 @@ export const commands: Command[] = [
 
   { id: "palette", label: "toolbar.palette", icon: CommandIcon, group: "app", kbd: "Ctrl+Shift+P", run: () => useUi.setState({ paletteOpen: true }) },
   { id: "settings", label: "toolbar.settings", icon: Settings, group: "app", kbd: "Ctrl+,", run: () => useUi.getState().openSettings() },
-  { id: "about", label: "toolbar.about", icon: Info, group: "app", run: () => useUi.setState({ aboutOpen: true }) },
+  { id: "about", label: "toolbar.about", icon: Info, group: "app", run: () => useUi.getState().openSettings("about") },
   { id: "toggleTheme", label: "toolbar.theme", icon: SunMoon, group: "app", run: toggleTheme },
   { id: "themeLight", label: "settings.light", icon: Sun, group: "app", run: () => s().set({ theme: "light" }) },
   { id: "themeDark", label: "settings.dark", icon: Moon, group: "app", run: () => s().set({ theme: "dark" }) },
@@ -118,7 +118,7 @@ for (const c of commands) {
 /** Returns true when the shortcut was handled. Native editing keys are left to the textarea. */
 export function handleShortcut(e: KeyboardEvent): boolean {
   const ui = useUi.getState();
-  const modal = ui.confirm || ui.settingsOpen || ui.aboutOpen || ui.gotoOpen || ui.paletteOpen;
+  const modal = ui.confirm || ui.settingsOpen || ui.gotoOpen || ui.paletteOpen;
   const combo = eventCombo(e);
   const cmd = table.get(combo);
   if (!cmd) return false;

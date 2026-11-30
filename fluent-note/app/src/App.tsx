@@ -5,7 +5,7 @@ import { TabStrip } from "./components/TabStrip";
 import { Editor } from "./components/Editor";
 import { StatusBar } from "./components/StatusBar";
 import { SettingsDialog } from "./components/SettingsDialog";
-import { AboutDialog, CommandPalette, ConfirmDialog, GotoDialog } from "./components/Dialogs";
+import { CommandPalette, ConfirmDialog, GotoDialog } from "./components/Dialogs";
 import { ToastHost } from "./components/ui/Controls";
 import { TooltipHost } from "./components/ui/Tooltip";
 import { useDocs, docName } from "./store/docs";
@@ -15,12 +15,23 @@ import { handleShortcut } from "./lib/commands";
 import { checkExternalChanges, confirmAllClosed, newTab, openPaths } from "./lib/actions";
 import { markSessionReady, persistSession, restoreSession } from "./lib/session";
 import { scheduleStatus } from "./lib/editorOps";
-import { PhysicalSize, getCurrentWebview, isTauri, listen, startupFiles, win } from "./lib/tauri";
+import { PhysicalPosition, PhysicalSize, availableMonitors, getCurrentWebview, isTauri, listen, startupFiles, win } from "./lib/tauri";
 import { enableWindowEffect } from "./lib/appearance";
 import { ZenTitleBar } from "./components/WindowControls";
 import { ContextMenuHost } from "./components/ContextMenu";
 import { useT, t } from "./lib/i18n";
 import { cn, debounce } from "./lib/utils";
+
+/** True when a window at this place would still be reachable (not left on a monitor that was unplugged). */
+async function isReachable(x: number, y: number, width: number) {
+  try {
+    const monitors = await availableMonitors();
+    if (!monitors.length) return true;
+    return monitors.some((m) => x + width > m.position.x + 120 && x < m.position.x + m.size.width - 120 && y >= m.position.y - 8 && y < m.position.y + m.size.height - 80);
+  } catch {
+    return true;
+  }
+}
 
 async function setupWindow() {
   const w = win();
@@ -29,13 +40,21 @@ async function setupWindow() {
   try {
     if (windowMode === "maximized") await w.maximize();
     else if (winState) {
-      if (winState.maximized) await w.maximize();
-      else {
-        const maxW = Math.round(window.screen.availWidth * window.devicePixelRatio);
-        const maxH = Math.round(window.screen.availHeight * window.devicePixelRatio);
-        await w.setSize(new PhysicalSize(Math.min(winState.w, maxW), Math.min(winState.h, maxH)));
+      // sizes are stored in physical pixels together with the scale they were measured at, so they survive a change of display scaling
+      const scale = await w.scaleFactor();
+      const ratio = winState.scale ? scale / winState.scale : 1;
+      const maxW = Math.round(window.screen.availWidth * window.devicePixelRatio);
+      const maxH = Math.round(window.screen.availHeight * window.devicePixelRatio);
+      const width = Math.min(Math.round(winState.w * ratio), maxW);
+      const height = Math.min(Math.round(winState.h * ratio), maxH);
+      await w.setSize(new PhysicalSize(width, height));
+      if (typeof winState.x === "number" && typeof winState.y === "number" && (await isReachable(winState.x, winState.y, width))) {
+        await w.setPosition(new PhysicalPosition(winState.x, winState.y));
+      } else {
         await w.center();
       }
+      // maximize last, so "restore down" returns to the remembered size and place
+      if (winState.maximized) await w.maximize();
     }
   } catch {
     /* the window keeps its default size */
@@ -52,25 +71,28 @@ function useWindowEvents() {
     if (!w) return;
     const offs: Promise<() => void>[] = [];
 
-    // remember the window size when the user resizes it
-    const saveSize = debounce(async () => {
+    // remember size, position and maximized state (while maximized the last normal size is kept)
+    const capture = async () => {
       if (getSettings().windowMode !== "remember") return;
       const [max, full, min] = await Promise.all([w.isMaximized(), w.isFullscreen(), w.isMinimized()]);
       if (full || min) return;
       const prev = getSettings().winState;
       if (max) {
-        if (prev) useSettings.getState().set({ winState: { ...prev, maximized: true } });
-        else useSettings.getState().set({ winState: { w: 1100, h: 720, maximized: true } });
+        useSettings.getState().set({ winState: prev ? { ...prev, maximized: true } : { w: 1100, h: 720, maximized: true } });
       } else {
-        const size = await w.innerSize();
-        useSettings.getState().set({ winState: { w: size.width, h: size.height, maximized: false } });
+        const [size, pos, scale] = await Promise.all([w.innerSize(), w.outerPosition(), w.scaleFactor()]);
+        useSettings.getState().set({ winState: { w: size.width, h: size.height, x: pos.x, y: pos.y, scale, maximized: false } });
       }
-    }, 350);
-    offs.push(w.onResized(saveSize));
+    };
+    const saveSoon = debounce(() => void capture().catch(() => {}), 400);
+    offs.push(w.onResized(saveSoon));
+    offs.push(w.onMoved(saveSoon));
 
     offs.push(
       w.onCloseRequested(async (e) => {
         e.preventDefault();
+        saveSoon.cancel();
+        await capture().catch(() => {}); // the last resize may still be waiting for the timer
         if (await confirmAllClosed()) await w.destroy();
       }),
     );
@@ -158,7 +180,7 @@ export default function App() {
     const key = (e: KeyboardEvent) => {
       if (handleShortcut(e)) return;
       const ui = useUi.getState();
-      if (e.key === "Escape" && ui.zen && !ui.confirm && !ui.settingsOpen && !ui.aboutOpen && !ui.gotoOpen && !ui.paletteOpen && !useFind.getState().open) {
+      if (e.key === "Escape" && ui.zen && !ui.confirm && !ui.settingsOpen && !ui.gotoOpen && !ui.paletteOpen && !useFind.getState().open) {
         useUi.setState({ zen: false });
       }
     };
@@ -199,7 +221,8 @@ export default function App() {
         {!zen && <TabStrip />}
         <main
           className={cn(
-            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-layer",
+            "fl-main flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-layer",
+            vertical && !zen ? "fl-main-v" : "fl-main-h",
             zen
               ? "m-0 rounded-none"
               : cn(
@@ -216,7 +239,6 @@ export default function App() {
       {!statusBar && !zen && <div className="h-2 flex-none" />}
 
       <SettingsDialog />
-      <AboutDialog />
       <GotoDialog />
       <CommandPalette />
       <ConfirmDialog />

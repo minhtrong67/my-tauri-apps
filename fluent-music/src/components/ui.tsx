@@ -254,18 +254,6 @@ export function Snackbar() {
   );
 }
 
-/** Credit: author name and the AI assistant */
-export function AuthorCredit({ center }: { center?: boolean }) {
-  return (
-    <div className={`flex flex-wrap items-center gap-x-2 gap-y-1.5 ${center ? 'justify-center' : ''}`}>
-      <span className="text-body-md text-on-surface-variant">{tr('author')}</span>
-      <span className="fl-badge !bg-primary !text-on-primary font-semibold">minhtrong67</span>
-      <span className="text-body-md text-on-surface-variant">{tr('withAi')}</span>
-      <span className="fl-badge gap-1 font-semibold"><Icon name="auto_awesome" size={14} fill />Claude</span>
-    </div>
-  );
-}
-
 export function Logo({ size = 28 }: { size?: number }) {
   return <img src="/icon.png" width={size} height={size} alt="" draggable={false} />;
 }

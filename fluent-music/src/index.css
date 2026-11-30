@@ -56,6 +56,7 @@
   --fl-inverse-on-surface: 255 255 255;
   --fl-inverse-primary: 76 194 255;
 
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
   --app-font: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, 'Inter Variable', sans-serif;
 
   /* translucent Fluent fills (light) */
@@ -114,21 +115,142 @@
   --fl-scroll: rgba(255, 255, 255, 0.54);
 }
 
-/* ── Window material: with Mica / Acrylic / Mica Alt the window itself is transparent and the system paints the backdrop ── */
-html[data-backdrop='mica'], html[data-backdrop='acrylic'], html[data-backdrop='mica-alt'] { background: transparent; }
-html[data-backdrop='mica'] body, html[data-backdrop='acrylic'] body, html[data-backdrop='mica-alt'] body { background: transparent; }
+/* ═══════════ Window materials ═══════════
+   data-material = what the user picked, data-backdrop = "os" when the system draws a backdrop behind the (transparent) window,
+   "none" when it cannot (the page then paints solid colours). Every material has its own character:
+   Mica      calm and flat: the wallpaper tints the window, one thin layer on top
+   Mica Alt  stronger tint, a darker frame around a nearly opaque content card
+   Acrylic   see-through frosted sheet with grain, lit from the top
+   Frosted   matte milky glass panels, soft pastel colour behind
+   Liquid    glossy, curved glass with bright rims and vivid colour behind */
+:root { --r-1: 4px; --r-2: 6px; --r-3: 8px; --gap: 0px; --pane-pad: 0px; }
+html[data-backdrop='os'], html[data-backdrop='os'] body { background: transparent; }
 
-/* content layer (LayerFillColorDefault) */
-html[data-backdrop='mica'] { --fl-layer: rgba(255, 255, 255, 0.5); --fl-bar: rgba(255, 255, 255, 0.55); }
-html[data-backdrop='mica'].dark { --fl-layer: rgba(58, 58, 58, 0.3); --fl-bar: rgba(44, 44, 44, 0.45); }
-html[data-backdrop='mica-alt'] { --fl-layer: rgba(255, 255, 255, 0.72); --fl-bar: rgba(255, 255, 255, 0.78); }
-html[data-backdrop='mica-alt'].dark { --fl-layer: rgba(58, 58, 58, 0.42); --fl-bar: rgba(40, 40, 40, 0.6); }
-html[data-backdrop='acrylic'] { --fl-layer: rgba(255, 255, 255, 0.42); --fl-bar: rgba(255, 255, 255, 0.5); }
-html[data-backdrop='acrylic'].dark { --fl-layer: rgba(58, 58, 58, 0.25); --fl-bar: rgba(40, 40, 40, 0.4); }
-@media (prefers-reduced-transparency: reduce) {
-  html[data-backdrop] { --fl-layer: #f9f9f9; --fl-bar: #f9f9f9; }
-  html[data-backdrop].dark { --fl-layer: #282828; --fl-bar: #2b2b2b; }
+/* the layer behind the content (tint / grain / colour wash); sits under the ambient colour of the song */
+.material-bg { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
+.material-bg::after { content: ''; position: absolute; inset: 0; opacity: 0; }
+
+/* ── Mica ── */
+html[data-material='mica'] { --fl-layer: rgba(255, 255, 255, 0.5); --fl-bar: rgba(255, 255, 255, 0.55); }
+html[data-material='mica'].dark { --fl-layer: rgba(58, 58, 58, 0.3); --fl-bar: rgba(44, 44, 44, 0.45); }
+
+/* ── Mica Alt: darker frame, content is a raised, almost opaque card with a soft shadow ── */
+html[data-material='mica-alt'] { --fl-layer: rgba(255, 255, 255, 0.82); --fl-bar: rgba(255, 255, 255, 0.5); --r-3: 10px; --pane-pad: 8px; }
+html[data-material='mica-alt'].dark { --fl-layer: rgba(52, 52, 52, 0.7); --fl-bar: rgba(24, 24, 24, 0.5); }
+html[data-material='mica-alt'] .material-bg { background: rgba(0, 0, 0, 0.07); }
+html[data-material='mica-alt'].dark .material-bg { background: rgba(0, 0, 0, 0.3); }
+html[data-material='mica-alt'] .win-layer { border-radius: 10px; border-width: 1px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }
+html[data-material='mica-alt'] .app-body { padding: 0 8px; gap: 8px; }
+html[data-material='mica-alt'] .win-bar { border-top: 0; }
+
+/* ── Acrylic: thin, clearly see-through sheets, grain and a light edge on top ── */
+html[data-material='acrylic'] { --fl-layer: rgba(255, 255, 255, 0.3); --fl-bar: rgba(255, 255, 255, 0.4); }
+html[data-material='acrylic'].dark { --fl-layer: rgba(40, 40, 40, 0.28); --fl-bar: rgba(30, 30, 30, 0.42); }
+html[data-material='acrylic'] .material-bg { background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 38%); }
+html[data-material='acrylic'].dark .material-bg { background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 38%); }
+html[data-material='acrylic'] .material-bg::after { opacity: 0.5; background-image: var(--grain); background-size: 160px; mix-blend-mode: soft-light; }
+html[data-material='acrylic'] .win-layer { border-left-color: rgba(255, 255, 255, 0.35); border-top-color: rgba(255, 255, 255, 0.35); }
+html[data-material='acrylic'].dark .win-layer { border-left-color: rgba(255, 255, 255, 0.1); border-top-color: rgba(255, 255, 255, 0.1); }
+
+/* ── Frosted Glass: matte milky panels floating on a soft pastel wash ── */
+html[data-material='frosted'] { --r-1: 6px; --r-2: 8px; --r-3: 12px; --fl-layer: rgba(255, 255, 255, 0.58); --fl-bar: rgba(255, 255, 255, 0.62); --pane-pad: 10px; }
+html[data-material='frosted'].dark { --fl-layer: rgba(46, 48, 54, 0.6); --fl-bar: rgba(40, 42, 48, 0.66); }
+html[data-material='frosted'] .material-bg {
+  background:
+    radial-gradient(900px 600px at 0% 0%, rgb(var(--fl-ambient) / 0.22), transparent 70%),
+    radial-gradient(800px 560px at 100% 100%, rgb(var(--fl-ambient) / 0.18), transparent 70%),
+    rgba(255, 255, 255, 0.22);
 }
+html[data-material='frosted'].dark .material-bg {
+  background:
+    radial-gradient(900px 600px at 0% 0%, rgb(var(--fl-ambient) / 0.3), transparent 70%),
+    radial-gradient(800px 560px at 100% 100%, rgb(var(--fl-ambient) / 0.22), transparent 70%),
+    rgba(20, 22, 28, 0.25);
+}
+html[data-material='frosted'] .material-bg::after { opacity: 0.55; background-image: var(--grain); background-size: 160px; mix-blend-mode: soft-light; }
+html[data-material='frosted'] .app-body { padding: 0 10px; gap: 10px; }
+html[data-material='frosted'] .win-layer,
+html[data-material='frosted'] .app-nav,
+html[data-material='frosted'] .win-bar {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 6px 22px rgba(30, 40, 70, 0.1);
+}
+html[data-material='frosted'].dark .win-layer,
+html[data-material='frosted'].dark .app-nav,
+html[data-material='frosted'].dark .win-bar { border-color: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 6px 22px rgba(0, 0, 0, 0.28); }
+html[data-material='frosted'] .app-nav { background: var(--fl-layer); padding-top: 8px; }
+html[data-material='frosted'] .win-bar { margin: 10px; border-radius: 14px; }
+
+/* ── Liquid Glass: curved, glossy panes with a bright rim and a specular highlight, over vivid colour ── */
+html[data-material='liquid'] { --r-1: 10px; --r-2: 14px; --r-3: 20px; --fl-layer: rgba(255, 255, 255, 0.3); --fl-bar: rgba(255, 255, 255, 0.36); --pane-pad: 10px; }
+html[data-material='liquid'].dark { --fl-layer: rgba(16, 18, 28, 0.42); --fl-bar: rgba(16, 18, 28, 0.5); }
+html[data-material='liquid'] .material-bg {
+  background:
+    radial-gradient(760px 520px at 8% 6%, rgb(var(--fl-ambient) / 0.6), transparent 70%),
+    radial-gradient(680px 520px at 96% 14%, rgb(var(--fl-ambient) / 0.42), transparent 70%),
+    radial-gradient(820px 560px at 70% 108%, rgb(var(--fl-ambient) / 0.5), transparent 70%);
+}
+html[data-material='liquid'] .material-bg::after {
+  opacity: 0.8;
+  background:
+    radial-gradient(560px 420px at 30% 96%, rgb(var(--fl-ambient) / 0.5), transparent 70%),
+    radial-gradient(520px 380px at 84% 52%, rgb(var(--fl-ambient) / 0.34), transparent 70%);
+  filter: hue-rotate(58deg) saturate(1.4);
+}
+html[data-material='liquid'] .app-body { padding: 0 10px; gap: 10px; }
+html[data-material='liquid'] .win-layer,
+html[data-material='liquid'] .app-nav,
+html[data-material='liquid'] .win-bar {
+  position: relative; isolation: isolate;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 22px;
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.04) 46%, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 28px rgba(255, 255, 255, 0.1),
+    0 14px 34px rgba(20, 30, 60, 0.16);
+}
+html[data-material='liquid'].dark .win-layer,
+html[data-material='liquid'].dark .app-nav,
+html[data-material='liquid'].dark .win-bar {
+  border-color: rgba(255, 255, 255, 0.2);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.01) 46%, rgba(255, 255, 255, 0.05));
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 28px rgba(255, 255, 255, 0.04),
+    0 14px 34px rgba(0, 0, 0, 0.36);
+}
+html[data-material='liquid'] .app-nav { background-color: var(--fl-layer); padding-top: 8px; }
+html[data-material='liquid'] .win-bar { margin: 10px; border-radius: 28px; }
+html[data-material='liquid'] .win-layer::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(120% 38% at 12% -4%, rgba(255, 255, 255, 0.34), transparent 60%);
+}
+html[data-material='liquid'].dark .win-layer::before { background: radial-gradient(120% 38% at 12% -4%, rgba(255, 255, 255, 0.12), transparent 60%); }
+html[data-material='liquid'] .fl-btn, html[data-material='liquid'] .fl-ibtn { border-radius: 999px; }
+html[data-material='liquid'] .fl-ibtn-sm, html[data-material='liquid'] .fl-ibtn-md { border-radius: 14px; }
+
+/* panes that are glass need no square top-left corner or hard edges */
+html[data-material='frosted'] .win-layer, html[data-material='liquid'] .win-layer { border-right-width: 1px; border-bottom-width: 1px; }
+
+/* nothing drawn by the system (old Windows): glass materials get a solid, softly coloured base instead */
+html[data-backdrop='none'] .material-bg { background-color: rgb(var(--fl-surface)); }
+html[data-backdrop='none'][data-material='frosted'] .material-bg,
+html[data-backdrop='none'][data-material='liquid'] .material-bg { background-color: rgb(var(--fl-surface)); }
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-material] { --fl-layer: #f9f9f9; --fl-bar: #f9f9f9; }
+  html[data-material].dark { --fl-layer: #282828; --fl-bar: #2b2b2b; }
+  .material-bg::after { display: none; }
+  html[data-material] .win-layer, html[data-material] .app-nav, html[data-material] .win-bar { background-image: none; }
+}
+html[data-backdrop='none'] { --fl-layer: #f9f9f9; --fl-bar: #f9f9f9; }
+html[data-backdrop='none'].dark { --fl-layer: #282828; --fl-bar: #2b2b2b; }
+html[data-backdrop='none'][data-material='frosted'], html[data-backdrop='none'][data-material='liquid'] { --fl-layer: rgba(255, 255, 255, 0.55); --fl-bar: rgba(255, 255, 255, 0.6); }
+html[data-backdrop='none'][data-material='frosted'].dark, html[data-backdrop='none'][data-material='liquid'].dark { --fl-layer: rgba(60, 62, 70, 0.55); --fl-bar: rgba(50, 52, 60, 0.6); }
 
 html, body, #root { height: 100%; }
 body {
@@ -178,20 +300,20 @@ input:focus-visible { outline: none; }
 /** the media transport bar */
 .win-bar { background: var(--fl-bar); border-top: 1px solid var(--fl-layer-stroke); }
 /** a card: translucent fill, hairline stroke */
-.fl-card { background: var(--fl-card); border: 1px solid var(--fl-card-stroke); border-radius: 4px; box-shadow: var(--fl-shadow-card); }
+.fl-card { background: var(--fl-card); border: 1px solid var(--fl-card-stroke); border-radius: var(--r-1); box-shadow: var(--fl-shadow-card); }
 .fl-card-interactive { transition: background-color var(--dur-normal) var(--ease-decel); }
 .fl-card-interactive:hover { background: var(--fl-card-hover); }
 /** flyouts, menus, tooltips: in-app acrylic */
 .fl-flyout {
   background: var(--fl-flyout);
   border: 1px solid var(--fl-flyout-stroke);
-  border-radius: 8px;
+  border-radius: var(--r-3);
   box-shadow: var(--fl-shadow-flyout);
 }
 .fl-dialog {
   background: rgb(var(--fl-surface-bright));
   border: 1px solid var(--fl-flyout-stroke);
-  border-radius: 8px;
+  border-radius: var(--r-3);
   box-shadow: var(--fl-shadow-dialog);
 }
 .fl-smoke { background: var(--fl-smoke); }
@@ -202,7 +324,7 @@ input:focus-visible { outline: none; }
   position: relative;
   display: inline-flex; align-items: center; justify-content: center;
   height: var(--h);
-  border-radius: 4px;
+  border-radius: var(--r-1);
   border: 1px solid transparent;
   white-space: nowrap;
   transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear, border-color var(--dur-fast) linear, transform var(--dur-fast) linear;
@@ -461,10 +583,7 @@ html:not(.dark) .ambient {
     radial-gradient(700px 520px at 62% 38%, rgb(var(--fl-ambient) / 0.12), transparent 72%);
 }
 html[data-ambient='on'] .ambient { opacity: 1; }
-html[data-ambient='on'] { --fl-layer: rgba(28, 28, 28, 0.4); --fl-bar: rgba(20, 20, 20, 0.5); }
-html[data-ambient='on']:not(.dark) { --fl-layer: rgba(255, 255, 255, 0.5); --fl-bar: rgba(255, 255, 255, 0.6); }
+/* the thin materials get a little more see-through so the colour shows; the glass ones already show it */
+html[data-ambient='on'][data-material='mica'], html[data-ambient='on'][data-material='mica-alt'], html[data-ambient='on'][data-material='acrylic'] { --fl-layer: rgba(28, 28, 28, 0.4); --fl-bar: rgba(20, 20, 20, 0.5); }
+html[data-ambient='on'][data-material='mica']:not(.dark), html[data-ambient='on'][data-material='mica-alt']:not(.dark), html[data-ambient='on'][data-material='acrylic']:not(.dark) { --fl-layer: rgba(255, 255, 255, 0.5); --fl-bar: rgba(255, 255, 255, 0.6); }
 
-/* indeterminate bar on top of the player bar while a song is being fetched */
-@keyframes indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
-.indet-bar { animation: indet 1.2s var(--ease-std) infinite; }
-@media (prefers-reduced-motion: reduce) { .indet-bar { animation: none; width: 100%; opacity: 0.5; } }

@@ -53,7 +53,7 @@ export function Titlebar() {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => { strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }, [app.doc]);
   return (
-    <header className="flex h-10 flex-none items-end pl-3 text-fg">
+    <header className="tb flex h-10 flex-none items-end pl-3 text-fg">
       <div className="flex h-full flex-none items-center gap-2 pr-3" data-tauri-drag-region><Logo size={18} small /><span className="hidden text-xs sm:inline" data-tauri-drag-region>Fluent CSV</span></div>
       <div ref={strip} role="tablist" className="hide-scroll flex min-w-0 items-end gap-0.5 overflow-x-auto" onWheel={e => { strip.current!.scrollLeft += e.deltaY; }}>
         {app.docs.map(d => <Tab key={d.id} d={d} on={d === app.doc} />)}

@@ -6,7 +6,8 @@ import { DEFAULT_SEED } from '../lib/theme';
 export interface Layout { view?: ViewMode; sortKey?: SortKey; sortDir?: 'asc' | 'desc'; groupBy?: GroupBy }
 export type ColId = 'modified' | 'created' | 'type' | 'size';
 export interface SavedSearch { name: string; q: string; regex: boolean; kind: string; min?: string; max?: string; minU?: string; maxU?: string; after?: string; before?: string }
-export interface WinState { w: number; h: number; maximized: boolean }
+/** last normal window rect: w/h = inner size in logical px; x/y/pw/ph = outer position and size in physical px (used to find the right monitor) */
+export interface WinState { w: number; h: number; maximized: boolean; x?: number; y?: number; pw?: number; ph?: number }
 
 export interface Settings {
   theme: 'light' | 'dark' | 'system';

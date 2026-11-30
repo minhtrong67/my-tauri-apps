@@ -3,7 +3,7 @@ import type { LucideIcon } from '../lib/icons';
 
 /* ----------------------------------------------------------------- toasts */
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
-export interface ToastItem { id: number; kind: ToastKind; msg: string; leaving?: boolean }
+export interface ToastItem { id: number; kind: ToastKind; msg: string; leaving?: boolean; count?: number }
 
 /* ------------------------------------------------------------------- menu */
 export interface MenuItem {
@@ -34,7 +34,7 @@ interface UI {
   modals: Partial<Record<ModalName, unknown>>;
   op: OpState | null;
   loading: number;
-  dragging: { paths: string[]; x: number; y: number; copy: boolean } | null;
+  dragging: { paths: string[]; x: number; y: number; copy: boolean; target?: string } | null;
   extDrop: { active: boolean };
   settingsPanel: string;
 }
@@ -45,12 +45,16 @@ const set = useUI.setState;
 const get = useUI.getState;
 
 let toastSeq = 1;
+const toastTimers = new Map<number, number[]>();
+/** A toast; repeating the same message just bumps a counter on the visible one instead of stacking another card. */
 export function toast(msg: string, kind: ToastKind = 'info', ms = 3600) {
-  const id = toastSeq++;
-  set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, msg }] }));
-  const hide = () => set((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)) }));
-  window.setTimeout(hide, ms);
-  window.setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), ms + 260);
+  const same = get().toasts.find((t) => t.msg === msg && t.kind === kind && !t.leaving);
+  const id = same ? same.id : toastSeq++;
+  if (same) { (toastTimers.get(id) ?? []).forEach((h) => window.clearTimeout(h)); set((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? { ...t, count: (t.count ?? 1) + 1 } : t)) })); }
+  else set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, msg }] }));
+  const hide = window.setTimeout(() => set((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)) })), ms);
+  const rm = window.setTimeout(() => { toastTimers.delete(id); set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })); }, ms + 260);
+  toastTimers.set(id, [hide, rm]);
 }
 export const dismissToast = (id: number) => {
   set((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)) }));

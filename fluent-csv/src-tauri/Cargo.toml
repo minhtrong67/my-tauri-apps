@@ -1,6 +1,6 @@
 [package]
 name = "fluent-csv"
-version = "4.0.0"
+version = "4.1.0"
 description = "Fluent CSV"
 authors = ["minhtrong67"]
 license = "MIT"

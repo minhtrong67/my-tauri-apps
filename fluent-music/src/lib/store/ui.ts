@@ -8,6 +8,7 @@ export const createUiSlice = (set: SetFn, get: GetFn): UiSlice => {
     showQueue: false,
     showNowPlaying: false,
     navCollapsed: false,
+    navWidth: 260,
     backdropApplied: 'mica',
     miniMode: false,
     viewModes: {},
@@ -33,7 +34,8 @@ export const createUiSlice = (set: SetFn, get: GetFn): UiSlice => {
     setQuery: (q) => set({ query: q }),
     showToast: (text, actionLabel, action, kind = 'info') => {
       const id = Date.now();
-      const dur = actionLabel ? 6000 : kind === 'error' ? 5000 : 3500;
+      // short for confirmations, a little longer for problems, longest when there is a button to press
+      const dur = actionLabel ? 5000 : kind === 'error' || kind === 'warning' ? 4000 : 2500;
       set({ toast: { id, text, kind, dur, actionLabel, action } });
       window.setTimeout(() => {
         if (get().toast?.id === id) set({ toast: null });

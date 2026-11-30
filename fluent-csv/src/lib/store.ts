@@ -4,25 +4,25 @@ import { useSyncExternalStore } from 'react';
 import { cmpValues, isNumeric, toNumber } from './csv';
 import { t, type LangPref } from './i18n';
 
-export const APP_VERSION = '4.0.0';
+export const APP_VERSION = '4.1.0';
 const KEY = 'fluentcsv.settings.v1';
 
 export type ThemePref = 'system' | 'light' | 'dark';
-export type FontId = 'system' | 'segoe' | 'inter' | 'bevietnam' | 'arial';
 export type SizeId = 'small' | 'medium' | 'large';
-/** Windows 11 system backdrop: Mica, Acrylic or Mica Alt (Tabbed). */
-export type MaterialId = 'mica' | 'acrylic' | 'mica-alt';
+/** Window effect: native Mica / Mica Alt / Acrylic / blur backdrops, each with its own look in index.css. */
+export type MaterialId = 'mica' | 'mica-alt' | 'acrylic' | 'frosted' | 'liquid';
+export const MATERIAL_IDS: MaterialId[] = ['mica', 'mica-alt', 'acrylic', 'frosted', 'liquid'];
 
 export interface Settings {
-  lang: LangPref; theme: ThemePref; accent: string; material: MaterialId;
-  density: 'compact' | 'normal' | 'comfy'; zoom: number; font: FontId; fontSize: SizeId;
+  lang: LangPref; theme: ThemePref; accent: string; accentAuto: boolean; material: MaterialId;
+  density: 'compact' | 'normal' | 'comfy'; zoom: number; fontSize: SizeId;
   anim: boolean; zebra: boolean; gridLines: boolean; windowMode: 'remember' | 'maximized';
   quoteAll: boolean; newEol: 'crlf' | 'lf'; newBom: boolean; details: boolean; autosave: boolean; recent: string[];
 }
 
 export const DEFAULTS: Settings = {
-  lang: 'system', theme: 'system', accent: '#0078D4', material: 'mica', density: 'normal', zoom: 100,
-  font: 'system', fontSize: 'medium', anim: true, zebra: true, gridLines: true, windowMode: 'remember',
+  lang: 'system', theme: 'system', accent: '#0078D4', accentAuto: true, material: 'mica', density: 'normal', zoom: 100,
+  fontSize: 'medium', anim: true, zebra: true, gridLines: true, windowMode: 'remember',
   quoteAll: false, newEol: 'crlf', newBom: true, details: true, autosave: true, recent: [],
 };
 
@@ -86,7 +86,10 @@ export function useApp() { return useSyncExternalStore(subscribe, () => tick); }
 export function loadSettings() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || '{}');
-    if (!['mica', 'acrylic', 'mica-alt'].includes(o.material)) delete o.material;
+    if (!MATERIAL_IDS.includes(o.material)) delete o.material;
+    delete o.font; // the font picker was removed: the app always uses the system font
+    // settings saved before "automatic accent" existed keep the colour the user picked
+    if (typeof o.accentAuto !== 'boolean') o.accentAuto = typeof o.accent !== 'string';
     Object.assign(app.settings, o);
   } catch { /* ignore */ }
 }
@@ -134,10 +137,20 @@ const topId = (d: Doc) => (d.undo.length ? d.undo[d.undo.length - 1].id : 0);
 export function updateDirty(d: Doc) { d.dirty = topId(d) !== d.cleanId; }
 export function markClean(d: Doc) { d.cleanId = topId(d); d.dirty = false; }
 
+const UNDO_MAX = 200;
+/** Full snapshots keep the old row list alive. This caps the total rows they hold so big files cannot eat RAM. */
+const SNAPSHOT_ROW_BUDGET = 3_000_000;
+
 function pushUndo(d: Doc, entry: Entry) {
   d.undo.push(entry);
-  if (d.undo.length > 200) d.undo.shift();
   d.redo = [];
+  if (d.undo.length > UNDO_MAX) d.undo.splice(0, d.undo.length - UNDO_MAX);
+  let held = 0;
+  for (let i = d.undo.length - 1; i > 0; i--) {
+    const e = d.undo[i];
+    if (e.kind === 'full') held += e.rows.length;
+    if (held > SNAPSHOT_ROW_BUDGET) { d.undo.splice(0, i); break; }
+  }
 }
 
 /** Structural edit: snapshot, copy arrays (copy-on-write), run fn, rebuild the view. */

@@ -72,9 +72,17 @@ def poly(d, pts, fill=255):
     d.polygon([(u(x), u(y)) for x, y in pts], fill=fill)
 
 
-def logo(theme="blue", badge=None):
-    """The mark. `badge` = None | 'install' | 'uninstall'."""
+# Two drawings of the same mark: the full one, and a bolder one for 16-32 px where thin details would turn to mush
+FULL = dict(page=(28, 27, 67, 76), r=5, cut=[(55, 26), (68, 26), (68, 40)], fold=[(55, 27), (55, 39), (67, 39)],
+            lines=[(36, 48, 60), (36, 58, 60), (36, 68, 50)], lh=4.6, shadow=(2.4, 2.2, 0.38), badge=(76, 76, 19))
+COMPACT = dict(page=(24, 18, 76, 82), r=7, cut=[(57, 17), (77, 17), (77, 38)], fold=[(57, 19), (57, 37), (75, 37)],
+               lines=[(34, 50, 66), (34, 64, 58)], lh=8, shadow=(1.6, 1.6, 0.30), badge=(73, 73, 24))
+
+
+def logo(theme="blue", badge=None, compact=False):
+    """The mark. `badge` = None | 'install' | 'uninstall'. `compact` selects the simplified small-size drawing."""
     t = THEMES[theme]
+    G = COMPACT if compact else FULL
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
 
     # 1. squircle with accent gradient + soft top light
@@ -85,41 +93,42 @@ def logo(theme="blue", badge=None):
 
     # 2. page with a folded top-right corner and a soft shadow
     def page_shape(d):
-        rrect(d, (28, 27, 67, 76), 5)
-        poly(d, [(55, 26), (68, 26), (68, 40)], 0)  # cut the corner away
+        rrect(d, G["page"], G["r"])
+        poly(d, G["cut"], 0)  # cut the corner away
 
     page = mask(page_shape)
-    shadow = ImageChops.offset(page, 0, u(2.4)).filter(ImageFilter.GaussianBlur(u(2.2))).point(lambda v: int(v * 0.38))
+    dy, blur, alpha = G["shadow"]
+    shadow = ImageChops.offset(page, 0, u(dy)).filter(ImageFilter.GaussianBlur(u(blur))).point(lambda v: int(v * alpha))
     img.paste(Image.new("RGBA", (S, S), t["shadow"] + (255,)), (0, 0), shadow)
     img.paste(vgrad((S, S), WHITE, t["page_bottom"]), (0, 0), page)
-    img.paste(Image.new("RGBA", (S, S), t["fold"] + (255,)), (0, 0), mask(lambda d: poly(d, [(55, 27), (55, 39), (67, 39)])))
+    img.paste(Image.new("RGBA", (S, S), t["fold"] + (255,)), (0, 0), mask(lambda d: poly(d, G["fold"])))
 
     # 3. text lines, with a gentle gradient
     def lines(d):
-        for i, w in enumerate((24, 24, 14)):
-            y = 48 + i * 10
-            rrect(d, (36, y, 36 + w, y + 4.6), 2.3)
+        for x0, y, x1 in G["lines"]:
+            rrect(d, (x0, y, x1, y + G["lh"]), G["lh"] / 2)
 
     img.paste(vgrad((S, S), t["ink_top"], t["ink_bottom"]), (0, 0), mask(lines))
 
     # 4. optional status badge (installer / uninstaller)
     if badge:
         d = ImageDraw.Draw(img)
-        cx, cy, r = 76, 76, 19
+        cx, cy, r = G["badge"]
         ring = tuple(int(t["top"][i] + (t["bottom"][i] - t["top"][i]) * 0.85) for i in range(3))
         d.ellipse((u(cx - r - 3.2), u(cy - r - 3.2), u(cx + r + 3.2), u(cy + r + 3.2)), fill=ring + (255,))
         fill, ink = ((10, 58, 112), WHITE) if badge == "install" else ((255, 226, 224), (176, 28, 36))
         d.ellipse((u(cx - r), u(cy - r), u(cx + r), u(cy + r)), fill=fill + (255,))
+        k = r / 19  # the glyph scales with the badge
         if badge == "install":  # arrow into a tray
-            rrect(d, (cx - 2.8, cy - 11, cx + 2.8, cy + 2), 2.8, ink + (255,))
-            poly(d, [(cx - 9, cy - 1), (cx + 9, cy - 1), (cx, cy + 9)], ink + (255,))
-            rrect(d, (cx - 11, cy + 9.5, cx + 11, cy + 13.5), 2, ink + (255,))
+            rrect(d, (cx - 2.8 * k, cy - 11 * k, cx + 2.8 * k, cy + 2 * k), 2.8 * k, ink + (255,))
+            poly(d, [(cx - 9 * k, cy - 1 * k), (cx + 9 * k, cy - 1 * k), (cx, cy + 9 * k)], ink + (255,))
+            rrect(d, (cx - 11 * k, cy + 9.5 * k, cx + 11 * k, cy + 13.5 * k), 2 * k, ink + (255,))
         else:  # cross
-            w = u(5.6)
-            for a, b in (((-8, -8), (8, 8)), ((8, -8), (-8, 8))):
-                d.line([(u(cx + a[0]), u(cy + a[1])), (u(cx + b[0]), u(cy + b[1]))], fill=ink + (255,), width=w)
-                for px, py in (a, b):
-                    d.ellipse((u(cx + px) - w // 2, u(cy + py) - w // 2, u(cx + px) + w // 2, u(cy + py) + w // 2), fill=ink + (255,))
+            w = u(5.6 * k)
+            for p, q in (((-8, -8), (8, 8)), ((8, -8), (-8, 8))):
+                d.line([(u(cx + p[0] * k), u(cy + p[1] * k)), (u(cx + q[0] * k), u(cy + q[1] * k))], fill=ink + (255,), width=w)
+                for px, py in (p, q):
+                    d.ellipse((u(cx + px * k) - w // 2, u(cy + py * k) - w // 2, u(cx + px * k) + w // 2, u(cy + py * k) + w // 2), fill=ink + (255,))
     return img.resize((DESIGN, DESIGN), Image.LANCZOS)
 
 
@@ -151,21 +160,66 @@ def save_png_set(master, folder):
     master.resize((50, 50), Image.LANCZOS).save(folder / "StoreLogo.png")
 
 
-ICO_SIZES = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+# Windows picks the closest frame for each display scale (100% / 125% / 150% / 200% ...), so ship them all.
+ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
+COMPACT_UP_TO = 32
+
+
+def ico_frames(theme="blue", badge=None):
+    full = logo(theme, badge)
+    small = logo(theme, badge, compact=True)
+    return [(px, (small if px <= COMPACT_UP_TO else full).resize((px, px), Image.LANCZOS)) for px in ICO_SIZES]
+
+
+def write_ico(path, frames):
+    """Writes an .ico with classic BMP frames (best compatibility with installers) and a PNG frame for 256 px."""
+    import io
+    import struct
+
+    blobs = []
+    for px, im in frames:
+        im = im.convert("RGBA")
+        if px >= 256:
+            buf = io.BytesIO()
+            im.save(buf, "PNG")
+            blobs.append((px, buf.getvalue()))
+            continue
+        pixels = im.load()
+        rows = bytearray()
+        for y in range(px - 1, -1, -1):  # bottom-up BGRA
+            for x in range(px):
+                r, g, b, a = pixels[x, y]
+                rows += bytes((b, g, r, a))
+        mask_stride = ((px + 31) // 32) * 4  # AND mask: all zero, the alpha channel does the work
+        header = struct.pack("<IiiHHIIiiII", 40, px, px * 2, 1, 32, 0, len(rows) + mask_stride * px, 0, 0, 0, 0)
+        blobs.append((px, header + bytes(rows) + bytes(mask_stride * px)))
+    out = bytearray(struct.pack("<HHH", 0, 1, len(blobs)))
+    offset = 6 + 16 * len(blobs)
+    for px, data in blobs:
+        out += struct.pack("<BBBBHHII", 0 if px >= 256 else px, 0 if px >= 256 else px, 0, 0, 1, 32, len(data), offset)
+        offset += len(data)
+    for _, data in blobs:
+        out += data
+    Path(path).write_bytes(bytes(out))
+
 
 # --- app icon set --------------------------------------------------------------------------
 app = logo()
+app_small = logo(compact=True)
 save_png_set(app, ICONS)
-app.save(ICONS / "icon.ico", sizes=ICO_SIZES)
+for name, px in (("32x32.png", 32),):  # the 32 px PNG uses the bolder small-size drawing
+    app_small.resize((px, px), Image.LANCZOS).save(ICONS / name)
+write_ico(ICONS / "icon.ico", ico_frames())
 app.save(ICONS / "icon.icns")
 
 (ROOT / "app" / "public" / "logo.svg").write_text(svg_mark(), encoding="utf-8")
+write_ico(ROOT / "app" / "public" / "favicon.ico", [f for f in ico_frames() if f[0] in (16, 32, 48)])
 
 # --- installer / uninstaller ----------------------------------------------------------------
 installer = logo(badge="install")
 uninstall = logo(theme="red", badge="uninstall")
-installer.save(INSTALLER / "installer.ico", sizes=ICO_SIZES)
-uninstall.save(INSTALLER / "uninstall.ico", sizes=ICO_SIZES)
+write_ico(INSTALLER / "installer.ico", ico_frames(badge="install"))
+write_ico(INSTALLER / "uninstall.ico", ico_frames("red", "uninstall"))
 installer.resize((256, 256), Image.LANCZOS).save(INSTALLER / "installer.png")
 uninstall.resize((256, 256), Image.LANCZOS).save(INSTALLER / "uninstall.png")
 

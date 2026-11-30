@@ -3,7 +3,7 @@ import { Plus, X, FileText, Pin } from "./ui/icons";
 import { openContextMenu, tabMenu } from "../lib/contextMenus";
 import { IconButton } from "./ui/Button";
 import { useDocs, docName, moveDoc, type Doc } from "../store/docs";
-import { useSettings } from "../store/settings";
+import { useSettings, SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT } from "../store/settings";
 import { activateDoc, closeDoc, newTab } from "../lib/actions";
 import { useT } from "../lib/i18n";
 import { cn } from "../lib/utils";
@@ -149,9 +149,45 @@ export const TabStrip = memo(function TabStrip() {
     />
   ));
 
+  const sidebarWidth = useSettings((s) => s.sidebarWidth);
+  const side = useRef<HTMLElement>(null);
+  const setWidth = (w: number) => useSettings.getState().set({ sidebarWidth: Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w))) });
+  // drag: the width is written straight to the element while moving (no re-render per pixel) and saved on release
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = side.current;
+    if (!el || e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = el.getBoundingClientRect().width;
+    const max = Math.min(SIDEBAR_MAX, window.innerWidth * 0.5);
+    let w = startW;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    const move = (ev: PointerEvent) => {
+      w = Math.min(max, Math.max(SIDEBAR_MIN, startW + ev.clientX - startX));
+      el.style.width = w + "px";
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      setWidth(w);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   if (vertical) {
     return (
-      <aside role="tablist" aria-orientation="vertical" className="strip-y flex w-56 flex-none flex-col gap-0.5 px-2 pb-2 pt-1 max-[720px]:w-40">
+      <>
+      <aside
+        ref={side}
+        role="tablist"
+        aria-orientation="vertical"
+        className="fl-header strip-y flex flex-none flex-col gap-0.5 px-2 pb-2 pt-1"
+        style={{ width: sidebarWidth, maxWidth: "50vw" }}
+      >
         <button
           type="button"
           onClick={newTab}
@@ -164,10 +200,37 @@ export const TabStrip = memo(function TabStrip() {
         </button>
         {tabs}
       </aside>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t("tabs.resize")}
+        aria-valuemin={SIDEBAR_MIN}
+        aria-valuemax={SIDEBAR_MAX}
+        aria-valuenow={sidebarWidth}
+        tabIndex={0}
+        data-tip={t("tabs.resize")}
+        data-tip-pos="top"
+        className="group relative z-20 -mx-1 w-2 flex-none cursor-col-resize touch-none outline-none"
+        onPointerDown={startResize}
+        onDoubleClick={() => setWidth(SIDEBAR_DEFAULT)}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 48 : 16;
+          if (e.key === "ArrowLeft") setWidth(sidebarWidth - step);
+          else if (e.key === "ArrowRight") setWidth(sidebarWidth + step);
+          else if (e.key === "Home") setWidth(SIDEBAR_MIN);
+          else if (e.key === "End") setWidth(SIDEBAR_MAX);
+          else return;
+          e.preventDefault();
+        }}
+      >
+        {/* thin accent line that appears under the pointer, like a Windows splitter */}
+        <span className="absolute inset-y-3 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-brand opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100" />
+      </div>
+      </>
     );
   }
   return (
-    <div className="relative z-10 flex flex-none items-end gap-1 px-2 pt-1 after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-stroke">
+    <div className="fl-header relative z-10 flex flex-none items-end gap-1 px-2 pt-1 after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-stroke">
       <div ref={strip} role="tablist" className="strip-x flex min-w-0 items-end gap-0.5">
         {tabs}
       </div>

@@ -17,7 +17,7 @@ export function Toaster() {
           <div key={t.id} role={t.kind === 'error' ? 'alert' : 'status'}
             className={`pointer-events-auto flex items-center gap-3 rounded-lg py-2.5 pr-2 pl-3 shadow-[var(--shadow-3)] ring-1 ring-outline-variant ${k.cls} ${t.leaving ? 'animate-[toast-out_.15s_forwards]' : 'animate-[toast-in_.25s_var(--ease-fast)]'}`}>
             <Icon className="size-5 flex-none text-[var(--accent)]" strokeWidth={1.75} />
-            <span className="min-w-0 flex-1 break-words">{t.msg}</span>
+            <span className="min-w-0 flex-1 break-words">{t.msg}</span>{(t.count ?? 1) > 1 && <span className="flex-none rounded-full bg-on-surface/12 px-2 text-xs tabular-nums">×{t.count}</span>}
             <button type="button" aria-label="Close" onClick={() => dismissToast(t.id)} className="ibtn sm ripple !size-8"><X /></button>
           </div>
         );

@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppWindow, File, FileArchive, FileAudio, FileCode2, FileImage, FileSpreadsheet, FileText, FileVideo, Presentation, type LucideIcon } from '../lib/icons';
 import type { Entry } from '../lib/types';
 import { FolderIcon } from './FolderIcon';
@@ -83,6 +83,26 @@ function NativeIcon({ entry, size, className }: { entry: Pick<Entry, 'name' | 'i
   return <AppWindow size={size} className={className} style={{ color: 'var(--k-exe)' }} />;
 }
 
+/** Shows a whole image inside its box: the size is worked out from the image's own proportions, so it is never cropped or zoomed
+ *  (object-fit alone can be defeated by grid / flex layouts when the picture is taller than the box). */
+function FitImage({ src, onError }: { src: string; onError: () => void }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => { setNat(null); }, [src]);
+  useLayoutEffect(() => {
+    const host = ref.current?.parentElement; if (!host) return;
+    const upd = () => setBox((b) => (b && b.w === host.clientWidth && b.h === host.clientHeight ? b : { w: host.clientWidth, h: host.clientHeight }));
+    upd(); const ro = new ResizeObserver(upd); ro.observe(host); return () => ro.disconnect();
+  }, []);
+  const k = nat && box ? Math.min(box.w / nat.w, box.h / nat.h, 2) : 0;
+  return (
+    <img ref={ref} src={src} alt="" decoding="async" draggable={false} onError={onError} onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+      className={`rounded-[3px] shadow-[0_0_0_1px_var(--outline-variant),0_1px_3px_rgb(0_0_0/.18)] transition-opacity duration-200 ${k ? 'opacity-100' : 'opacity-0'}`}
+      style={k && nat ? { width: Math.max(1, Math.round(nat.w * k)), height: Math.max(1, Math.round(nat.h * k)), maxWidth: 'none', maxHeight: 'none' } : { position: 'absolute', width: 1, height: 1 }} />
+  );
+}
+
 /** Thumbnail with graceful fallback to the file-type icon. */
 export const Thumb = memo(function Thumb({ entry, size, iconSize, big, enabled }: { entry: Entry; size: number; iconSize: number; big?: boolean; enabled: boolean }) {
   const raster = enabled && isRaster(entry);
@@ -101,6 +121,6 @@ export const Thumb = memo(function Thumb({ entry, size, iconSize, big, enabled }
     void r.promise.then((v) => { if (live) setSrc(v || (big && entry.size < 6 * 1024 * 1024 && /\.(png|jpe?g|gif|webp|bmp)$/i.test(entry.name) ? convertFileSrc(entry.path) : null)); });
     return () => { live = false; r.cancel(); };
   }, [entry.path, key, raster, svg, size, big]);
-  if (src && !bad) return <img src={src} alt="" decoding="async" draggable={false} onError={() => setBad(true)} className="max-h-full max-w-full animate-[fade-in_.2s] rounded-[3px] object-contain shadow-[0_0_0_1px_var(--outline-variant),0_1px_3px_rgb(0_0_0/.18)]" />;
+  if (src && !bad) return <FitImage src={src} onError={() => setBad(true)} />;
   return <FileIcon entry={entry} size={iconSize} />;
 });

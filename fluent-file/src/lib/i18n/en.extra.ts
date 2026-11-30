@@ -304,4 +304,7 @@ export const enExtra: Record<string, string> = {
   "settings.autoFitCols": "Always auto fit columns",
   "settings.d.autoFitCols": "Keep every column as wide as its content; turns off manual column resizing",
   "cmd.autoFitAlways": "Always auto fit columns",
+  "drag.items": "{n} items",
+  "drag.copyTo": "Copy to {target}",
+  "drag.moveTo": "Move to {target}",
 };

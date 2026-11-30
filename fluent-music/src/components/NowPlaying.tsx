@@ -8,8 +8,7 @@ import { QueuePanel } from './QueuePanel';
 import { WindowControls } from './TitleBar';
 import { useCurrent, useStore } from '../lib/store';
 import { engine } from '../lib/audio';
-import { fetchLyricsOnline, lyricsCacheGet, lyricsCachePut, readLyrics, writeTextFile, type OnlineLyrics } from '../lib/tauri';
-import { SOURCE_LABEL } from '../lib/online';
+import { fetchLyricsOnline, readLyrics, writeTextFile, type OnlineLyrics } from '../lib/tauri';
 import { activeLine, parseLyrics, type Lyrics } from '../lib/lrc';
 import { playClose, playOpen, prefersReducedMotion, type MorphTargets } from '../lib/morph';
 
@@ -40,6 +39,7 @@ export function Visualizer() {
     let colA: [number, number, number] = [96, 165, 250];
     let colB: [number, number, number] = [96, 165, 250];
     let colAt = -1e9;
+    let settled = false; // paused and fully at rest: the last frame stays on screen and nothing is redrawn
     const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
     const draw = (now = 0) => {
       raf = requestAnimationFrame(draw);
@@ -49,17 +49,20 @@ export function Visualizer() {
       const w = c.clientWidth, h = c.clientHeight;
       if (w < 10 || h < 10) return;
       const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
-      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; settled = false; }
       if (now - colAt > 400) {
         const st = getComputedStyle(document.documentElement);
-        colA = toRgb(st.getPropertyValue('--fl-primary'));
+        const a = toRgb(st.getPropertyValue('--fl-primary'));
+        if (a.join() !== colA.join()) settled = false;
+        colA = a;
         colB = toRgb(st.getPropertyValue('--fl-tertiary'));
         colAt = now;
       }
       const spec = engine.getSpectrum();
       const playing = !engine.audio.paused;
+      if (settled && !playing) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
       phase += 0.05;
       const gap = Math.max(3, Math.round(w * 0.006));
       const bw = (w - gap * (N - 1)) / N;
@@ -73,6 +76,8 @@ export function Visualizer() {
         if (vals[i] >= peaks[i]) { peaks[i] = vals[i]; fall[i] = 0; }
         else { fall[i] += 0.0012; peaks[i] = Math.max(vals[i], peaks[i] - fall[i]); }
       }
+      let rest = !playing;
+      if (rest) for (let i = 0; i < N; i++) if (Math.abs(vals[i] - 0.03) > 0.004 || peaks[i] - vals[i] > 0.004) { rest = false; break; }
       // baseline
       ctx.fillStyle = `rgba(${colA.join(',')},0.25)`;
       ctx.fillRect(0, base + 1, w, 1);
@@ -106,6 +111,7 @@ export function Visualizer() {
           ctx.fill();
         }
       }
+      settled = rest;
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
@@ -155,9 +161,7 @@ function LyricsPane() {
   const [lyrics, setLyrics] = useState<Lyrics | null>(null);
   const [loading, setLoading] = useState(false);
   const [online, setOnline] = useState<{ raw: string; saved: boolean; source: string } | null>(null);
-  const localAuto = useStore((s) => s.settings.autoLyrics);
-  const onlineAuto = useStore((s) => s.settings.onlineLyrics);
-  const autoLyrics = t?.source ? onlineAuto : localAuto;
+  const autoLyrics = useStore((s) => s.settings.autoLyrics);
   const [searching, setSearching] = useState(false);
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
@@ -175,14 +179,12 @@ function LyricsPane() {
     const toast = useStore.getState().showToast;
     setSearching(true);
     try {
-      const noArtist = t.artist === tr('unknownArtist') || (t.source && t.artist === SOURCE_LABEL[t.source]);
-      const noAlbum = !t.album || (t.source && t.album === SOURCE_LABEL[t.source]);
-      const res = await fetchLyricsOnline(t.title, noArtist ? '' : t.artist, noAlbum ? '' : t.album, t.duration);
+      const noArtist = t.artist === tr('unknownArtist');
+      const res = await fetchLyricsOnline(t.title, noArtist ? '' : t.artist, t.album || '', t.duration);
       const raw = res ? (res.synced.trim() ? res.synced : res.plain) : '';
       if (res && raw.trim()) {
         lyricsCache.set(t.id, res);
         show(res);
-        if (t.source) void lyricsCachePut(t.id, JSON.stringify(res)).catch(() => undefined);
       } else {
         lyricsCache.set(t.id, null);
         if (!silent) toast(tr('lyricsNotFoundOnline'), undefined, undefined, 'warning');
@@ -201,7 +203,6 @@ function LyricsPane() {
     try {
       await writeTextFile(t.path.replace(/\.[^.\\/]+$/, '.lrc'), online.raw);
       setOnline({ ...online, saved: true });
-      toast(tr('lyricsSaved'), undefined, undefined, 'success');
     } catch (e) {
       toast(tr('lyricsSaveFailed', { e: String(e) }), undefined, undefined, 'error');
     }
@@ -213,21 +214,6 @@ function LyricsPane() {
     setLoading(true);
     setLyrics(null);
     setOnline(null);
-    if (t.source) {
-      // online song: there is no file next to it, so look in the lyrics cache (the lookup itself runs below when needed)
-      lyricsCacheGet(t.id)
-        .then((raw) => {
-          if (!alive || !raw) return;
-          try {
-            const res = JSON.parse(raw) as OnlineLyrics;
-            lyricsCache.set(t.id, res);
-            show(res);
-          } catch { /* a damaged cache file is simply ignored */ }
-        })
-        .catch(() => undefined)
-        .finally(() => alive && setLoading(false));
-      return () => { alive = false; };
-    }
     readLyrics(t.path)
       .then((raw) => alive && setLyrics(raw ? parseLyrics(raw) : null))
       .catch(() => alive && setLyrics(null))
@@ -264,7 +250,7 @@ function LyricsPane() {
       <div className="h-full flex flex-col items-center justify-center text-center text-on-surface-variant gap-2 px-10">
         <Icon name="lyrics" size={48} />
         <div className="text-title-md text-on-surface">{tr('noLyrics')}</div>
-        <div className="text-body-md">{t?.source ? tr('noLyricsOnlineHelp') : tr('noLyricsHelp')}</div>
+        <div className="text-body-md">{tr('noLyricsHelp')}</div>
         <Button variant="tonal" icon="cloud_download" className="mt-2" disabled={searching} onClick={() => void searchOnline(false)}>{searching ? tr('lyricsSearching') : tr('lyricsSearchOnline')}</Button>
         <div className="text-body-sm">{tr('lyricsOnlineNote')}</div>
       </div>
@@ -277,7 +263,7 @@ function LyricsPane() {
           {online && (
             <div className="absolute top-3 right-4 flex items-center gap-2 animate-fade-in">
               <span title={online.source} className="px-3 h-8 max-w-[300px] inline-flex items-center rounded-lg bg-ctl border border-card-stroke text-label-md text-on-surface-variant"><span className="truncate">{tr('lyricsFromOnline')}{online.source ? ` · ${online.source}` : ''}</span></span>
-              {!online.saved && !t?.source && <Button variant="tonal" icon="save" onClick={saveLrc}>{tr('lyricsSaveLrc')}</Button>}
+              {!online.saved && <Button variant="tonal" icon="save" onClick={saveLrc}>{tr('lyricsSaveLrc')}</Button>}
             </div>
           )}
         </div>

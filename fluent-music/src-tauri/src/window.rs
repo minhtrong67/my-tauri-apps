@@ -135,7 +135,7 @@ pub struct Prefs {
     /// "remember" = restore the last window size/position, "maximized" = always open maximized
     #[serde(default = "default_start_mode")]
     pub start_mode: String,
-    /// Window material: "mica" | "acrylic" | "mica-alt" (applied before the window is first shown)
+    /// Window material: "mica" | "mica-alt" | "acrylic" | "frosted" | "liquid" (applied before the window is first shown)
     #[serde(default = "default_backdrop")]
     pub backdrop: String,
     /// Whether the app is currently in dark mode (Mica / Acrylic need to know)
@@ -151,7 +151,21 @@ fn normalize_backdrop(kind: &str) -> &'static str {
     match kind {
         "acrylic" => "acrylic",
         "mica-alt" => "mica-alt",
+        "frosted" => "frosted",
+        "liquid" => "liquid",
         _ => "mica",
+    }
+}
+
+/// The system layers to try for a material, best first. Frosted Glass and Liquid Glass are drawn by the page
+/// (translucent panels over a soft colour wash); the system only has to blur what is behind the window.
+fn backdrop_chain(kind: &str) -> &'static [&'static str] {
+    match normalize_backdrop(kind) {
+        "mica-alt" => &["mica-alt", "mica"],
+        "acrylic" => &["acrylic", "blur"],
+        "frosted" => &["blur", "acrylic"],
+        "liquid" => &["acrylic", "blur"],
+        _ => &["mica"],
     }
 }
 
@@ -179,6 +193,7 @@ pub struct BackdropSupport {
     pub mica: bool,
     pub mica_alt: bool,
     pub acrylic: bool,
+    pub blur: bool,
 }
 
 #[tauri::command]
@@ -190,11 +205,12 @@ pub fn backdrop_support() -> BackdropSupport {
         mica_alt: build >= 22523,
         // window-vibrancy itself requires 17763 (Windows 10 1809)
         acrylic: build >= 17763,
+        blur: build >= 10240,
     }
 }
 
 /// Applies the material and returns the one that really got applied ("none" = unsupported, the UI draws solid colours).
-/// Fallbacks: mica-alt -> mica -> none, acrylic -> none, mica -> none. Must run on the main thread.
+/// Fallbacks follow `backdrop_chain`; "none" = nothing worked and the UI draws solid colours. Must run on the main thread.
 #[cfg(windows)]
 pub fn apply_backdrop(w: &tauri::WebviewWindow, kind: &str, dark: bool) -> String {
     use window_vibrancy as v;
@@ -203,16 +219,20 @@ pub fn apply_backdrop(w: &tauri::WebviewWindow, kind: &str, dark: bool) -> Strin
     let _ = v::clear_tabbed(w);
     let _ = v::clear_acrylic(w);
     let _ = v::clear_blur(w);
-    let tint: (u8, u8, u8, u8) = if dark { (32, 32, 32, 150) } else { (243, 243, 243, 150) };
-    let chain: &[&str] = match normalize_backdrop(kind) {
-        "mica-alt" => &["mica-alt", "mica"],
-        "acrylic" => &["acrylic"],
-        _ => &["mica"],
+    let kind = normalize_backdrop(kind);
+    let base: (u8, u8, u8) = if dark { (32, 32, 32) } else { (243, 243, 243) };
+    // how much of the base colour is laid over the blur: a light frost for Acrylic, a heavier one for Frosted Glass, almost none for Liquid Glass
+    let alpha: u8 = match kind {
+        "frosted" => 170,
+        "liquid" => 40,
+        _ => 150,
     };
-    for k in chain {
+    let tint: (u8, u8, u8, u8) = (base.0, base.1, base.2, alpha);
+    for k in backdrop_chain(kind) {
         let ok = match *k {
             "mica-alt" => v::apply_tabbed(w, Some(dark)).is_ok(),
             "acrylic" => v::apply_acrylic(w, Some(tint)).is_ok(),
+            "blur" => v::apply_blur(w, Some(tint)).is_ok(),
             _ => v::apply_mica(w, Some(dark)).is_ok(),
         };
         if ok {
@@ -260,18 +280,31 @@ pub fn read_prefs(app: &AppHandle) -> Prefs {
 
 pub fn restore_window_state(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
+    let prefs = read_prefs(app);
+    let mut maximize = prefs.start_mode == "maximized";
     if let Some(path) = window_state_path(app) {
         if let Ok(txt) = fs::read_to_string(path) {
-            if let Ok(st) = serde_json::from_str::<WinState>(&txt) {
+            if let Ok(mut st) = serde_json::from_str::<WinState>(&txt) {
                 if st.width >= 300 && st.height >= 200 {
+                    // never restore a window bigger than the screen it is on (a monitor may have been swapped)
+                    if let Ok(Some(m)) = w.primary_monitor() {
+                        st.width = st.width.min(m.size().width);
+                        st.height = st.height.min(m.size().height);
+                    }
+                    let visible = on_screen(&w, &st);
+                    // position first, then size, then position again: moving to a monitor with another scale factor
+                    // makes Windows rescale the window, and the last call must win or the size drifts on every launch
+                    if visible {
+                        let _ = w.set_position(tauri::PhysicalPosition::new(st.x, st.y));
+                    }
                     let _ = w.set_size(tauri::PhysicalSize::new(st.width, st.height));
-                    if on_screen(&w, &st) {
+                    if visible {
                         let _ = w.set_position(tauri::PhysicalPosition::new(st.x, st.y));
                     } else {
                         let _ = w.center();
                     }
                     if st.maximized {
-                        let _ = w.maximize();
+                        maximize = true;
                     }
                     if let Ok(mut g) = app.state::<WinTracker>().state.lock() {
                         *g = Some(st);
@@ -280,11 +313,13 @@ pub fn restore_window_state(app: &AppHandle) {
             }
         }
     }
-    let prefs = read_prefs(app);
     // material first, so the very first frame already shows it
     apply_backdrop(&w, &prefs.backdrop, prefs.dark);
-    if prefs.start_mode == "maximized" {
-        let _ = w.maximize(); // the remembered normal size is kept for "restore down"
+    if maximize {
+        // the remembered normal size is kept for "restore down". Some Windows builds show a window that is maximized while
+        // hidden, so it is hidden again at once: it appears only when the page has painted (`app_ready`)
+        let _ = w.maximize();
+        let _ = w.hide();
     }
     // the window stays hidden until the frontend calls `app_ready` (see tauri.conf.json), so there is no white flash
 }

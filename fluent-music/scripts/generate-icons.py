@@ -6,7 +6,7 @@ Generates every icon of Fluent Music from the SVG masters (Fluent 2 / Windows 11
 
 Masters   public/icon.svg        full artwork with depth + drop shadow (>= 128 px)
           public/icon-small.svg  bolder, flat variant for 16-64 px
-Outputs   src-tauri/icons/  icon.ico (16-256) icon.png 32x32 64x64 128x128 128x128@2x 256x256, Square*Logo, StoreLogo,
+Outputs   src-tauri/icons/  icon.ico (16-256, 10 sizes) icon.icns 512x512.png icon.png 32x32 64x64 128x128 128x128@2x 256x256, Square*Logo, StoreLogo,
                             setup/uninstall/installer .ico (+ setup/uninstall .png), installer-header.bmp, installer-sidebar.bmp
           public/icon.png (256) and public/icon-512.png
 """
@@ -48,7 +48,11 @@ def save(img, *path):
     img.save(os.path.join(*path))
 
 
-def ico(path, sizes=(16, 24, 32, 48, 64, 128, 256), source=None):
+# every size Windows asks for at 100 / 125 / 150 / 200 % display scaling (taskbar, title bar, Explorer, Start, installer)
+ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
+
+
+def ico(path, sizes=ICO_SIZES, source=None):
     """PNG-compressed multi-size .ico; each entry is rendered natively, not downscaled."""
     imgs = [(source(s) if source else raster(s)) for s in sizes]
     imgs[-1].save(path, format='ICO', sizes=[(s, s) for s in sizes], append_images=imgs[:-1])
@@ -98,6 +102,8 @@ def main():
         for name, s in [('32x32', 32), ('64x64', 64), ('128x128', 128), ('128x128@2x', 256), ('256x256', 256), ('icon', 512)]:
             save(raster(s), ICONS, f'{name}.png')
         ico(os.path.join(ICONS, 'icon.ico'))
+        save(raster(512), ICONS, '512x512.png')
+        raster(1024, False).save(os.path.join(ICONS, 'icon.icns'), format='ICNS')  # macOS / cross-platform bundles
         ico(os.path.join(ICONS, 'installer.ico'))
         for s in (30, 44, 71, 89, 107, 142, 150, 284, 310):
             save(raster(s), ICONS, f'Square{s}x{s}Logo.png')

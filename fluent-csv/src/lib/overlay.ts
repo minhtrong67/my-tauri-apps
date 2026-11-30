@@ -13,21 +13,50 @@ function createStore<T>(init: T) {
 }
 
 /* -------------------------------- toasts -------------------------------- */
+// Toasts are only for results the UI does not already show (errors, bulk-operation counts). Short text, short life.
 
 export type ToastKind = 'info' | 'success' | 'error' | 'warning';
 export interface ToastItem { id: number; msg: string; kind: ToastKind; ms: number; leaving?: boolean }
 export const toasts = createStore<ToastItem[]>([]);
 let tid = 0;
 
-export function dismissToast(id: number) {
-  toasts.set(l => l.map(x => (x.id === id ? { ...x, leaving: true } : x)));
-  setTimeout(() => toasts.set(l => l.filter(x => x.id !== id)), 260);
+const BASE_MS: Record<ToastKind, number> = { info: 2200, success: 2200, warning: 3400, error: 4600 };
+const MAX_VISIBLE = 2;
+const timers = new Map<number, { t: ReturnType<typeof setTimeout>; left: number; at: number }>();
+
+function arm(id: number, ms: number) {
+  const old = timers.get(id);
+  if (old) clearTimeout(old.t);
+  timers.set(id, { t: setTimeout(() => dismissToast(id), ms), left: ms, at: Date.now() });
 }
 
-export function toast(msg: string, kind: ToastKind = 'info', ms = 3200) {
+export function dismissToast(id: number) {
+  const e = timers.get(id);
+  if (e) { clearTimeout(e.t); timers.delete(id); }
+  if (!toasts.get().some(x => x.id === id && !x.leaving)) return;
+  toasts.set(l => l.map(x => (x.id === id ? { ...x, leaving: true } : x)));
+  setTimeout(() => toasts.set(l => l.filter(x => x.id !== id)), 200);
+}
+
+/** Pause the countdown while the pointer is over a toast. */
+export function holdToast(id: number) {
+  const e = timers.get(id);
+  if (!e) return;
+  clearTimeout(e.t);
+  e.left = Math.max(800, e.left - (Date.now() - e.at));
+}
+export function releaseToast(id: number) {
+  const e = timers.get(id);
+  if (e) arm(id, e.left);
+}
+
+/** Shows a toast. The time on screen follows the kind and the text length. The same message never stacks. */
+export function toast(msg: string, kind: ToastKind = 'info', ms?: number) {
+  const dur = ms ?? Math.min(6000, BASE_MS[kind] + Math.max(0, msg.length - 32) * 40);
   const id = ++tid;
-  toasts.set(l => [...l.filter(x => !x.leaving).slice(-3), { id, msg, kind, ms }]);
-  setTimeout(() => dismissToast(id), ms);
+  toasts.get().filter(x => x.msg === msg).forEach(x => { const e = timers.get(x.id); if (e) clearTimeout(e.t); timers.delete(x.id); });
+  toasts.set(l => [...l.filter(x => x.msg !== msg && !x.leaving).slice(-(MAX_VISIBLE - 1)), { id, msg, kind, ms: dur }]);
+  arm(id, dur);
 }
 
 /* -------------------------------- modals -------------------------------- */

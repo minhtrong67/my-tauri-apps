@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { FolderUp } from './lib/icons';
 import { Loader } from './components/ui/Progress';
 import { useExplorer, initExplorer } from './store/explorer';
+import { FileIcon } from './components/FileIcon';
+import { baseName, samePath } from './lib/paths';
 import { useSettings } from './store/settings';
 import { useUI, type ModalName } from './store/ui';
 import { useT } from './lib/i18n';
@@ -53,11 +55,33 @@ function SidebarGrip({ onResizing }: { onResizing: (v: boolean) => void }) {
   );
 }
 
+/** what follows the pointer while dragging: stacked cards with the first item's icon, a count and where it will land */
+function DragGhost({ d }: { d: { paths: string[]; x: number; y: number; copy: boolean; target?: string } }) {
+  const t = useT(); const n = d.paths.length; const first = d.paths[0];
+  const st = useExplorer.getState();
+  const entry = [st.panes.a, st.panes.b].flatMap((p) => p?.entries ?? []).find((e) => samePath(e.path, first));
+  const name = baseName(first); const to = d.target ? baseName(d.target) || d.target : '';
+  return (
+    <div className="drag-ghost" style={{ left: d.x, top: d.y }}>
+      <div className="relative size-11 flex-none">
+        {n > 2 && <span className="absolute inset-0 translate-x-2 translate-y-2 rounded-md border border-outline-variant bg-surface-container-highest opacity-70" />}
+        {n > 1 && <span className="absolute inset-0 translate-x-1 translate-y-1 rounded-md border border-outline-variant bg-surface-container-high" />}
+        <span className="absolute inset-0 grid place-items-center rounded-md border border-outline-variant bg-surface-container-high"><FileIcon entry={{ name, isDir: !!entry?.isDir, path: first }} size={28} /></span>
+        {n > 1 && <span className="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold text-on-primary shadow-[var(--shadow-1)]">{n}</span>}
+      </div>
+      <div className="min-w-0 pr-1">
+        <div className="max-w-52 truncate font-medium">{n === 1 ? name : t('drag.items', { n })}</div>
+        <div className="max-w-52 truncate text-xs text-on-surface-variant">{d.copy ? t('drag.copyTo', { target: to }) : t('drag.moveTo', { target: to })}</div>
+      </div>
+    </div>
+  );
+}
+
 function DragLayer() {
   const t = useT(); const d = useUI((s) => s.dragging); const ext = useUI((s) => s.extDrop.active);
   return (
     <>
-      {d && <div className="drag-ghost" style={{ left: d.x, top: d.y }}>{d.copy ? t('drag.copy', { n: d.paths.length }) : t('drag.move', { n: d.paths.length })}</div>}
+      {d && <DragGhost d={d} />}
       {ext && <div className="pointer-events-none fixed inset-2 z-[190] grid place-items-center rounded-lg border-2 border-dashed border-primary bg-primary/10 anim-fade"><div className="flex items-center gap-3 rounded-md bg-primary px-5 py-2.5 text-on-primary shadow-[var(--shadow-3)]"><FolderUp className="size-5" strokeWidth={1.75} />{t('drag.drop')}</div></div>}
     </>
   );

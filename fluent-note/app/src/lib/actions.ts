@@ -147,7 +147,6 @@ export async function saveDoc(id: number, o: { as?: boolean; silent?: boolean } 
     updateDoc(id, { path, saved: text, forced: false, dirty: stillDirty, mtime, conflict: false, untitled: 0 });
     renumberUntitled();
     pushRecent(path);
-    if (!o.silent) toast.success(`${t("msg.saved")}: ${baseName(path)}`, { duration: 2000 });
     queuePersist();
     return true;
   } catch (e) {
@@ -191,10 +190,8 @@ export async function changeEncoding(id: number, enc: string) {
   if (!d || d.encoding === enc) return;
   if (d.path && !d.dirty) {
     await reloadDoc(id, enc);
-    toast.info(t("msg.encReopened", { enc: encLabel(enc) }));
   } else {
     updateDoc(id, { encoding: enc, forced: true, dirty: true });
-    toast.info(t("msg.encSave", { enc: encLabel(enc) }));
     queuePersist();
   }
 }
@@ -338,7 +335,7 @@ export async function checkExternalChanges() {
         toast.info(t("msg.reloaded", { name: docName(cur) }));
       } else if (!cur.conflict) {
         updateDoc(cur.id, { conflict: true });
-        toast.warning(t("msg.external", { name: docName(cur) }), { duration: 7000 });
+        toast.warning(t("msg.external", { name: docName(cur) }), { duration: 5000 });
       }
     }
   } finally {

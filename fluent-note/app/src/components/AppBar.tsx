@@ -1,16 +1,15 @@
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
-import { Search, Command, Sun, Moon, Settings, Info, FileText } from "./ui/icons";
+import { Search, Command, Settings, FileText } from "./ui/icons";
 import { IconButton } from "./ui/Button";
 import { Popover, MenuList, type MenuEntry } from "./ui/Popover";
 import { useT } from "../lib/i18n";
-import { byId, toggleTheme } from "../lib/commands";
+import { byId } from "../lib/commands";
 import { useSettings } from "../store/settings";
 import { useDocs, clearRecent } from "../store/docs";
 import { useUi } from "../store/ui";
 import { openPaths } from "../lib/actions";
 import { openFind } from "../lib/find";
 import { baseName, cn } from "../lib/utils";
-import { resolveDark } from "../lib/theme";
 import { isTauri } from "../lib/tauri";
 import { WindowControls } from "./WindowControls";
 
@@ -111,7 +110,7 @@ const MenuBar = memo(function MenuBar() {
       pending = false;
       e.preventDefault();
       const ui = useUi.getState();
-      if (ui.settingsOpen || ui.aboutOpen || ui.gotoOpen || ui.paletteOpen || ui.confirm || ui.zen) return;
+      if (ui.settingsOpen || ui.gotoOpen || ui.paletteOpen || ui.confirm || ui.zen) return;
       setOpen((o) => (o ? null : "file"));
     };
     window.addEventListener("keydown", down, true);
@@ -156,20 +155,11 @@ const MenuBar = memo(function MenuBar() {
 
 export const AppBar = memo(function AppBar() {
   const t = useT();
-  const theme = useSettings((s) => s.theme);
-  const dark = resolveDark(theme);
   const openSettings = useUi((s) => s.openSettings);
   const integrated = useSettings((s) => s.titleBar === "integrated") && isTauri;
 
-  const switchTheme = () => {
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    // appearance.ts applies the colours synchronously, so the new snapshot already has them; CSS cross-fades the two
-    if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) toggleTheme();
-    else doc.startViewTransition(toggleTheme);
-  };
-
   return (
-    <header data-tauri-drag-region={integrated || undefined} className={cn("flex h-11 flex-none items-center gap-1 pl-2", integrated ? "pr-0" : "pr-2")}>
+    <header data-tauri-drag-region={integrated || undefined} className={cn("fl-header flex h-11 flex-none items-center gap-1 pl-2", integrated ? "pr-0" : "pr-2")}>
       <div data-tauri-drag-region={integrated || undefined} className="flex items-center gap-2 pl-1.5 pr-3">
         <span className="pointer-events-none flex items-center gap-2">
           <Logo size={20} />
@@ -180,9 +170,7 @@ export const AppBar = memo(function AppBar() {
       <div data-tauri-drag-region={integrated || undefined} className="h-full min-w-6 flex-1" />
       <IconButton icon={Search} label={t("edit.find")} kbd="Ctrl+F" onClick={() => openFind(false)} />
       <IconButton icon={Command} label={t("toolbar.palette")} kbd="Ctrl+Shift+P" onClick={() => useUi.setState({ paletteOpen: true })} />
-      <IconButton icon={dark ? Sun : Moon} label={t("toolbar.theme")} onClick={switchTheme} />
       <IconButton icon={Settings} label={t("toolbar.settings")} kbd="Ctrl+," onClick={() => openSettings()} />
-      <IconButton icon={Info} label={t("toolbar.about")} onClick={() => useUi.setState({ aboutOpen: true })} />
       {integrated && <WindowControls className="ml-1" />}
     </header>
   );

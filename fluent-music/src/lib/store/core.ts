@@ -36,6 +36,7 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
         repeat: s.repeat,
       },
       navCollapsed: s.navCollapsed,
+      navWidth: s.navWidth,
       viewModes: s.viewModes,
     });
   };
@@ -114,41 +115,23 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
   /** Library file: tracks only (rewritten rarely) */
   const snapshotLibrary = () => JSON.stringify({ v: 2, tracks: Object.values(get().byId) });
 
-  /** Online songs the user did not keep are only remembered while something refers to them (queue, history, favorites, playlists) */
-  const MAX_LOOSE_ONLINE = 300;
-  const gcOnline = (force = false) => {
+  /** Streaming support was removed: songs an older version saved from the web are dropped from every list */
+  const purgeOnline = () => {
     const s = get();
-    // songs saved by an older version from Audius / Deezer can no longer be played: forget them
-    const legacy = force ? Object.values(s.byId).filter((t) => t.source && (t.source as string) !== 'youtube').map((t) => t.id) : [];
-    if (legacy.length) {
-      set((st) => {
-        const byId = { ...st.byId };
-        legacy.forEach((i) => delete byId[i]);
-        return { byId };
-      });
-    }
-    const loose = Object.values(s.byId).filter((t) => t.source && !t.saved);
-    if (!force && loose.length <= MAX_LOOSE_ONLINE) return;
-    const keep = new Set<string>([...s.queue, ...s.baseQueue, ...Object.keys(s.liked), ...s.history.map((h) => h.id), ...s.playlists.flatMap((p) => p.trackIds)]);
-    const drop = loose.filter((t) => !keep.has(t.id)).map((t) => t.id);
-    if (!drop.length) return;
-    set((st) => {
-      const byId = { ...st.byId };
-      drop.forEach((i) => delete byId[i]);
-      return { byId };
-    });
-  };
-
-  /** Anything the user favorites or puts in a playlist is kept: it becomes part of the library */
-  const keepReferencedOnline = () => {
-    const s = get();
-    const ids = new Set<string>([...Object.keys(s.liked), ...s.playlists.flatMap((p) => p.trackIds)]);
-    const todo = [...ids].filter((i) => s.byId[i]?.source && !s.byId[i].saved);
-    if (!todo.length) return;
-    set((st) => {
-      const byId = { ...st.byId };
-      for (const i of todo) if (byId[i]) byId[i] = { ...byId[i], saved: true };
-      return { byId };
+    const gone = new Set(Object.values(s.byId).filter((t) => (t as { source?: string }).source).map((t) => t.id));
+    if (!gone.size) return;
+    const keep = (id: string) => !gone.has(id);
+    const byId = { ...s.byId };
+    gone.forEach((i) => delete byId[i]);
+    const liked = Object.fromEntries(Object.entries(s.liked).filter(([i]) => keep(i)));
+    const plays = Object.fromEntries(Object.entries(s.plays).filter(([i]) => keep(i)));
+    set({
+      byId, liked, plays,
+      queue: s.queue.filter(keep),
+      baseQueue: s.baseQueue.filter(keep),
+      history: s.history.filter((h) => keep(h.id)),
+      listens: s.listens.filter((l) => keep(l.id)),
+      playlists: s.playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter(keep) })),
     });
   };
 
@@ -167,6 +150,7 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
       settings: s.settings,
       session: { queue: s.queue, baseQueue: s.baseQueue, index: s.index, position: engine.audio.currentTime || 0, shuffle: s.shuffle, repeat: s.repeat },
       navCollapsed: s.navCollapsed,
+      navWidth: s.navWidth,
       viewModes: s.viewModes,
     });
   };
@@ -189,6 +173,7 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
     if (Array.isArray(d.smartLists)) patch.smartLists = d.smartLists;
     if (d.settings !== undefined) patch.settings = fixSettings({ ...defaultSettings, ...(d.settings ?? {}) });
     if (d.navCollapsed !== undefined) patch.navCollapsed = !!d.navCollapsed;
+    if (typeof d.navWidth === 'number') patch.navWidth = Math.min(360, Math.max(200, Math.round(d.navWidth)));
     if (d.viewModes !== undefined) patch.viewModes = d.viewModes ?? {};
     set(patch);
     return d;
@@ -252,7 +237,6 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
     const s = get();
     const groups = new Map<string, Track[]>();
     for (const t of Object.values(s.byId)) {
-      if (t.source) continue;
       const k = pathKey(t.path);
       (groups.get(k) ?? groups.set(k, []).get(k)!).push(t);
     }
@@ -272,7 +256,7 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
   const knownFiles = (): api.KnownFile[] =>
     // songs scanned before ReplayGain existed (no `rgv`) are left out so they are read once more
     Object.values(get().byId)
-      .filter((t) => !t.source && t.rgv === 1)
+      .filter((t) => t.rgv === 1)
       .map((t) => ({ path: t.path, size: t.size, modified: t.modified ?? 0 }));
 
   /** Quét đường dẫn. `known` có giá trị = quét tăng dần (bỏ qua tệp không đổi); không có = đọc lại và ghi đè. */
@@ -310,7 +294,7 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
 
   /** Xóa các bài mà tệp đã bị xóa khỏi ổ đĩa (bỏ qua khi cả ổ đĩa đang không truy cập được) */
   const pruneMissing = async (): Promise<number> => {
-    const all = Object.values(get().byId).filter((t) => !t.source); // online songs have no file
+    const all = Object.values(get().byId);
     if (!all.length) return 0;
     try {
       const gone = new Set((await api.findRemoved(all.map((t) => t.path))).map(pathKey));
@@ -366,7 +350,7 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
   };
 
   /** Let the asset protocol serve the folders that hold the library */
-  const allowLibrary = () => api.allowPaths([...new Set(Object.values(get().byId).filter((t) => !t.source).map((t) => t.folder).filter(Boolean))]);
+  const allowLibrary = () => api.allowPaths([...new Set(Object.values(get().byId).map((t) => t.folder).filter(Boolean))]);
 
   let musicDirCache: string | null | undefined;
   let watchKey = '';
@@ -403,7 +387,7 @@ export function createCore(set: SetFn, get: GetFn, subscribe: SubscribeFn) {
   return {
     subscribe, flags, snapshot, beginListen, tickListen, fixSettings, retrack, pushTrayLabels, relabelUnknown, snapshotLibrary, snapshotUser, applySnapshot, remapState,
     mergeTracks, dedupeLibrary, knownFiles, ingest, sortedIds, upsertFolderPlaylist, pruneMissing, addFolder, playCurrentIndex, scheduleSave,
-    syncNext, allowLibrary, syncWatchers, gcOnline, keepReferencedOnline,
+    syncNext, allowLibrary, syncWatchers, purgeOnline,
   };
 }
 

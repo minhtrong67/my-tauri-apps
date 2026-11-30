@@ -14,3 +14,5 @@ export const pickSave = (defaultPath: string, filters: { name: string; extension
 export const onFiles = (cb: (paths: string[]) => void) => (inTauri ? listen<string[]>('open-files', e => cb(e.payload)) : Promise.resolve(() => {}));
 export const onDragDrop = (cb: (ev: { type: string; paths?: string[] }) => void) => (inTauri ? getCurrentWebview().onDragDropEvent(e => cb(e.payload as { type: string; paths?: string[] })) : Promise.resolve(() => {}));
 export const defaultSize = () => new LogicalSize(1280, 800);
+/** Opens a link in the default browser (the webview cannot do it by itself). */
+export const openLink = (url: string) => (inTauri ? inv('open_url', { url }).catch(() => {}) : Promise.resolve(void window.open(url, '_blank', 'noopener')));

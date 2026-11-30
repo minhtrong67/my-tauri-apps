@@ -189,17 +189,16 @@ export function DuplicatesView() {
   const mergeDuplicates = useStore((s) => s.mergeDuplicates);
   const openDialog = useStore((s) => s.openDialog);
   const showToast = useStore((s) => s.showToast);
-  const groups = useMemo(() => findDuplicateGroups(all.filter((t) => !t.source), [tr('unknownArtist', undefined, 'en'), tr('unknownArtist', undefined, 'vi')]), [all]);
+  const groups = useMemo(() => findDuplicateGroups(all, [tr('unknownArtist', undefined, 'en'), tr('unknownArtist', undefined, 'vi')]), [all]);
   const extras = groups.reduce((a, g) => a + g.length - 1, 0);
 
   const keepBest = () =>
     openDialog({
       type: 'confirm', title: tr('dupMergeAllQ'), text: tr('dupMergeAllText', { n: extras }), confirmLabel: tr('dupMergeAll'), danger: true,
-      onConfirm: () => { mergeDuplicates(groups.map((g) => g.map((t) => t.id))); showToast(tr('dupMerged', { n: extras }), undefined, undefined, 'success'); },
+      onConfirm: () => { mergeDuplicates(groups.map((g) => g.map((t) => t.id))); },
     });
   const keepOne = (g: string[], keep: string) => {
     mergeDuplicates([[keep, ...g.filter((x) => x !== keep)]]);
-    showToast(tr('dupMerged', { n: g.length - 1 }), undefined, undefined, 'success');
   };
 
   return (

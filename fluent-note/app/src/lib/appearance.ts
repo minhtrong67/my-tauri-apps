@@ -3,6 +3,7 @@ import { applyScheme, resolveDark, setMica } from "./theme";
 import { fontById } from "./fonts";
 import { isTauri, setWindowEffect, systemAccent, win } from "./tauri";
 import { useUi } from "../store/ui";
+import { resolveLang } from "./i18n";
 
 let lastScheme = "";
 let lastTitleBar = "";
@@ -17,7 +18,7 @@ export async function syncWindowEffect() {
   const key = `${s.windowEffect}|${dark}`;
   if (key === lastEffect) return;
   lastEffect = key;
-  setMica(await setWindowEffect(s.windowEffect, dark));
+  setMica(await setWindowEffect(s.windowEffect, dark), s.windowEffect);
 }
 
 /** Called once the first effect has been applied at start-up; later setting changes are then applied live. */
@@ -49,7 +50,8 @@ export function applyAppearance(s: Settings) {
   root.style.setProperty("--app-font", fontById(s.font).stack);
   root.style.setProperty("--root-size", base + "px");
   root.style.setProperty("--editor-size", ((base * s.zoom) / 100).toFixed(2) + "px");
-  if (root.lang !== s.lang) root.lang = s.lang;
+  const lang = resolveLang(s.lang);
+  if (root.lang !== lang) root.lang = lang;
   if (s.titleBar !== lastTitleBar) {
     lastTitleBar = s.titleBar;
     void win()?.setDecorations(s.titleBar === "native").catch(() => {});

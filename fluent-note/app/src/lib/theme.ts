@@ -18,14 +18,15 @@ export const DEFAULT_SEED = "#0078D4";
 /** Accent colours in the spirit of the Windows 11 accent palette. */
 export const PRESETS: Preset[] = [
   { hex: "#0078D4", key: "color.blue" },
-  { hex: "#5B5FC7", key: "color.violet" },
-  { hex: "#8764B8", key: "color.purple" },
+  { hex: "#0099BC", key: "color.cyan" },
   { hex: "#038387", key: "color.teal" },
   { hex: "#107C10", key: "color.green" },
   { hex: "#C19C00", key: "color.amber" },
   { hex: "#CA5010", key: "color.orange" },
   { hex: "#C50F1F", key: "color.red" },
   { hex: "#C239B3", key: "color.pink" },
+  { hex: "#8764B8", key: "color.purple" },
+  { hex: "#5B5FC7", key: "color.violet" },
   { hex: "#69797E", key: "color.slate" },
 ];
 
@@ -232,23 +233,87 @@ export function buildScheme(seed: string, dark: boolean): Record<string, string>
   return out;
 }
 
-/** With the native Mica backdrop the window background is transparent and Windows paints the material behind the page. */
+/* ---------------------------------------------------------------- window effects
+ * With a native backdrop the window is transparent and Windows paints the material behind the page. Each effect gets
+ * its own look: how see-through the surfaces are, how the edges catch light, and how round the corners are. */
+export type WindowEffectId = "mica" | "micaAlt" | "acrylic" | "frosted" | "liquid";
+
+const EFFECT_EXTRAS = ["--fl-edge-hi", "--fl-edge-lo", "--fl-header-bg", "--fl-blur", "--fl-sat", "--fl-layer-shadow"];
+
+function effectVars(effect: WindowEffectId, dark: boolean): Record<string, string> {
+  switch (effect) {
+    case "micaAlt":
+      // solid content on a darker, calmer title area (the "tabbed" Mica)
+      return dark
+        ? { "--fl-header-bg": "rgba(0,0,0,0.26)", "--fl-stroke": "#444444" }
+        : { "--fl-header-bg": "rgba(0,0,0,0.045)", "--fl-stroke": "#d9d9d9" };
+    case "acrylic":
+      // frosted, tinted surfaces: clearly translucent, flat and crisp
+      return dark
+        ? { "--fl-layer": "rgba(39,39,39,0.72)", "--fl-card": "rgba(58,58,58,0.66)", "--fl-dialog": "rgba(43,43,43,0.90)", "--fl-field": "rgba(0,0,0,0.30)", "--fl-field-hover": "rgba(0,0,0,0.22)", "--fl-ctl": "rgba(255,255,255,0.09)", "--fl-ctl-hover": "rgba(255,255,255,0.14)", "--fl-ctl-pressed": "rgba(255,255,255,0.06)", "--fl-stroke": "rgba(255,255,255,0.10)" }
+        : { "--fl-layer": "rgba(255,255,255,0.74)", "--fl-card": "rgba(255,255,255,0.80)", "--fl-dialog": "rgba(250,250,250,0.92)", "--fl-field": "rgba(255,255,255,0.75)", "--fl-field-hover": "rgba(255,255,255,0.9)", "--fl-ctl": "rgba(255,255,255,0.65)", "--fl-ctl-hover": "rgba(255,255,255,0.85)", "--fl-ctl-pressed": "rgba(255,255,255,0.5)", "--fl-stroke": "rgba(0,0,0,0.08)" };
+    case "frosted":
+      // pale, hazy glass: milky surfaces with white frost on the edges
+      return dark
+        ? { "--fl-layer": "rgba(38,40,46,0.50)", "--fl-card": "rgba(255,255,255,0.08)", "--fl-dialog": "rgba(36,38,44,0.82)", "--fl-flyout": "rgba(40,42,48,0.80)", "--fl-field": "rgba(0,0,0,0.26)", "--fl-field-hover": "rgba(0,0,0,0.2)", "--fl-ctl": "rgba(255,255,255,0.10)", "--fl-ctl-hover": "rgba(255,255,255,0.16)", "--fl-ctl-pressed": "rgba(255,255,255,0.07)", "--fl-stroke": "rgba(255,255,255,0.16)", "--fl-edge-hi": "rgba(255,255,255,0.16)", "--fl-edge-lo": "rgba(255,255,255,0)", "--fl-header-bg": "rgba(255,255,255,0.05)", "--fl-blur": "24px", "--fl-sat": "1.1", "--fl-layer-shadow": "0 8px 28px rgba(0,0,0,0.25)" }
+        : { "--fl-layer": "rgba(255,255,255,0.52)", "--fl-card": "rgba(255,255,255,0.58)", "--fl-dialog": "rgba(252,252,253,0.80)", "--fl-flyout": "rgba(252,252,253,0.80)", "--fl-field": "rgba(255,255,255,0.58)", "--fl-field-hover": "rgba(255,255,255,0.72)", "--fl-ctl": "rgba(255,255,255,0.55)", "--fl-ctl-hover": "rgba(255,255,255,0.72)", "--fl-ctl-pressed": "rgba(255,255,255,0.42)", "--fl-stroke": "rgba(255,255,255,0.80)", "--fl-edge-hi": "rgba(255,255,255,0.85)", "--fl-edge-lo": "rgba(255,255,255,0)", "--fl-header-bg": "rgba(255,255,255,0.22)", "--fl-blur": "24px", "--fl-sat": "1.1", "--fl-layer-shadow": "0 8px 28px rgba(20,30,50,0.10)" };
+    case "liquid":
+      // clear, glossy glass: very see-through, bright specular edges, saturated and deeply rounded
+      return dark
+        ? { "--fl-layer": "rgba(26,30,44,0.36)", "--fl-card": "rgba(255,255,255,0.08)", "--fl-dialog": "rgba(28,32,48,0.78)", "--fl-flyout": "rgba(30,34,50,0.76)", "--fl-field": "rgba(255,255,255,0.08)", "--fl-field-hover": "rgba(255,255,255,0.12)", "--fl-ctl": "rgba(255,255,255,0.12)", "--fl-ctl-hover": "rgba(255,255,255,0.18)", "--fl-ctl-pressed": "rgba(255,255,255,0.08)", "--fl-stroke": "rgba(255,255,255,0.24)", "--fl-edge-hi": "rgba(255,255,255,0.42)", "--fl-edge-lo": "rgba(255,255,255,0.10)", "--fl-header-bg": "linear-gradient(to bottom, rgba(255,255,255,0.14), rgba(255,255,255,0.02))", "--fl-blur": "36px", "--fl-sat": "1.8", "--fl-layer-shadow": "0 20px 54px rgba(0,0,0,0.42)" }
+        : { "--fl-layer": "rgba(255,255,255,0.40)", "--fl-card": "rgba(255,255,255,0.46)", "--fl-dialog": "rgba(255,255,255,0.76)", "--fl-flyout": "rgba(255,255,255,0.74)", "--fl-field": "rgba(255,255,255,0.46)", "--fl-field-hover": "rgba(255,255,255,0.62)", "--fl-ctl": "rgba(255,255,255,0.50)", "--fl-ctl-hover": "rgba(255,255,255,0.66)", "--fl-ctl-pressed": "rgba(255,255,255,0.38)", "--fl-stroke": "rgba(255,255,255,0.85)", "--fl-edge-hi": "rgba(255,255,255,1)", "--fl-edge-lo": "rgba(255,255,255,0.45)", "--fl-header-bg": "linear-gradient(to bottom, rgba(255,255,255,0.46), rgba(255,255,255,0.08))", "--fl-blur": "36px", "--fl-sat": "1.8", "--fl-layer-shadow": "0 20px 54px rgba(30,40,90,0.20)" };
+    default:
+      return {}; // mica: solid content on the wallpaper-tinted material
+  }
+}
+
+/** Colours and shape of an effect, for the small previews in Settings. */
+export function effectPreview(e: WindowEffectId, dark: boolean) {
+  const n = dark ? DARK : LIGHT;
+  const v = effectVars(e, dark);
+  return {
+    layer: v["--fl-layer"] ?? n.layer,
+    header: v["--fl-header-bg"] ?? "transparent",
+    stroke: v["--fl-stroke"] ?? n.stroke,
+    edge: v["--fl-edge-hi"] ?? "transparent",
+    shadow: v["--fl-layer-shadow"] ?? "0 2px 6px rgba(0,0,0,0.12)",
+    radius: e === "liquid" ? 9 : e === "frosted" ? 6 : 4,
+    // how much of the desktop shows through the window frame
+    wall: ({ mica: "blur(10px) saturate(0.7) opacity(0.8)", micaAlt: "blur(10px) saturate(0.6) brightness(0.92)", acrylic: "blur(5px) saturate(1.2)", frosted: "blur(3px) saturate(0.9) brightness(1.12)", liquid: "blur(0.5px) saturate(1.6)" } as const)[e],
+  };
+}
+
 let mica = false;
-let solidApp = LIGHT.app;
-export function setMica(on: boolean) {
+let effect: WindowEffectId = "mica";
+let lastSeed = DEFAULT_SEED;
+let lastDark = false;
+
+/** Tells the page which native backdrop (if any) is active. */
+export function setMica(on: boolean, e: WindowEffectId = "mica") {
   mica = on;
+  effect = e;
   const root = document.documentElement;
-  if (on) root.dataset.mica = "";
-  else delete root.dataset.mica;
-  root.style.setProperty("--fl-app", on ? "transparent" : solidApp);
+  if (on) {
+    root.dataset.mica = "";
+    root.dataset.effect = e;
+  } else {
+    delete root.dataset.mica;
+    delete root.dataset.effect;
+  }
   root.style.background = "";
+  applyScheme(lastSeed, lastDark);
 }
 
 export function applyScheme(seed: string, dark: boolean) {
   const root = document.documentElement;
+  lastSeed = seed;
+  lastDark = dark;
   const vars = buildScheme(seed, dark);
-  solidApp = vars["--fl-app"];
-  if (mica) vars["--fl-app"] = "transparent";
+  if (mica) {
+    vars["--fl-app"] = "transparent";
+    Object.assign(vars, effectVars(effect, dark));
+  }
+  for (const k of EFFECT_EXTRAS) if (!(k in vars)) root.style.removeProperty(k);
   for (const k of Object.keys(vars)) root.style.setProperty(k, vars[k]);
   root.dataset.scheme = dark ? "dark" : "light";
   if (!mica) root.style.background = "";

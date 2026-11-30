@@ -29,14 +29,13 @@ export interface ConfirmRequest {
   resolve: (id: string) => void;
 }
 
-export type SettingsTab = "appearance" | "editor" | "window" | "reset";
+export type SettingsTab = "appearance" | "editor" | "window" | "reset" | "about";
 
 interface UiState {
   toasts: ToastItem[];
   confirm: ConfirmRequest | null;
   settingsOpen: boolean;
   settingsTab: SettingsTab;
-  aboutOpen: boolean;
   gotoOpen: boolean;
   paletteOpen: boolean;
   zen: boolean;
@@ -55,7 +54,6 @@ export const useUi = create<UiState>((set) => ({
   confirm: null,
   settingsOpen: false,
   settingsTab: "appearance",
-  aboutOpen: false,
   gotoOpen: false,
   paletteOpen: false,
   zen: false,
@@ -68,14 +66,15 @@ export const useUi = create<UiState>((set) => ({
 }));
 
 let toastSeq = 0;
-const MAX_TOASTS = 4;
+const MAX_TOASTS = 3;
 
 export function pushToast(kind: ToastKind, message: string, opts: { duration?: number; action?: ToastItem["action"] } = {}) {
   const item: ToastItem = {
     id: ++toastSeq,
     kind,
     message,
-    duration: opts.duration ?? (kind === "error" ? 6000 : kind === "warning" ? 5000 : 3200),
+    // short and calm: confirmations disappear quickly, problems stay a little longer
+    duration: opts.duration ?? (kind === "error" ? 5000 : kind === "warning" ? 4200 : 2400),
     action: opts.action,
   };
   useUi.setState((s) => {

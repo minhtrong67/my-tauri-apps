@@ -1,7 +1,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use encoding_rs::Encoding;
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_window_state::StateFlags;
@@ -156,6 +156,142 @@ fn reveal(path: String) {
     }
 }
 
+
+/// Only the project's own GitHub pages may be opened from the About page.
+const ALLOWED_URL: &str = "https://github.com/minhtrong67";
+
+/// Opens a link in the default browser (the webview cannot open external links on its own).
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !url.starts_with(ALLOWED_URL) || url.contains(char::is_whitespace) {
+        return Err("blocked".into());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/* ---------------------------- Windows accent colour ---------------------------- */
+
+/// Reads the DWORD from a `reg query` result such as `    AccentColorMenu    REG_DWORD    0xffd47800`.
+#[allow(dead_code)]
+fn parse_reg_dword(out: &str) -> Option<u32> {
+    out.lines().find_map(|line| {
+        let line = line.trim();
+        if !line.contains("REG_DWORD") {
+            return None;
+        }
+        let v = line.split_whitespace().last()?;
+        let v = v.strip_prefix("0x").or_else(|| v.strip_prefix("0X"))?;
+        u32::from_str_radix(v, 16).ok()
+    })
+}
+
+/// Accent values are stored as 0xAABBGGRR.
+#[allow(dead_code)]
+fn abgr_hex(v: u32) -> String {
+    format!("#{:02X}{:02X}{:02X}", v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF)
+}
+
+/// ColorizationColor is stored as 0xAARRGGBB.
+#[allow(dead_code)]
+fn argb_hex(v: u32) -> String {
+    format!("#{:02X}{:02X}{:02X}", (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
+}
+
+#[cfg(target_os = "windows")]
+fn reg_dword(key: &str, name: &str) -> Option<u32> {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("reg")
+        .args(["query", key, "/v", name])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_reg_dword(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The accent colour chosen in Windows Settings (#RRGGBB), or None where it cannot be read.
+#[tauri::command]
+async fn system_accent() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(v) = reg_dword(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentColorMenu") {
+            return Some(abgr_hex(v));
+        }
+        if let Some(v) = reg_dword(r"HKCU\Software\Microsoft\Windows\DWM", "AccentColor") {
+            return Some(abgr_hex(v));
+        }
+        if let Some(v) = reg_dword(r"HKCU\Software\Microsoft\Windows\DWM", "ColorizationColor") {
+            return Some(argb_hex(v));
+        }
+    }
+    None
+}
+
+/* ------------------------------- window mode ------------------------------- */
+
+/// "Always open maximized" is stored in a tiny file so Rust can apply it before the window is shown,
+/// without waiting for the web page to load.
+fn mode_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("window-mode"))
+}
+
+#[tauri::command]
+fn set_window_mode(app: AppHandle, mode: String) {
+    if let Some(f) = mode_file(&app) {
+        if let Some(dir) = f.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(f, if mode == "maximized" { "maximized" } else { "remember" });
+    }
+}
+
+fn wants_maximized(app: &AppHandle) -> bool {
+    mode_file(app)
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .map(|s| s.trim() == "maximized")
+        .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_reg_output() {
+        let out = "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\DWM\r\n    AccentColor    REG_DWORD    0xffd47800\r\n\r\n";
+        assert_eq!(parse_reg_dword(out), Some(0xffd47800));
+        assert_eq!(parse_reg_dword("nothing here"), None);
+    }
+
+    #[test]
+    fn converts_colours() {
+        assert_eq!(abgr_hex(0xffd47800), "#0078D4");
+        assert_eq!(argb_hex(0xc40078d4), "#0078D4");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -179,6 +315,12 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            // "Always open maximized" is applied here, while the window is still hidden.
+            if wants_maximized(app.handle()) {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.maximize();
+                }
+            }
             // The window starts hidden to avoid a white flash; the UI shows it once rendered.
             // This fallback guarantees it can never stay hidden.
             let handle: AppHandle = app.handle().clone();
@@ -190,7 +332,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![startup_files, open_file, write_text, write_bytes, reveal])
+        .invoke_handler(tauri::generate_handler![startup_files, open_file, write_text, write_bytes, reveal, open_url, system_accent, set_window_mode])
         .run(tauri::generate_context!())
         .expect("error while running Fluent CSV");
 }

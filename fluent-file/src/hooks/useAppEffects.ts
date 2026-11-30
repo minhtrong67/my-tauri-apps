@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { LogicalSize } from '@tauri-apps/api/dpi';
 import { Effect, EffectState } from '@tauri-apps/api/window';
 import { api, appWindow, IS_TAURI, listen, onFileDrop } from '../lib/api';
 import { applyTheme, AUTO_SEED, onSystemSchemeChange, setSystemAccent } from '../lib/theme';
@@ -9,6 +8,7 @@ import { onFileOp, refresh, runPaste, toggleTreeRefresh, useExplorer, openNewWin
 import { useUI, toast } from '../store/ui';
 import { isVirtual } from '../lib/paths';
 import { isNativeDragActive } from '../lib/nativeDrag';
+import { restoreWindow, snapshotWindow } from '../lib/windowState';
 import type { PaneId } from '../lib/types';
 
 /** Theme, language, window material, window title/size, watcher events, native file drops and tray. */
@@ -51,34 +51,27 @@ export function useAppEffects() {
     document.title = title; if (appWindow) void appWindow.setTitle(title).catch(() => {});
   }, [path]);
 
-  // remember / maximise the window
+  // remember / maximise the window (size, position, monitor); only the main window writes the saved state
   const mode = useSettings((s) => s.windowMode);
   useEffect(() => {
     const win = appWindow;
     if (!win) return;
-    let timer = 0; let un: (() => void) | undefined; let off = false;
+    const isMain = win.label === 'main';
+    let timer = 0; const offs: (() => void)[] = []; let off = false;
+    const save = () => {
+      if (!isMain || useSettings.getState().windowMode !== 'remember') return;
+      void snapshotWindow(win, useSettings.getState().winState).then((st) => { if (st) useSettings.getState().set({ winState: st }); });
+    };
+    const later = () => { window.clearTimeout(timer); timer = window.setTimeout(save, 300); };
     void (async () => {
       const s = useSettings.getState();
-      try {
-        if (s.windowMode === 'maximized') await win.maximize();
-        else if (s.winState) { if (s.winState.maximized) await win.maximize(); else { await win.setSize(new LogicalSize(s.winState.w, s.winState.h)); await win.center(); } }
-      } catch { /* ignore */ }
+      try { await restoreWindow(win, s.windowMode === 'remember' || s.windowMode === 'maximized' ? s.winState : null, s.windowMode === 'maximized', isMain); } catch { /* ignore */ }
       await win.show().catch(() => {});
       if (off) return;
-      un = await win.onResized(() => {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(async () => {
-          if (useSettings.getState().windowMode !== 'remember') return;
-          try {
-            const max = await win.isMaximized(); const prev = useSettings.getState().winState;
-            if (max) { useSettings.getState().set({ winState: { w: prev?.w ?? 1120, h: prev?.h ?? 720, maximized: true } }); return; }
-            if (await win.isFullscreen()) return;
-            useSettings.getState().set({ winState: { w: Math.round(window.innerWidth), h: Math.round(window.innerHeight), maximized: false } });
-          } catch { /* ignore */ }
-        }, 400);
-      });
+      for (const reg of [win.onResized(later), win.onMoved(later)]) void reg.then((u) => { if (off) u(); else offs.push(u); });
     })();
-    return () => { off = true; window.clearTimeout(timer); un?.(); };
+    window.addEventListener('beforeunload', save);
+    return () => { off = true; window.clearTimeout(timer); window.removeEventListener('beforeunload', save); offs.forEach((u) => u()); };
   }, []);
   useEffect(() => { // switching the option while running takes effect immediately
     if (!appWindow) return;

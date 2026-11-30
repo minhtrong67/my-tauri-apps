@@ -227,6 +227,21 @@ fn shell_image(path: &str, px: i32, icon_only: bool) -> Result<image::RgbaImage,
     }
 }
 
+/// Crops fully transparent borders (used for thumbnails, so a tall screenshot is not wrapped in empty space).
+fn trim_transparent(img: image::RgbaImage) -> image::RgbaImage {
+    let (w, h) = img.dimensions();
+    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0u32, 0u32);
+    for (x, y, p) in img.enumerate_pixels() {
+        if p[3] > 8 {
+            x0 = x0.min(x); y0 = y0.min(y); x1 = x1.max(x); y1 = y1.max(y);
+        }
+    }
+    if x1 < x0 || y1 < y0 || (x0 == 0 && y0 == 0 && x1 + 1 == w && y1 + 1 == h) {
+        return img;
+    }
+    image::imageops::crop_imm(&img, x0, y0, x1 - x0 + 1, y1 - y0 + 1).to_image()
+}
+
 /// Returns the path of a cached thumbnail (max `size` px) for a file, creating it on demand.
 /// `kind`: "thumb" (real content thumbnail) or "icon" (the file's shell icon, e.g. for .lnk / .exe).
 #[tauri::command]
@@ -244,6 +259,7 @@ pub async fn get_thumbnail(app: AppHandle, path: String, size: u32, kind: Option
         ms(md.modified()).hash(&mut h);
         size.hash(&mut h);
         icon_only.hash(&mut h);
+        2u8.hash(&mut h); // cache format version: bump to regenerate thumbnails
         let stem = format!("{:016x}", h.finish());
         let dir = cache_dir(&app)?;
         for ext in ["jpg", "png"] {
@@ -256,6 +272,8 @@ pub async fn get_thumbnail(app: AppHandle, path: String, size: u32, kind: Option
         {
             if let Ok(img) = shell_image(&path, size as i32, icon_only) {
                 let target = dir.join(format!("{stem}.png"));
+                // the shell may hand back a square bitmap with transparent padding around a non-square picture: keep only the picture
+                let img = if icon_only { img } else { trim_transparent(img) };
                 let t = image::DynamicImage::ImageRgba8(img);
                 let t = if t.width() > size || t.height() > size { t.thumbnail(size, size) } else { t };
                 if t.save_with_format(&target, image::ImageFormat::Png).is_ok() {

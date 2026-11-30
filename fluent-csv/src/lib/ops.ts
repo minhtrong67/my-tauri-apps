@@ -153,7 +153,7 @@ export function duplicateRows() {
 export function moveRows(dir) {
   const d = cur(), s = selection(d);
   if (!s) return;
-  if (!d.identity) return toast(t('clearViewFirst'), 'error');
+  if (!d.identity) return toast(t('clearViewFirst'), 'warning');
   const { r1, r2 } = s.r;
   if ((dir < 0 && r1 === 0) || (dir > 0 && r2 >= d.rows.length - 1)) return;
   edit(t('h_moverow'), x => {
@@ -202,7 +202,7 @@ export function deleteCols() {
   const d = cur(), s = selection(d);
   if (!s || !s.cols.length) return;
   const del = new Set(s.cols);
-  if (del.size >= d.head.length) return toast(t('keepOneCol'), 'error');
+  if (del.size >= d.head.length) return toast(t('keepOneCol'), 'warning');
   const keep: number[] = []; d.head.forEach((_, i) => { if (!del.has(i)) keep.push(i); });
   const idx = new Map(keep.map((o, n) => [o, n]));
   const pos = s.r.c1;

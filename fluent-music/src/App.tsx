@@ -16,7 +16,6 @@ import { AlbumView, AlbumsView, ArtistView, ArtistsView, HomeView, LikedView, Pl
 
 // heavy screens are loaded on demand so the app opens faster
 const SettingsView = lazy(() => import('./views/Settings').then((m) => ({ default: m.SettingsView })));
-const DiscoverView = lazy(() => import('./views/Discover').then((m) => ({ default: m.DiscoverView })));
 const StatsView = lazy(() => import('./views/Extra').then((m) => ({ default: m.StatsView })));
 const DuplicatesView = lazy(() => import('./views/Extra').then((m) => ({ default: m.DuplicatesView })));
 const SmartListView = lazy(() => import('./views/Extra').then((m) => ({ default: m.SmartListView })));
@@ -24,11 +23,10 @@ const NowPlaying = lazy(() => import('./components/NowPlaying').then((m) => ({ d
 const Dialogs = lazy(() => import('./components/Dialogs').then((m) => ({ default: m.Dialogs })));
 import { useCurrent, useStore } from './lib/store';
 import { engine } from './lib/audio';
-import { applyBackdropAttr, applyFont, applyTheme, isDarkMode, tweenTheme } from './lib/theme';
+import { applyBackdropAttr, applyFont, applyTheme, isDarkMode, setNativeAccent, systemAccentHex, tweenTheme } from './lib/theme';
 import { runThemeTransition } from './lib/themeTransition';
 import { seedFromCover } from './lib/cover';
-import { keepOnlineOffline } from './lib/offline';
-import { launchArgs, setBackdrop, setCloseToTray } from './lib/tauri';
+import { launchArgs, setBackdrop, setCloseToTray, systemAccent } from './lib/tauri';
 import { enterMini, exitMini, win } from './lib/window';
 import { comboFromEvent, matchAction } from './lib/keymap';
 
@@ -51,7 +49,6 @@ function CurrentView() {
     case 'recent': return <RecentView />;
     case 'smart': return <SmartView id={view.id} />;
     case 'smartlist': return <Suspense fallback={null}><SmartListView id={view.id} /></Suspense>;
-    case 'discover': return <Suspense fallback={null}><DiscoverView /></Suspense>;
     case 'stats': return <Suspense fallback={null}><StatsView /></Suspense>;
     case 'duplicates': return <Suspense fallback={null}><DuplicatesView /></Suspense>;
     case 'settings': return <Suspense fallback={null}><SettingsView /></Suspense>;
@@ -107,8 +104,15 @@ export default function App() {
     });
   }, []);
 
-  // liked / saved online songs are kept in the audio cache (and downloaded when they are liked), so they play at once
-  useEffect(() => keepOnlineOffline(), []);
+  // the Windows accent colour: read at start and whenever the window is focused again (the user may have changed it in Windows Settings)
+  const [accentTick, setAccentTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const read = () => void systemAccent().then((hex) => { if (alive && setNativeAccent(hex)) setAccentTick((n) => n + 1); }).catch(() => undefined);
+    read();
+    window.addEventListener('focus', read);
+    return () => { alive = false; window.removeEventListener('focus', read); };
+  }, []);
 
   // Fluent theme (system / custom accent, or the accent taken from the cover art)
   useEffect(() => {
@@ -119,10 +123,10 @@ export default function App() {
     };
     // the colour of the song: a short blend (no full-window transition, which stutters when it runs on every song)
     const blend = (seed: string) => { tweenTheme(seed, settings.themeMode); themeApplied.current = true; };
-    try { localStorage.setItem('app-theme', JSON.stringify({ seed: settings.seedColor, mode: settings.themeMode, font: settings.fontFamily, backdrop: settings.backdrop })); } catch { /* ignore */ }
+    try { localStorage.setItem('app-theme', JSON.stringify({ seed: settings.seedColor, mode: settings.themeMode, font: settings.fontFamily, backdrop: settings.backdrop, accent: systemAccentHex() })); } catch { /* ignore */ }
     const key = `${settings.seedColor}|${settings.themeMode}`;
     const dynamic = settings.dynamicColor && !!current;
-    // with dynamic colour the previous song's colour stays until the new artwork has been read (online artwork takes a moment)
+    // with dynamic colour the previous song's colour stays until the new artwork has been read
     if (!dynamic || key !== lastKey.current || !themeApplied.current) apply(settings.seedColor, key !== lastKey.current);
     lastKey.current = key;
     if (dynamic) seedFromCover(current!).then((hex) => alive && blend(hex ?? settings.seedColor));
@@ -130,7 +134,7 @@ export default function App() {
     const onChange = () => settings.themeMode === 'system' && apply(settings.seedColor);
     mq.addEventListener('change', onChange);
     return () => { alive = false; mq.removeEventListener('change', onChange); };
-  }, [settings.themeMode, settings.seedColor, settings.dynamicColor, current?.id]);
+  }, [settings.themeMode, settings.seedColor, settings.dynamicColor, current?.id, accentTick]);
 
   // the colour of the song also washes the window background (see .ambient in index.css)
   useEffect(() => { document.documentElement.dataset.ambient = settings.dynamicColor && current ? 'on' : 'off'; }, [settings.dynamicColor, !!current]);
@@ -142,7 +146,7 @@ export default function App() {
       const dark = isDarkMode(settings.themeMode);
       void setBackdrop(settings.backdrop, dark).then((applied) => {
         if (!alive) return;
-        applyBackdropAttr(applied === 'none' ? 'none' : (applied as 'mica' | 'acrylic' | 'mica-alt'));
+        applyBackdropAttr(settings.backdrop, applied);
         useStore.setState({ backdropApplied: applied });
       });
     };
@@ -212,19 +216,23 @@ export default function App() {
   // Hẹn giờ tắt nhạc & lưu vị trí định kỳ
   useEffect(() => {
     const FADE_MS = 20000;
+    let faded = false; // the master volume was lowered by the timer and must be put back
     const i = window.setInterval(() => {
       const s = useStore.getState();
-      if (s.sleepAt) {
-        const left = s.sleepAt - Date.now();
-        if (left <= 0) {
-          engine.pause();
-          engine.setMaster(1);
-          s.set({ sleepAt: null, isPlaying: false });
-          s.showToast(tr('sleepDone'), undefined, undefined, 'success');
-        } else if (s.settings.sleepFade && left < FADE_MS) {
-          engine.setMaster(left / FADE_MS); // fade out over the last seconds
-        } else engine.setMaster(1);
-      } else engine.setMaster(1);
+      if (!s.sleepAt) {
+        if (faded) { engine.setMaster(1); faded = false; }
+        return;
+      }
+      const left = s.sleepAt - Date.now();
+      if (left <= 0) {
+        engine.pause();
+        engine.setMaster(1);
+        faded = false;
+        s.set({ sleepAt: null, isPlaying: false });
+      } else if (s.settings.sleepFade && left < FADE_MS) {
+        engine.setMaster(left / FADE_MS); // fade out over the last seconds
+        faded = true;
+      } else if (faded) { engine.setMaster(1); faded = false; }
     }, 250);
     const save = window.setInterval(() => {
       if (useStore.getState().isPlaying) useStore.getState().saveSession();
@@ -250,9 +258,9 @@ export default function App() {
     if (!('mediaSession' in navigator) || !current) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: current.title, artist: current.artist, album: current.album,
-      artwork: current.coverUrl ? [{ src: current.coverUrl, sizes: '512x512' }] : current.cover ? [{ src: convertFileSrc(current.cover), sizes: '512x512' }] : [],
+      artwork: current.cover ? [{ src: convertFileSrc(current.cover), sizes: '512x512' }] : [],
     });
-  }, [current?.id, current?.cover, current?.coverUrl]);
+  }, [current?.id, current?.cover]);
   // the Windows media overlay / lock screen follows the play state and shows the progress bar
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
@@ -318,9 +326,10 @@ export default function App() {
 
   return (
     <div key={lang} className="h-full flex flex-col text-on-surface relative isolate">
+      <div className="material-bg" aria-hidden />
       <div className="ambient" aria-hidden />
       <TitleBar />
-      <div className="flex-1 min-h-0 flex">
+      <div className="app-body flex-1 min-h-0 flex">
         <NavDrawer />
         <main className="flex-1 min-w-0 win-layer overflow-hidden relative">
           <div key={`${viewName}-${hasQuery ? 1 : 0}`} className="h-full view-in"><CurrentView /></div>

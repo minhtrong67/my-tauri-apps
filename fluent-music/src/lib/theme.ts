@@ -14,18 +14,15 @@ export const SYSTEM_ACCENT = 'system';
 export const FALLBACK_ACCENT = '#0078D4';
 export const DEFAULT_SEED = SYSTEM_ACCENT;
 
-/** Accent colours offered in Settings (the Windows 11 accent palette, trimmed) */
+/** Accent colours offered in Settings: 15 + the custom picker = two even rows of 8 */
 export const ACCENT_COLORS: { hex: string; en: string; vi: string }[] = [
-  { hex: '#FFB900', en: 'Yellow gold', vi: 'Vàng kim' },
+  { hex: '#FFB900', en: 'Gold', vi: 'Vàng kim' },
   { hex: '#F7630C', en: 'Orange', vi: 'Cam' },
-  { hex: '#CA5010', en: 'Burnt orange', vi: 'Cam cháy' },
   { hex: '#DA3B01', en: 'Rust', vi: 'Gỉ sắt' },
-  { hex: '#E74856', en: 'Pale red', vi: 'Đỏ nhạt' },
   { hex: '#E81123', en: 'Red', vi: 'Đỏ' },
   { hex: '#EA005E', en: 'Rose', vi: 'Hồng đào' },
   { hex: '#C239B3', en: 'Orchid', vi: 'Phong lan' },
   { hex: '#881798', en: 'Purple', vi: 'Tím' },
-  { hex: '#8764B8', en: 'Lavender', vi: 'Oải hương' },
   { hex: '#744DA9', en: 'Violet', vi: 'Tím violet' },
   { hex: '#0078D4', en: 'Blue', vi: 'Xanh dương' },
   { hex: '#0063B1', en: 'Deep blue', vi: 'Xanh đậm' },
@@ -33,8 +30,6 @@ export const ACCENT_COLORS: { hex: string; en: string; vi: string }[] = [
   { hex: '#038387', en: 'Teal', vi: 'Xanh ngọc' },
   { hex: '#00B294', en: 'Mint', vi: 'Bạc hà' },
   { hex: '#10893E', en: 'Green', vi: 'Xanh lá' },
-  { hex: '#498205', en: 'Olive', vi: 'Ô liu' },
-  { hex: '#7A7574', en: 'Stone', vi: 'Xám đá' },
   { hex: '#5D5A58', en: 'Graphite', vi: 'Than chì' },
 ];
 
@@ -116,8 +111,19 @@ function shade(base: RGB, dir: 1 | -1, test: (c: RGB) => boolean): RGB {
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const trip = (c: RGB) => c.map((v) => Math.round(v)).join(' ');
 
-/** The Windows accent colour via the CSS `AccentColor` system colour (WebView2 / Chromium 110+) */
+let nativeAccent: string | null = null;
+
+/** Windows accent colour read by the backend (registry). Returns true when it differs from the one known before. */
+export function setNativeAccent(hex: string | null): boolean {
+  const next = hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex.toUpperCase() : null;
+  const changed = next !== nativeAccent;
+  nativeAccent = next;
+  return changed;
+}
+
+/** The Windows accent colour: the registry value when known, else the CSS `AccentColor` system colour (WebView2 / Chromium 110+) */
 export function systemAccentHex(): string {
+  if (nativeAccent) return nativeAccent;
   try {
     const probe = document.createElement('span');
     probe.style.cssText = 'color:AccentColor;position:absolute;visibility:hidden';
@@ -276,7 +282,10 @@ export function applyFont(id: string) {
   document.documentElement.style.setProperty('--app-font', fontStack(id));
 }
 
-/** Tells the CSS which Windows material is behind the window ("none" = solid colours) */
-export function applyBackdropAttr(kind: BackdropKind | 'none') {
-  document.documentElement.dataset.backdrop = kind;
+/** Tells the CSS which material the user picked (`data-material`) and whether the system really draws one behind the window
+ *  (`data-backdrop` is "os", or "none" = solid colours) */
+export function applyBackdropAttr(material: BackdropKind, applied: string) {
+  const el = document.documentElement;
+  el.dataset.material = material;
+  el.dataset.backdrop = applied === 'none' ? 'none' : 'os';
 }

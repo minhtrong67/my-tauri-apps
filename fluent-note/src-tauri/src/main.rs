@@ -198,18 +198,33 @@ fn system_accent() -> Option<String> {
     }
 }
 
-/// Applies the Windows 11 backdrop material behind the (transparent) window: "mica", "acrylic" or "micaAlt".
-/// Returns false when the system cannot do it (Windows 10, other platforms): the page then keeps a solid background.
+/// Applies a backdrop material behind the (transparent) window. Each effect uses a different Windows material:
+///   mica / micaAlt -> the Windows 11 Mica and Mica Alt (tabbed) materials
+///   acrylic        -> tinted acrylic blur
+///   frosted        -> the lighter DWM "blur behind" with a pale tint
+///   liquid         -> acrylic with a very light tint, so the desktop shows through clearly
+/// Returns false when the system cannot do it (Windows 10 for Mica, other platforms): the page keeps a solid background.
 #[cfg(windows)]
 #[tauri::command]
 fn set_window_effect(window: tauri::WebviewWindow, effect: String, dark: bool) -> bool {
-    use window_vibrancy::{apply_acrylic, apply_mica, apply_tabbed, clear_acrylic, clear_mica, clear_tabbed};
+    use window_vibrancy::{
+        apply_acrylic, apply_blur, apply_mica, apply_tabbed, clear_acrylic, clear_blur, clear_mica, clear_tabbed,
+    };
     let _ = clear_mica(&window);
     let _ = clear_acrylic(&window);
     let _ = clear_tabbed(&window);
+    let _ = clear_blur(&window);
     match effect.as_str() {
         "acrylic" => {
-            let tint = if dark { (32, 32, 32, 150) } else { (243, 243, 243, 150) };
+            let tint = if dark { (32, 32, 32, 165) } else { (243, 243, 243, 165) };
+            apply_acrylic(&window, Some(tint)).is_ok()
+        }
+        "frosted" => {
+            let tint = if dark { (26, 28, 32, 150) } else { (248, 250, 252, 150) };
+            apply_blur(&window, Some(tint)).is_ok() || apply_acrylic(&window, Some(tint)).is_ok()
+        }
+        "liquid" => {
+            let tint = if dark { (18, 20, 28, 60) } else { (255, 255, 255, 60) };
             apply_acrylic(&window, Some(tint)).is_ok()
         }
         "micaAlt" => apply_tabbed(&window, Some(dark)).is_ok(),

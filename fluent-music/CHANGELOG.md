@@ -1,6 +1,25 @@
 # Changelog
 
-All notable changes to Material Music. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
+All notable changes to Fluent Music. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [2.1.0] - 2026-11-30
+
+### Removed
+- **Online music is gone.** The app is now fully offline: Discover, YouTube Music search and playback, the local stream proxy, yt-dlp management and the offline cache for streamed songs were removed from the interface and from the Rust backend. Songs saved from the web by earlier versions are dropped from the library on first start. Lyrics (LRCLIB) and ListenBrainz stay, and only talk to the network when you turn them on.
+- The wave and circle visualizers; the bars visualizer remains.
+
+### Added
+- **Frosted Glass** and **Liquid Glass** window effects. Every effect now has its own style: Mica is flat, Mica Alt puts content on a raised card over a darker frame, Acrylic is thin and grainy, Frosted Glass uses matte floating panels, Liquid Glass uses glossy panels with bright edges.
+- **Automatic accent color** read straight from the Windows registry (refreshed when the window gets focus), with a 15-color palette in two even rows.
+- **Resizable sidebar** (drag its edge, double-click to reset, arrow keys when focused).
+- **About** page: author (minhtrong67), AI assistant (Claude Sonnet 5.5) and links to the source code on GitHub.
+- Full multi-size icon set (ICO with 10 sizes for 100-200 % scaling, ICNS, 512 px PNG).
+
+### Changed
+- Settings rewritten for clarity: shorter titles and descriptions, language is System / English / Tiếng Việt, window effects shown as a preview list.
+- Far fewer toasts: background results and obvious actions no longer pop up; messages are shorter and disappear sooner.
+- Window state: size and position are restored in a DPI-safe order, a saved size larger than the screen is clamped, "always maximized" no longer flashes an early window, and the state is saved when quitting from the tray.
+- Lower idle cost: the visualizer stops drawing when paused, the audio timer slows down while paused, the sleep-timer loop does nothing when no timer is set.
 
 ## [2.0.0] - 2026-11-11
 

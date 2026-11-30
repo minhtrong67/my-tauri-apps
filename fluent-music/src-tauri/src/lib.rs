@@ -1,6 +1,5 @@
 #![allow(unused_imports)]
 mod lyrics;
-mod online;
 mod scan;
 mod state;
 mod system;
@@ -79,7 +78,6 @@ pub fn run() {
         })
         .setup(|app| {
             let handle = app.handle();
-            online::init(handle);
             // the asset protocol serves nothing by default: only the cover cache here, library folders as they are scanned / loaded
             if let Ok(dir) = app.path().app_cache_dir() {
                 let covers = dir.join("covers");
@@ -102,7 +100,10 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => show_main(app),
-                    "quit" => app.exit(0),
+                    "quit" => {
+                        write_window_state(app); // the last size / position, even if it changed a moment ago
+                        app.exit(0)
+                    }
                     other => {
                         let _ = app.emit("tray-action", other.to_string());
                     }
@@ -177,6 +178,8 @@ pub fn run() {
             system::reveal_in_explorer,
             system::open_folder,
             system::get_launch_args,
+            system::open_url,
+            system::system_accent,
             system::allow_paths,
             system::set_media_keys,
             system::set_global_hotkeys,
@@ -188,18 +191,6 @@ pub fn run() {
             window::set_backdrop,
             window::backdrop_support,
             lyrics::fetch_lyrics_online,
-            online::online_search,
-            online::online_resolve,
-            online::online_diag,
-            online::online_pin,
-            online::online_image,
-            online::online_ytdlp_configure,
-            online::online_ytdlp_status,
-            online::online_ytdlp_install,
-            online::online_ytdlp_remove,
-            online::lyrics_cache_get,
-            online::lyrics_cache_put,
-            online::lyrics_cache_clear,
             watch::watch_folders,
             scrobble::scrobble_now_playing,
             scrobble::scrobble_listen,

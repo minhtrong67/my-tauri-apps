@@ -137,3 +137,75 @@ pub fn open_folder(path: String) -> Result<(), String> {
         Err("Windows only".to_string())
     }
 }
+
+/// Opens a web page in the default browser. Only the author's GitHub pages are allowed (the About page links to them).
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    let ok = url == "https://github.com/minhtrong67" || url.starts_with("https://github.com/minhtrong67/");
+    if !ok || url.chars().any(|c| c.is_whitespace() || c == '"' || c == '&' || c == '^' || c == '%') {
+        return Err("This link is not allowed".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer").arg(&url).spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Windows only".to_string())
+    }
+}
+
+/// Parses the `reg query` line of a REG_DWORD value (`    AccentColor    REG_DWORD    0xffd47800`) into a number
+fn reg_dword(out: &str, name: &str) -> Option<u32> {
+    out.lines().find_map(|l| {
+        let mut it = l.split_whitespace();
+        if it.next()? != name || it.next()? != "REG_DWORD" {
+            return None;
+        }
+        u32::from_str_radix(it.next()?.trim_start_matches("0x"), 16).ok()
+    })
+}
+
+/// Windows stores the accent as 0xAABBGGRR; returns "#RRGGBB"
+fn abgr_to_hex(v: u32) -> String {
+    format!("#{:02X}{:02X}{:02X}", v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff)
+}
+
+/// The accent colour the user picked in Windows (Settings > Personalization > Colors), "#RRGGBB"; None when it cannot be read
+#[tauri::command]
+pub fn system_accent() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let out = std::process::Command::new("reg")
+            .args(["query", r"HKCU\Software\Microsoft\Windows\DWM"])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        // AccentColor is ABGR; ColorizationColor (older / fallback) is ARGB
+        if let Some(v) = reg_dword(&text, "AccentColor") {
+            return Some(abgr_to_hex(v));
+        }
+        let v = reg_dword(&text, "ColorizationColor")?;
+        Some(format!("#{:02X}{:02X}{:02X}", (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
+#[cfg(test)]
+mod accent_tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_accent_from_reg_output() {
+        let out = "\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\DWM\n    ColorizationColor    REG_DWORD    0xc40078d4\n    AccentColor    REG_DWORD    0xffd47800\n";
+        assert_eq!(reg_dword(out, "AccentColor"), Some(0xffd47800));
+        assert_eq!(abgr_to_hex(0xffd47800), "#0078D4");
+        assert_eq!(reg_dword(out, "Missing"), None);
+    }
+}

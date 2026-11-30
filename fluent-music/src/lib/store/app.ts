@@ -1,9 +1,7 @@
-import { forgetStream } from '../online';
 import { engine } from '../audio';
 import { replayGainDb } from './helpers';
 import { tr, setActiveLang, resolveLang } from '../i18n';
 import * as api from '../tauri';
-import { onlineErrorText } from '../online';
 import { defaultSettings, type RepeatMode } from '../types';
 import { pathKey } from './helpers';
 import type { Core } from './core';
@@ -11,7 +9,7 @@ import type { GetFn, SetFn, AppSlice } from './types';
 
 
 export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => {
-  const { subscribe, flags, snapshot, pushTrayLabels, relabelUnknown, snapshotLibrary, snapshotUser, applySnapshot, dedupeLibrary, pruneMissing, playCurrentIndex, scheduleSave, syncNext, allowLibrary, syncWatchers, gcOnline, keepReferencedOnline } = core;
+  const { subscribe, flags, snapshot, pushTrayLabels, relabelUnknown, snapshotLibrary, snapshotUser, applySnapshot, dedupeLibrary, pruneMissing, playCurrentIndex, scheduleSave, syncNext, allowLibrary, syncWatchers, purgeOnline } = core;
   /** Is this parsed JSON a Fluent Music backup (or a copy of user.json)? */
   const isBackup = (d: unknown): boolean => {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
@@ -92,7 +90,6 @@ export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => 
             let changed = false;
             const byId = { ...s.byId };
             for (const t of Object.values(byId)) {
-              if (t.source) continue;
               if (t.cover === undefined || (t.cover && !pathKey(t.cover).startsWith(prefix))) {
                 byId[t.id] = { ...t, modified: 0 };
                 changed = true;
@@ -106,9 +103,9 @@ export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => 
       }
       await allowLibrary();
       void api.setStartMode(get().settings.startMode);
+      purgeOnline();
       dedupeLibrary();
-      const removed = await pruneMissing();
-      if (removed) get().showToast(tr('removedMissingStart', { n: removed }));
+      await pruneMissing();
       const s = get().settings;
       engine.setVolume(s.volume, s.muted);
       engine.setRate(s.playbackRate);
@@ -119,8 +116,6 @@ export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => 
       if (s.audioDevice) void engine.setOutputDevice(s.audioDevice);
       // gapless / crossfade: the next song already started on the other deck, move the queue forward
       engine.onAutoAdvance = () => get().next(true);
-      engine.onResolving = (busy) => set({ loadingTrack: busy });
-      void api.ytdlpConfigure(get().settings.ytdlpPath).catch(() => undefined);
 
       engine.onTime = (t) => {
         set({ position: t });
@@ -152,25 +147,10 @@ export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => 
         }
         get().next(true);
       };
-      engine.onError = (msg, online) => {
+      engine.onError = () => {
+        if (!engine.wantsPlay) return; // a restored session or a preloaded song: nothing was asked for, so nothing to report
         const st = get();
         const t = st.byId[st.queue[st.index]];
-        if (online || t?.source) {
-          // an online song failed (network, YouTube refused...): stop, say why and offer a retry; skipping through the whole queue would only hide it
-          set({ isPlaying: false, loadingTrack: false });
-          const retry = () => { const s2 = get(); const cur = s2.queue[s2.index]; if (cur) { forgetStream(cur); s2.playIndex(s2.index); } };
-          // the direct stream did not play: yt-dlp is the dependable fallback, so offer it (when it is not installed yet) with the reason YouTube gave
-          void Promise.all([api.ytdlpStatus().catch(() => null), api.onlineDiag().catch(() => '')]).then(([yt, diag]) => {
-            const detail = diag ? ` (${diag})` : '';
-            if (yt && !yt.installed) {
-              get().showToast(`${msg}${detail}`, tr('ytInstallRetry'), () => {
-                get().showToast(tr('ytInstalling'), undefined, undefined, 'info');
-                void api.ytdlpInstall(true).then(() => { get().showToast(tr('ytInstalled', { v: '' }), undefined, undefined, 'success'); retry(); }).catch((e) => get().showToast(onlineErrorText(e), tr('retry'), retry, 'error'));
-              }, 'error');
-            } else get().showToast(`${msg}${detail}`, tr('retry'), retry, 'error');
-          });
-          return;
-        }
         get().showToast(tr('cannotPlay', { title: t?.title ?? tr('aSong') }), undefined, undefined, 'error');
         flags.errorStreak++;
         if (flags.errorStreak < 5 && st.index < st.queue.length - 1) get().next(true);
@@ -189,7 +169,6 @@ export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => 
         if (queue.length) playCurrentIndex(idx, false, session.position ?? 0);
       }
 
-      gcOnline(true); // after the queue was restored, so queued online songs survive
       set({ ready: true });
       if (recovered) window.setTimeout(() => get().showToast(tr('dataRecovered'), undefined, undefined, 'warning'), 600);
       syncNext();
@@ -202,7 +181,6 @@ export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => 
         )
           syncNext();
         if (st.playlists !== prev.playlists || st.settings.watchFolders !== prev.settings.watchFolders || st.settings.autoScanMusic !== prev.settings.autoScanMusic) void syncWatchers();
-        if (st.liked !== prev.liked || st.playlists !== prev.playlists) keepReferencedOnline();
         if (st.byId !== prev.byId) scheduleSave('library');
         if (
           st.playlists !== prev.playlists ||
@@ -218,6 +196,7 @@ export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => 
           st.shuffle !== prev.shuffle ||
           st.repeat !== prev.repeat ||
           st.navCollapsed !== prev.navCollapsed ||
+          st.navWidth !== prev.navWidth ||
           st.viewModes !== prev.viewModes
         )
           scheduleSave('user');
@@ -277,7 +256,6 @@ export const createAppSlice = (set: SetFn, get: GetFn, core: Core): AppSlice => 
           if (!ok) get().showToast(tr('deviceFailed'), undefined, undefined, 'warning');
         });
       }
-      if ('ytdlpPath' in p) void api.ytdlpConfigure(settings.ytdlpPath).catch(() => undefined);
       if ('replayGain' in p) {
         const st = get();
         const cur = st.byId[st.queue[st.index]];

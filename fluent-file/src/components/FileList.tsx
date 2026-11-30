@@ -4,7 +4,7 @@ import { useExplorer, getView, selectIndex, selectGroup, clearSelection, setSele
 import { useSettings, type ColId } from '../store/settings';
 import { api, listen } from '../lib/api';
 import { ScrollTop } from './ui/ScrollTop';
-import { dragOut } from '../lib/nativeDrag';
+import { dragOut, prepareDragOut } from '../lib/nativeDrag';
 import { showMenu } from '../store/ui';
 import { layoutOf, shownName, typeLabel, type GroupInfo } from '../lib/view';
 import { fmtDate, fmtSize } from '../lib/format';
@@ -236,7 +236,7 @@ export function FileList({ id }: { id: PaneId }) {
       else { pending.current = i; useExplorer.setState((s) => ({ panes: { ...s.panes, [id]: { ...s.panes[id], focus: e.path } } })); }
       const paths = [...useExplorer.getState().panes[id].selected];
       if (!mod && !ev.shiftKey && !paths.includes(e.path)) paths.push(e.path);
-      beginDrag(ev, paths, (target, copy) => { pending.current = null; void runPaste(paths, target, !copy); }, (out) => { pending.current = null; void dragOut(out); });
+      beginDrag(ev, paths, (target, copy) => { pending.current = null; void runPaste(paths, target, !copy); }, (out) => { pending.current = null; void dragOut(out); }, (started) => prepareDragOut(started));
       return;
     }
     // blank area: rubber-band selection

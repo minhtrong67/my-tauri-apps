@@ -15,10 +15,10 @@ export const ENCODINGS: [string, string][] = [
   ['windows-1258', 'Vietnamese (Windows-1258)'], ['windows-1250', 'Central European (Windows-1250)'],
   ['windows-1251', 'Cyrillic (Windows-1251)'], ['GBK', 'Chinese (GBK)'], ['Shift_JIS', 'Japanese (Shift_JIS)'], ['EUC-KR', 'Korean (EUC-KR)'],
 ];
-const KEEP_RAW_LIMIT = 24_000_000;
+const KEEP_RAW_LIMIT = 8_000_000; // larger files are not kept as text a second time (saves RAM)
 export const LARGE_ROWS = 200_000;
 
-interface Opened { path: string; name: string; size: number; kind: 'text' | 'sheet'; text: string; data: string; encoding: string; bom: boolean; guessed: boolean }
+interface Opened { path: string; name: string; size: number; kind: 'text' | 'sheet'; text: string; data: string; encoding: string; bom: boolean }
 
 /* ------------------------------- document building ------------------------------- */
 
@@ -103,7 +103,6 @@ export function addDoc(d: Doc) {
   if (a && a.blank && !a.dirty && !a.undo.length && !a.path) app.docs[app.docs.indexOf(a)] = d;
   else app.docs.push(d);
   app.doc = d;
-  if (d.rows.length >= LARGE_ROWS) toast(t('warn.large', { n: d.rows.length.toLocaleString() }), 'warning', 4500);
   emit();
 }
 
@@ -120,10 +119,9 @@ export async function openPaths(paths: string[], encoding?: string) {
       } else {
         addDoc(docFromText(o.text, { name: o.name, path: p, size: o.size, enc: o.encoding, bom: o.bom }));
         pushRecent(p);
-        if (o.guessed && o.encoding !== 'UTF-8') toast(t('warn.enc', { enc: o.encoding }), 'warning', 5200);
       }
-    } catch (e) {
-      toast(t('openFailed') + ' ' + baseName(p), 'error');
+    } catch {
+      toast(t('openFailed', { name: baseName(p) }), 'error');
     }
   }
 }
@@ -141,7 +139,7 @@ export async function openFileObjects(files: File[]) {
         catch { text = new TextDecoder('windows-1252').decode(buf); enc = 'windows-1252'; }
         addDoc(docFromText(text, { name: f.name, size: f.size, enc, bom: false }));
       }
-    } catch { toast(t('openFailed') + ' ' + f.name, 'error'); }
+    } catch { toast(t('openFailed', { name: f.name }), 'error'); }
   }
 }
 
@@ -170,7 +168,7 @@ export async function reopenWithEncoding(enc: string) {
     app.docs[app.docs.indexOf(d)] = nd;
     app.doc = nd; emit();
     return true;
-  } catch { toast(t('openFailed'), 'error'); return false; }
+  } catch { toast(t('openFailed', { name: d.name }), 'error'); return false; }
 }
 
 /* ------------------------------- recent files ------------------------------- */
@@ -242,7 +240,6 @@ export async function saveDoc(d: Doc | null, asNew = false): Promise<boolean> {
   d.size = text.length;
   markClean(d);
   if (inTauri) pushRecent(path);
-  toast(t('saved', { name: d.name }), 'success');
   emit();
   return true;
 }

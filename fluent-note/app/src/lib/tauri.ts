@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { PhysicalSize } from "@tauri-apps/api/dpi";
+import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
+import { availableMonitors } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
@@ -64,4 +65,4 @@ export async function pickFolder(defaultPath?: string | null): Promise<string | 
 
 export const pickSavePath = (defaultPath: string, filters: Filter[]) => saveDialog({ defaultPath, filters });
 
-export { PhysicalSize, listen, getCurrentWebview };
+export { PhysicalPosition, PhysicalSize, availableMonitors, listen, getCurrentWebview };

@@ -1,6 +1,6 @@
 {
   "name": "fluent-csv",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
   "description": "Fluent CSV: a fast, full-featured CSV editor for Windows built with Tauri 2, React and Microsoft Fluent Design (Mica, Acrylic, Mica Alt)",
   "author": "minhtrong67",
@@ -15,8 +15,6 @@
     "web:preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/be-vietnam-pro": "^5.2.0",
-    "@fontsource/inter": "^5.2.0",
     "@tauri-apps/api": "^2.9.0",
     "@tauri-apps/plugin-dialog": "^2.4.0",
     "react": "^19.2.0",
@@ -33,6 +31,9 @@
     "vite": "^7.2.0"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "@tailwindcss/oxide"]
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "@tailwindcss/oxide"
+    ]
   }
 }

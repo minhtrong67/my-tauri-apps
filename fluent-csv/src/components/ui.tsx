@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Info, CircleCheck, CircleAlert, TriangleAlert, X, ArrowUp, type Icon } from '../lib/icons';
-import { toasts, dismissToast, modals, closeModal, menu, closeMenu, type MenuItem } from '../lib/overlay';
+import { toasts, dismissToast, holdToast, releaseToast, modals, closeModal, menu, closeMenu, type MenuItem } from '../lib/overlay';
 import { useApp } from '../lib/store';
 import { t } from '../lib/i18n';
 import { scrollToTop } from '../lib/actions';
@@ -15,13 +15,16 @@ export function TooltipHost() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const el = useRef<HTMLDivElement>(null);
   const target = useRef<HTMLElement | null>(null);
+  const visible = useRef(false);
 
+  // Listeners are registered once. (They used to be re-added on every tooltip change.)
   useEffect(() => {
-    const hide = () => { clearTimeout(timer.current); target.current = null; setTip(null); };
+    const hide = () => { clearTimeout(timer.current); target.current = null; visible.current = false; setTip(v => (v ? null : v)); };
     const show = (n: HTMLElement) => {
-      const text = n.dataset.tip; if (!text) return;
+      const text = n.dataset.tip; if (!text || !n.isConnected) return;
       const r = n.getBoundingClientRect();
       const below = r.bottom + 44 < innerHeight;
+      visible.current = true;
       setTip({ text, kbd: n.dataset.kbd, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below });
     };
     const over = (e: Event) => {
@@ -29,18 +32,31 @@ export function TooltipHost() {
       if (n === target.current) return;
       clearTimeout(timer.current);
       target.current = n;
-      if (!n) { setTip(null); return; }
-      timer.current = setTimeout(() => show(n), tip ? 60 : 420);
+      if (!n) { visible.current = false; setTip(v => (v ? null : v)); return; }
+      timer.current = setTimeout(() => show(n), visible.current ? 60 : 420);
+    };
+    const focusIn = (e: FocusEvent) => {
+      const n = (e.target as HTMLElement).closest?.('[data-tip]') as HTMLElement | null;
+      if (n && (e.target as HTMLElement).matches(':focus-visible')) { target.current = n; show(n); }
     };
     document.addEventListener('pointerover', over, true);
-    document.addEventListener('focusin', e => { const n = (e.target as HTMLElement).closest?.('[data-tip]') as HTMLElement | null; if (n && (e.target as HTMLElement).matches(':focus-visible')) { target.current = n; show(n); } }, true);
+    document.addEventListener('focusin', focusIn, true);
     document.addEventListener('focusout', hide, true);
     document.addEventListener('pointerdown', hide, true);
     document.addEventListener('keydown', hide, true);
     document.addEventListener('scroll', hide, true);
     window.addEventListener('blur', hide);
-    return () => { document.removeEventListener('pointerover', over, true); window.removeEventListener('blur', hide); };
-  }, [tip]);
+    return () => {
+      clearTimeout(timer.current);
+      document.removeEventListener('pointerover', over, true);
+      document.removeEventListener('focusin', focusIn, true);
+      document.removeEventListener('focusout', hide, true);
+      document.removeEventListener('pointerdown', hide, true);
+      document.removeEventListener('keydown', hide, true);
+      document.removeEventListener('scroll', hide, true);
+      window.removeEventListener('blur', hide);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const n = el.current; if (!n || !tip) return;
@@ -152,13 +168,14 @@ const TOAST_ICON: Record<string, Icon> = { info: Info, success: CircleCheck, err
 export function ToastHost() {
   const list = toasts.use();
   return createPortal(
-    <div className="pointer-events-none fixed bottom-14 right-4 z-[110] flex flex-col items-end gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed bottom-12 right-4 z-[110] flex flex-col items-end gap-2" aria-live="polite">
       {list.map(x => { const I = TOAST_ICON[x.kind]; return (
-        <div key={x.id} role={x.kind === 'error' ? 'alert' : 'status'} className={`toast pointer-events-auto ${x.kind}${x.leaving ? ' leaving' : ''}`}>
-          <span className="tic"><I size={20} /></span>
-          <span className="flex-1 text-sm">{x.msg}</span>
-          <button className="ibtn sm" onClick={() => dismissToast(x.id)} {...tip(t('close'))}><X size={16} /></button>
-          <i className="bar" style={{ animationDuration: x.ms + 'ms', width: '100%' }} />
+        <div key={x.id} role={x.kind === 'error' ? 'alert' : 'status'} className={`toast pointer-events-auto ${x.kind}${x.leaving ? ' leaving' : ''}`}
+          onMouseEnter={() => holdToast(x.id)} onMouseLeave={() => releaseToast(x.id)}>
+          <span className="tic"><I size={18} /></span>
+          <span className="flex-1 text-sm leading-5">{x.msg}</span>
+          <button className="ibtn sm" onClick={() => dismissToast(x.id)} {...tip(t('close'))}><X size={14} /></button>
+          <i className="bar" style={{ animationDuration: x.ms + 'ms' }} />
         </div>); })}
     </div>, document.body);
 }

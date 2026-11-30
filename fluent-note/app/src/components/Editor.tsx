@@ -36,7 +36,7 @@ const EditorPane = memo(function EditorPane({ doc, active, wrap, spellcheck, onS
       ta.scrollLeft = v.scroll[1];
     }
     const ui = useUi.getState();
-    if (!ui.settingsOpen && !ui.aboutOpen && !ui.gotoOpen && !ui.paletteOpen && !ui.confirm && !document.activeElement?.closest("[data-find]")) ta.focus({ preventScroll: true });
+    if (!ui.settingsOpen && !ui.gotoOpen && !ui.paletteOpen && !ui.confirm && !document.activeElement?.closest("[data-find]")) ta.focus({ preventScroll: true });
     onScrolled(ta.scrollTop > 1200);
     scheduleStatus();
   }, [active, doc.id, onScrolled]);
@@ -230,7 +230,8 @@ function Gutter({ activeId, wrap }: { activeId: number | null; wrap: boolean }) 
     };
     const schedule = () => {
       clearTimeout(timer);
-      timer = window.setTimeout(compute, 40);
+      // big texts are measured less eagerly so typing stays instant
+      timer = window.setTimeout(compute, ta.value.length > 200_000 ? 280 : 40);
     };
 
     compute();

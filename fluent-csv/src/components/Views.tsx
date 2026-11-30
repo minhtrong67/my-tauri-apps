@@ -6,7 +6,6 @@ import * as IO from '../lib/io';
 import { run, keyOf } from '../lib/commands';
 import { delimMenu, eolMenu, encMenu } from '../lib/menus';
 import { describeSel } from '../lib/selection';
-import { toast } from '../lib/overlay';
 import { t } from '../lib/i18n';
 import { baseName, fmtNum, fmtSize } from '../lib/util';
 import { Logo } from './Logo';

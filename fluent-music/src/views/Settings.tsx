@@ -1,10 +1,8 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { getActiveLang, tr } from '../lib/i18n';
-import { AuthorCredit, Button, Chip, Icon, Logo, Segmented, Select, Switch } from '../components/ui';
+import { Button, Chip, Icon, Logo, Segmented, Select, Switch } from '../components/ui';
 import { engine } from '../lib/audio';
-import { listen } from '@tauri-apps/api/event';
-import { backdropSupport, getBackupDir, lyricsCacheClear, openFolder, pickOne, scrobbleValidate, ytdlpInstall, ytdlpRemove, ytdlpStatus, type OnlineProgress, type BackdropSupport, type YtdlpStatus } from '../lib/tauri';
-import { onlineErrorText } from '../lib/online';
+import { backdropSupport, getBackupDir, openFolder, openUrl, scrobbleValidate, type BackdropSupport } from '../lib/tauri';
 import { ACCENT_COLORS, FONT_OPTIONS, SYSTEM_ACCENT, resolveAccent } from '../lib/theme';
 import { BACKDROPS, type BackdropKind } from '../lib/types';
 import { useDerived, useStore } from '../lib/store';
@@ -117,44 +115,67 @@ function OutputDevice() {
 }
 
 
-/** Window material picker: Mica / Acrylic / Mica Alt (Windows 11 system backdrops) */
+/** A tiny drawing of each window effect so the choice is visible before it is applied */
+function MaterialPreview({ kind }: { kind: BackdropKind }) {
+  const sheet = 'absolute border';
+  const bg: Record<BackdropKind, string> = {
+    mica: 'linear-gradient(135deg, rgb(var(--fl-primary) / 0.22), rgb(var(--fl-primary) / 0.08))',
+    'mica-alt': 'linear-gradient(135deg, rgb(var(--fl-primary) / 0.3), rgb(0 0 0 / 0.2))',
+    acrylic: 'linear-gradient(160deg, rgb(255 255 255 / 0.35), rgb(var(--fl-primary) / 0.22))',
+    frosted: 'radial-gradient(circle at 20% 20%, rgb(var(--fl-primary) / 0.35), transparent 60%), radial-gradient(circle at 85% 90%, rgb(var(--fl-primary) / 0.25), transparent 60%), rgb(255 255 255 / 0.2)',
+    liquid: 'radial-gradient(circle at 15% 15%, rgb(var(--fl-primary) / 0.7), transparent 55%), radial-gradient(circle at 90% 25%, rgb(var(--fl-primary) / 0.5), transparent 55%), radial-gradient(circle at 60% 110%, rgb(var(--fl-primary) / 0.6), transparent 55%)',
+  };
+  const pane: Record<BackdropKind, string> = {
+    mica: `${sheet} left-[30%] top-2 right-0 bottom-0 rounded-tl-lg bg-layer border-r-0 border-b-0 border-card-stroke`,
+    'mica-alt': `${sheet} left-[28%] top-2 right-2 bottom-2 rounded-lg bg-white/80 dark:bg-white/15 border-card-stroke shadow-md`,
+    acrylic: `${sheet} left-[30%] top-2 right-0 bottom-0 rounded-tl-lg bg-white/25 border-white/40 border-r-0 border-b-0`,
+    frosted: `${sheet} left-[30%] top-2 right-2 bottom-2 rounded-xl bg-white/55 dark:bg-white/20 border-white/60`,
+    liquid: `${sheet} left-[30%] top-2 right-2 bottom-2 rounded-2xl bg-gradient-to-br from-white/50 to-white/10 border-white/70 shadow-[inset_0_1.5px_0_rgba(255,255,255,.8)]`,
+  };
+  const nav = kind === 'frosted' || kind === 'liquid'
+    ? `${sheet} left-2 top-2 bottom-2 w-[22%] ${kind === 'liquid' ? 'rounded-2xl' : 'rounded-xl'} bg-white/40 dark:bg-white/15 border-white/50`
+    : 'absolute left-2 top-3 w-[20%] h-1.5 rounded-full bg-on-surface/25';
+  return (
+    <span className="block h-12 rounded-lg border border-card-stroke overflow-hidden relative bg-surface-container" aria-hidden>
+      <span className="absolute inset-0" style={{ background: bg[kind] }} />
+      <span className={nav} />
+      <span className={pane[kind]} />
+    </span>
+  );
+}
+
+/** Window effect picker: five materials, each with its own look */
 function BackdropRow() {
   const kind = useStore((st) => st.settings.backdrop);
   const applied = useStore((st) => st.backdropApplied);
   const update = useStore((st) => st.updateSettings);
   const [support, setSupport] = useState<BackdropSupport | null>(null);
   useEffect(() => { void backdropSupport().then(setSupport); }, []);
-  const names: Record<BackdropKind, string> = { mica: tr('backdropMica'), acrylic: tr('backdropAcrylic'), 'mica-alt': tr('backdropMicaAlt') };
-  const hints: Record<BackdropKind, string> = { mica: tr('backdropHintMica'), acrylic: tr('backdropHintAcrylic'), 'mica-alt': tr('backdropHintMicaAlt') };
-  const ok = (k: BackdropKind) => !support || (k === 'mica' ? support.mica : k === 'acrylic' ? support.acrylic : support.micaAlt);
+  const names: Record<BackdropKind, string> = { mica: tr('backdropMica'), 'mica-alt': tr('backdropMicaAlt'), acrylic: tr('backdropAcrylic'), frosted: tr('backdropFrosted'), liquid: tr('backdropLiquid') };
+  const hints: Record<BackdropKind, string> = { mica: tr('backdropHintMica'), 'mica-alt': tr('backdropHintMicaAlt'), acrylic: tr('backdropHintAcrylic'), frosted: tr('backdropHintFrosted'), liquid: tr('backdropHintLiquid') };
+  const ok = (k: BackdropKind) => !support || (k === 'mica' ? support.mica : k === 'mica-alt' ? support.micaAlt : support.acrylic || support.blur);
   const note = applied === 'none'
     ? tr('backdropFallback', { kind: names[kind] })
-    : applied !== kind ? `${tr('backdropFallback', { kind: names[kind] })} ${tr('backdropAppliedAs', { kind: names[applied as BackdropKind] ?? applied })}` : '';
+    : kind === 'mica-alt' && applied === 'mica' ? `${tr('backdropFallback', { kind: names[kind] }).split('.')[0]}. ${tr('backdropAppliedAs', { kind: names.mica })}` : '';
   return (
-    <div className="px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-[220px] flex-1">
-          <div className="text-body-lg">{tr('backdropTitle')}</div>
-          <div className="text-body-md text-on-surface-variant mt-0.5">{tr('backdropDesc')}</div>
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-2 mt-3" role="radiogroup" aria-label={tr('backdropTitle')}>
+    <BlockRow title={tr('backdropTitle')} desc={tr('backdropDesc')}>
+      <div className="rounded-lg border border-card-stroke overflow-hidden divide-y divide-card-stroke" role="radiogroup" aria-label={tr('backdropTitle')}>
         {BACKDROPS.map((k) => (
           <button
-            key={k} type="button" onClick={() => update({ backdrop: k })} aria-pressed={kind === k} disabled={!ok(k)}
-            className={`text-left rounded-lg border p-2.5 transition-colors duration-fast focus-ring disabled:opacity-40 ${kind === k ? 'bg-primary-container border-primary/50' : 'bg-ctl border-card-stroke hover:bg-ctl-hover'}`}
+            key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => update({ backdrop: k })} disabled={!ok(k)}
+            className={`w-full flex items-center gap-3 px-3 py-2 text-left transition-colors duration-fast focus-ring disabled:opacity-40 ${kind === k ? 'bg-primary-container' : 'bg-ctl hover:bg-ctl-hover'}`}
           >
-            <span className="block h-12 rounded-lg mb-2 border border-card-stroke overflow-hidden relative" aria-hidden>
-              <span className={`absolute inset-0 ${k === 'mica' ? 'bg-gradient-to-br from-primary/25 via-primary/10 to-tertiary/20' : k === 'acrylic' ? 'bg-gradient-to-br from-primary/35 to-tertiary/10 backdrop-blur-md' : 'bg-gradient-to-br from-on-surface/15 via-primary/20 to-on-surface/10'}`} />
-              <span className="absolute left-2 top-2 right-2 bottom-0 rounded-t-lg bg-layer border border-b-0 border-card-stroke" />
+            <span className="w-24 shrink-0"><MaterialPreview kind={k} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-body-lg font-medium truncate">{names[k]}</span>
+              <span className="block text-body-md text-on-surface-variant truncate">{hints[k]}</span>
             </span>
-            <span className="block text-body-lg font-semibold">{names[k]}</span>
-            <span className="block text-body-sm text-on-surface-variant mt-0.5">{hints[k]}</span>
+            <Icon name={kind === k ? 'check_circle' : 'circle'} fill={kind === k} size={20} className={kind === k ? 'text-primary shrink-0' : 'text-outline shrink-0'} />
           </button>
         ))}
       </div>
       {note && <div className="mt-3 rounded-lg bg-warning-container text-on-surface px-3 py-2 flex gap-2 text-body-md"><Icon name="info" size={16} className="shrink-0 mt-0.5 text-warning" />{note}</div>}
-    </div>
+    </BlockRow>
   );
 }
 
@@ -187,93 +208,19 @@ function ScrobbleToken() {
   );
 }
 
-/** yt-dlp (YouTube): status, install / update / remove, or pick your own copy */
-function YtdlpPanel() {
-  const custom = useStore((st) => st.settings.ytdlpPath);
-  const update = useStore((st) => st.updateSettings);
-  const [status, setStatus] = useState<YtdlpStatus | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [prog, setProg] = useState<OnlineProgress | null>(null);
-  const toast = useStore.getState().showToast;
-
-  const refresh = () => void ytdlpStatus().then(setStatus).catch(() => setStatus(null));
-  useEffect(() => { refresh(); }, [custom]);
-  useEffect(() => {
-    const un = listen<OnlineProgress>('online-progress', (e) => setProg(e.payload));
-    return () => { void un.then((f) => f()).catch(() => undefined); };
-  }, []);
-
-  const install = async () => {
-    setBusy(true);
-    setProg(null);
-    try {
-      const st = await ytdlpInstall(true);
-      setStatus(st);
-      toast(tr('ytInstalled', { v: st.version || '' }), undefined, undefined, 'success');
-    } catch (e) {
-      toast(onlineErrorText(e), tr('retry'), () => void install(), 'error');
-    } finally {
-      setBusy(false);
-      setProg(null);
-    }
-  };
-  const remove = () =>
-    useStore.getState().openDialog({
-      type: 'confirm', title: tr('ytRemoveQ'), text: tr('ytRemoveText'), confirmLabel: tr('delete'), danger: true,
-      onConfirm: () => void ytdlpRemove().then(setStatus).then(() => toast(tr('ytRemoved'), undefined, undefined, 'success')).catch((e) => toast(onlineErrorText(e), undefined, undefined, 'error')),
-    });
-  const choose = async () => {
-    const p = await pickOne(['exe'], 'yt-dlp');
-    if (p) update({ ytdlpPath: p });
-  };
-
-  const pct = prog && prog.total > 0 ? Math.min(100, Math.round((prog.done / prog.total) * 100)) : null;
-  const stage = prog?.stage === 'runtime' ? tr('ytStageRuntime') : prog?.stage === 'ytdlp' ? tr('ytStageDownload') : tr('ytStageCheck');
-  return (
-    <div className="px-4 py-3 space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${status?.installed ? 'bg-primary-container text-on-primary-container' : 'bg-secondary-container text-on-surface-variant'}`}><Icon name={status?.installed ? 'check_circle' : 'cloud_download'} size={22} /></span>
-        <div className="min-w-0 flex-1">
-          <div className="text-body-lg">{status?.installed ? tr('ytReady', { v: status.version || '?' }) : tr('ytNotInstalled')}</div>
-          <div className="text-body-sm text-on-surface-variant break-all line-clamp-1" title={status?.path}>
-            {status?.installed ? status.path : tr('ytNotInstalledDesc')}
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <span className={`px-2.5 h-6 inline-flex items-center gap-1.5 rounded-lg text-label-md ${status?.runtime ? 'bg-success-container text-success' : 'bg-error-container text-on-error-container'}`}>
-          <Icon name={status?.runtime ? 'check' : 'info'} size={14} />{status?.runtime ? tr('ytRuntimeOk', { r: status.runtime }) : tr('ytRuntimeMissing')}
-        </span>
-        {custom && <span className="px-2.5 h-6 inline-flex items-center rounded-lg bg-tertiary-container text-on-tertiary-container text-label-md">{tr('ytCustomPath')}</span>}
-      </div>
-      {busy && (
-        <div className="animate-fade-in">
-          <div className="text-body-sm text-on-surface-variant mb-1.5">{stage}{pct !== null ? ` · ${pct}%` : ''}</div>
-          <div className="h-1 rounded-full bg-secondary-container overflow-hidden"><div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pct ?? 8}%` }} /></div>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button icon={status?.managed ? 'sync' : 'download'} disabled={busy} onClick={() => void install()}>{status?.managed ? tr('ytUpdate') : tr('ytInstall')}</Button>
-        <Button variant="tonal" icon="folder_open" disabled={busy} onClick={() => void choose()}>{tr('ytChoose')}</Button>
-        {custom && <Button variant="outlined" icon="restart" disabled={busy} onClick={() => update({ ytdlpPath: '' })}>{tr('ytUseAuto')}</Button>}
-        {status?.managed && <Button variant="outlined" danger icon="delete" disabled={busy} onClick={remove}>{tr('ytRemove')}</Button>}
-      </div>
-      <div className="rounded-lg bg-primary-container text-on-surface border border-card-stroke px-4 py-3 flex gap-3 text-body-md">
-        <Icon name="info" size={20} className="shrink-0 mt-0.5" />
-        <span>{tr('ytLegal')}</span>
-      </div>
-    </div>
-  );
-}
-
 /* ───────────── page ───────────── */
+
+const AUTHOR = 'minhtrong67';
+const AUTHOR_URL = 'https://github.com/minhtrong67';
+const REPO_URL = 'https://github.com/minhtrong67/my-tauri-apps';
+const openLink = (url: string) => void openUrl(url).catch(() => useStore.getState().showToast(tr('openLinkFail'), undefined, undefined, 'error'));
+
 
 const JUMPS: { id: string; icon: string; label: () => string }[] = [
   { id: 'general', icon: 'settings', label: () => tr('generalSection') },
   { id: 'appearance', icon: 'palette', label: () => tr('appearance') },
   { id: 'playback', icon: 'graphic_eq', label: () => tr('playbackSection') },
   { id: 'library', icon: 'library_music', label: () => tr('librarySection') },
-  { id: 'music-online', icon: 'public', label: () => tr('onlineMusicSection') },
   { id: 'online', icon: 'radio', label: () => tr('scrobbleSection') },
   { id: 'about', icon: 'info', label: () => tr('aboutSection') },
 ];
@@ -358,19 +305,22 @@ export function SettingsView() {
             aside={
               <span className="shrink-0 inline-flex items-center gap-2 h-8 pl-2 pr-3 rounded-lg bg-ctl border border-card-stroke text-body-lg">
                 <span className="w-4 h-4 rounded-full ring-1 ring-outline-variant" style={{ background: resolveAccent(seed) }} />
-                {isSystem ? tr('accentSystem') : colorName(seed)} <span className="text-on-surface-variant tabular-nums text-body-md">{resolveAccent(seed).toUpperCase()}</span>
+                {isSystem ? tr('accentSystem') : colorName(seed)}
               </span>
             }
           >
-            <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(36px,1fr))]">
-              <button
-                type="button" title={tr('accentSystemDesc')} aria-label={tr('accentSystem')} aria-pressed={isSystem}
-                onClick={() => update({ seedColor: SYSTEM_ACCENT })}
-                className={`relative aspect-square max-w-[40px] rounded-lg flex items-center justify-center border focus-ring ${isSystem ? 'border-on-surface border-2' : 'border-card-stroke hover:bg-subtle'}`}
-                style={{ background: `linear-gradient(135deg, ${resolveAccent(SYSTEM_ACCENT)} 50%, transparent 50%)` }}
-              >
-                <Icon name="window" size={16} className={isSystem ? 'text-on-surface' : 'text-on-surface-variant'} />
-              </button>
+            <button
+              type="button" aria-pressed={isSystem} onClick={() => update({ seedColor: SYSTEM_ACCENT })}
+              className={`w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 mb-3 text-left transition-colors duration-fast focus-ring ${isSystem ? 'bg-primary-container border-primary/60' : 'bg-ctl border-card-stroke hover:bg-ctl-hover'}`}
+            >
+              <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-white" style={{ background: resolveAccent(SYSTEM_ACCENT) }}><Icon name="window" size={18} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-body-lg font-medium">{tr('accentSystem')}</span>
+                <span className="block text-body-sm text-on-surface-variant">{tr('accentSystemDesc')}</span>
+              </span>
+              {isSystem && <Icon name="check_circle" fill size={18} className="text-primary shrink-0" />}
+            </button>
+            <div className="grid grid-cols-8 gap-2.5">
               {ACCENT_COLORS.map((c) => {
                 const on = !isSystem && c.hex.toLowerCase() === seed.toLowerCase();
                 const name = vi ? c.vi : c.en;
@@ -378,7 +328,7 @@ export function SettingsView() {
                   <button
                     key={c.hex} type="button" title={name} aria-label={name} aria-pressed={on}
                     onClick={() => update({ seedColor: c.hex })} style={{ background: c.hex }}
-                    className={`relative aspect-square max-w-[40px] rounded-lg flex items-center justify-center transition-transform duration-fast hover:scale-105 active:scale-95 focus-ring ${on ? 'ring-2 ring-offset-2 ring-offset-surface-container-lowest ring-on-surface' : ''}`}
+                    className={`relative aspect-square rounded-lg flex items-center justify-center transition-transform duration-fast hover:scale-105 active:scale-95 focus-ring ${on ? 'ring-2 ring-offset-2 ring-offset-surface-container-lowest ring-on-surface' : ''}`}
                   >
                     {on && <Icon name="check" size={18} className={`animate-pop ${isLight(c.hex) ? 'text-black/80' : 'text-white'}`} />}
                   </button>
@@ -386,7 +336,7 @@ export function SettingsView() {
               })}
               <label
                 title={tr('customColor')}
-                className={`relative aspect-square max-w-[40px] rounded-lg border flex items-center justify-center cursor-default transition-transform duration-fast hover:scale-105 focus-within:outline focus-within:outline-2 ${isCustom ? 'border-transparent ring-2 ring-offset-2 ring-offset-surface-container-lowest ring-on-surface' : 'border-outline text-on-surface-variant hover:bg-subtle'}`}
+                className={`relative aspect-square rounded-lg border flex items-center justify-center cursor-default transition-transform duration-fast hover:scale-105 focus-within:outline focus-within:outline-2 ${isCustom ? 'border-transparent ring-2 ring-offset-2 ring-offset-surface-container-lowest ring-on-surface' : 'border-outline text-on-surface-variant hover:bg-subtle'}`}
                 style={isCustom ? { background: seed } : undefined}
               >
                 <Icon name="colorize" size={16} className={isCustom ? (isLight(seed) ? 'text-black/80' : 'text-white') : ''} />
@@ -466,20 +416,6 @@ export function SettingsView() {
           </Row>
         </Section>}
 
-        {/* Online music */}
-        {tab === 'music-online' && <Section id="music-online" title={tr('onlineMusicSection')} icon="public">
-          <Row title={tr('onlineMusicInfoTitle')} desc={tr('onlineMusicInfoDesc')}>
-            <span className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center"><Icon name="play_arrow" fill size={18} /></span>
-          </Row>
-          <ToggleRow title={tr('onlineLyrics')} desc={tr('onlineLyricsDesc')} checked={s.onlineLyrics} onChange={(v) => update({ onlineLyrics: v })} />
-          <Row title={tr('lyricsCache')} desc={tr('lyricsCacheDesc')}>
-            <Button variant="tonal" icon="delete" onClick={() => void lyricsCacheClear().then((n) => st.showToast(tr('lyricsCacheCleared', { n }), undefined, undefined, 'success')).catch(() => st.showToast(tr('onErrDisk'), undefined, undefined, 'error'))}>{tr('clear')}</Button>
-          </Row>
-          <BlockRow title={tr('ytTitle')} desc={tr('ytDesc')}>
-            <div className="-mx-4 -mb-3"><YtdlpPanel /></div>
-          </BlockRow>
-        </Section>}
-
         {/* Online */}
         {tab === 'online' && <Section id="online" title={tr('scrobbleSection')} icon="radio">
           <ToggleRow title={tr('autoLyrics')} desc={tr('autoLyricsDesc')} checked={s.autoLyrics} onChange={(v) => update({ autoLyrics: v })} />
@@ -491,7 +427,7 @@ export function SettingsView() {
 
         {/* About */}
         {tab === 'about' && <Section id="about" title={tr('aboutSection')} icon="info">
-          <div className="px-4 py-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="px-4 py-5 flex flex-wrap items-center gap-x-5 gap-y-3">
             <Logo size={64} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
@@ -499,9 +435,18 @@ export function SettingsView() {
                 <span className="fl-badge">{tr('version')} {__APP_VERSION__}</span>
               </div>
               <div className="text-body-md text-on-surface-variant mt-0.5">{tr('aboutTagline')}</div>
-              <div className="mt-2"><AuthorCredit /></div>
             </div>
           </div>
+          <Row title={tr('aboutAuthor')} desc={AUTHOR}>
+            <Button variant="tonal" icon="open_in_new" onClick={() => openLink(AUTHOR_URL)}>{tr('aboutGithub')}</Button>
+          </Row>
+          <Row title={tr('aboutAi')} desc={tr('aboutAiName')}>
+            <span className="w-8 h-8 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center"><Icon name="auto_awesome" fill size={18} /></span>
+          </Row>
+          <Row title={tr('aboutSource')} desc={`${tr('aboutSourceDesc')} · ${tr('aboutLicense')}`}>
+            <Button variant="tonal" icon="link" onClick={() => void navigator.clipboard?.writeText(REPO_URL).then(() => st.showToast(tr('linkCopied'), undefined, undefined, 'success'), () => undefined)}>{tr('copyLink')}</Button>
+            <Button icon="open_in_new" onClick={() => openLink(REPO_URL)}>{tr('aboutOpen')}</Button>
+          </Row>
           <Row title={tr('shortcutsBtn')} desc={tr('shortcutsDesc')}>
             <Button variant="tonal" icon="keyboard" onClick={() => st.openDialog({ type: 'shortcuts' })}>{tr('open')}</Button>
           </Row>

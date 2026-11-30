@@ -5,17 +5,26 @@ import { readJson, writeJson, clamp } from "../lib/utils";
 
 export type ThemeMode = "light" | "dark" | "system";
 export type TextSize = "small" | "medium" | "large";
-export type Lang = "en" | "vi";
+/** "system" follows the language of the device */
+export type Lang = "system" | "en" | "vi";
 export type WindowMode = "remember" | "maximized";
 export type TabLayout = "horizontal" | "vertical";
 /** Windows 11 backdrop material behind the window */
-export type WindowEffect = "mica" | "acrylic" | "micaAlt";
+export const SIDEBAR_MIN = 160;
+export const SIDEBAR_MAX = 420;
+export const SIDEBAR_DEFAULT = 224;
+export type WindowEffect = "mica" | "micaAlt" | "acrylic" | "frosted" | "liquid";
 /** "integrated": menus and window buttons live in our own title bar; "native": the standard Windows title bar */
 export type TitleBar = "integrated" | "native";
 
 export interface WinState {
+  /** inner size in physical pixels, and the display scale it was measured at (so it can be re-scaled on another screen) */
   w: number;
   h: number;
+  scale?: number;
+  /** outer position in physical pixels */
+  x?: number;
+  y?: number;
   maximized: boolean;
 }
 
@@ -31,6 +40,8 @@ export interface Settings {
   lineNumbers: boolean;
   windowEffect: WindowEffect;
   titleBar: TitleBar;
+  /** width of the side tab list, in px */
+  sidebarWidth: number;
   /** follow the Windows accent colour (the chosen colour is used when Windows does not report one) */
   systemAccent: boolean;
   statusBar: boolean;
@@ -51,19 +62,19 @@ export const SETTINGS_KEY = "fluent-note.settings";
 // 16 px is the Fluent body size (14 px text = 0.875rem), so Tailwind's rem scale lands exactly on Fluent's type ramp.
 export const TEXT_SIZE_PX: Record<TextSize, number> = { small: 14, medium: 16, large: 18 };
 
-const detectLang = (): Lang => ((navigator.language || "en").toLowerCase().startsWith("vi") ? "vi" : "en");
 
 export const defaults = (): Settings => ({
   v: SETTINGS_VERSION,
   theme: "system",
   seed: DEFAULT_SEED,
-  lang: detectLang(),
+  lang: "system",
   font: "system",
   textSize: "medium",
   wrap: true,
   lineNumbers: false,
   windowEffect: "mica",
   titleBar: "integrated",
+  sidebarWidth: SIDEBAR_DEFAULT,
   systemAccent: true,
   statusBar: true,
   spellcheck: false,
@@ -91,12 +102,13 @@ export function sanitize(s: Record<string, unknown>): Settings {
     v: SETTINGS_VERSION,
     theme: pick(s.theme, ["light", "dark", "system"] as const, d.theme),
     seed,
-    lang: pick(s.lang, ["en", "vi"] as const, d.lang),
+    lang: pick(s.lang, ["system", "en", "vi"] as const, d.lang),
     font: pick(s.font, FONTS.map((f) => f.id), d.font),
     textSize: pick(s.textSize, ["small", "medium", "large"] as const, d.textSize),
     wrap: bool(s.wrap, d.wrap),
     lineNumbers: bool(s.lineNumbers, d.lineNumbers),
-    windowEffect: pick(s.windowEffect, ["mica", "acrylic", "micaAlt"] as const, d.windowEffect),
+    windowEffect: pick(s.windowEffect, ["mica", "micaAlt", "acrylic", "frosted", "liquid"] as const, d.windowEffect),
+    sidebarWidth: typeof s.sidebarWidth === "number" && isFinite(s.sidebarWidth) ? Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, s.sidebarWidth))) : d.sidebarWidth,
     titleBar: pick(s.titleBar, ["integrated", "native"] as const, d.titleBar),
     systemAccent: bool(s.systemAccent, d.systemAccent),
     statusBar: bool(s.statusBar, d.statusBar),
@@ -107,7 +119,13 @@ export function sanitize(s: Record<string, unknown>): Settings {
     windowMode: pick(s.windowMode, ["remember", "maximized"] as const, d.windowMode),
     winState:
       ws && typeof ws.w === "number" && typeof ws.h === "number"
-        ? { w: ws.w, h: ws.h, maximized: !!ws.maximized }
+        ? {
+            w: ws.w,
+            h: ws.h,
+            maximized: !!ws.maximized,
+            ...(typeof ws.scale === "number" && ws.scale > 0 ? { scale: ws.scale } : {}),
+            ...(typeof ws.x === "number" && typeof ws.y === "number" && isFinite(ws.x) && isFinite(ws.y) ? { x: ws.x, y: ws.y } : {}),
+          }
         : null,
     zoom: typeof s.zoom === "number" ? clamp(Math.round(s.zoom), 25, 500) : d.zoom,
     saveDir: typeof s.saveDir === "string" && s.saveDir.trim() ? s.saveDir : null,

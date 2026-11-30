@@ -27,17 +27,7 @@ export interface Track {
   rgAlbumPeak?: number | null;
   /** 1 = the file was read by a build that knows ReplayGain (older entries are re-read once) */
   rgv?: number;
-  /** Online songs only: where it comes from. Local files have no `source`. */
-  source?: OnlineSource;
-  /** id inside that source */
-  remoteId?: string;
-  /** artwork URL (online songs) */
-  coverUrl?: string;
-  /** the user kept this online song (favorite / playlist / "Add to library"): it shows up in the library lists and survives restarts */
-  saved?: boolean;
 }
-
-export type OnlineSource = 'youtube';
 
 export interface Playlist {
   id: string;
@@ -67,14 +57,14 @@ export type Lang = 'auto' | 'en' | 'vi';
 export type RepeatMode = 'off' | 'all' | 'one';
 export type ThemeMode = 'system' | 'light' | 'dark';
 /** Windows 11 system backdrop material behind the window */
-export type BackdropKind = 'mica' | 'acrylic' | 'mica-alt';
-export const BACKDROPS: BackdropKind[] = ['mica', 'acrylic', 'mica-alt'];
+export type BackdropKind = 'mica' | 'mica-alt' | 'acrylic' | 'frosted' | 'liquid';
+export const BACKDROPS: BackdropKind[] = ['mica', 'mica-alt', 'acrylic', 'frosted', 'liquid'];
 
 export interface Settings {
   themeMode: ThemeMode;
   /** accent colour: a hex value, or "system" to follow the Windows accent colour */
   seedColor: string;
-  /** window material (Mica / Acrylic / Mica Alt) */
+  
   backdrop: BackdropKind;
   dynamicColor: boolean;
   fontFamily: string;
@@ -102,8 +92,6 @@ export interface Settings {
   audioDevice: string;
   /** Fade the music out over the last seconds of the sleep timer */
   sleepFade: boolean;
-  /** Now Playing visualizer style */
-  visualizer: 'bars' | 'wave' | 'circle';
   /** System-wide hotkeys (Ctrl+Alt+...) */
   globalHotkeys: boolean;
   /** In-app shortcuts the user changed: action id -> key combo */
@@ -113,10 +101,6 @@ export interface Settings {
   /** look lyrics up on LRCLIB by itself when a song has none saved */
   autoLyrics: boolean;
   scrobbleToken: string;
-  /** yt-dlp the user picked by hand ('' = the one the app installed, or the one on PATH) */
-  ytdlpPath: string;
-  /** look lyrics up for online songs while they play */
-  onlineLyrics: boolean;
 }
 
 export const defaultSettings: Settings = {
@@ -146,14 +130,11 @@ export const defaultSettings: Settings = {
   watchFolders: true,
   audioDevice: '',
   sleepFade: true,
-  visualizer: 'bars',
   globalHotkeys: false,
   keymap: {},
   scrobble: false,
   autoLyrics: false,
   scrobbleToken: '',
-  ytdlpPath: '',
-  onlineLyrics: true,
 };
 
 export type SmartId = 'top' | 'new' | 'unplayed' | 'lossless';
@@ -204,7 +185,6 @@ export type View =
   | { name: 'recent' }
   | { name: 'smart'; id: SmartId }
   | { name: 'smartlist'; id: string }
-  | { name: 'discover' }
   | { name: 'stats' }
   | { name: 'duplicates' }
   | { name: 'settings' };
