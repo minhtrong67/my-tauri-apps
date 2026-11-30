@@ -6,9 +6,9 @@ Generates every icon of Fluent Music from the SVG masters (Fluent 2 / Windows 11
 
 Masters   public/icon.svg        full artwork with depth + drop shadow (>= 128 px)
           public/icon-small.svg  bolder, flat variant for 16-64 px
-Outputs   src-tauri/icons/  icon.ico (16-256, 10 sizes) icon.icns 512x512.png icon.png 32x32 64x64 128x128 128x128@2x 256x256, Square*Logo, StoreLogo,
-                            setup/uninstall/installer .ico (+ setup/uninstall .png), installer-header.bmp, installer-sidebar.bmp
-          public/icon.png (256) and public/icon-512.png
+Outputs   src-tauri/icons/  icon.ico (16-256, 10 sizes) icon.icns icon.png 32x32 128x128 128x128@2x,
+                            setup.ico, uninstall.ico, installer-header.bmp, installer-sidebar.bmp
+          public/icon.png (256)
 """
 import io
 import os
@@ -99,20 +99,14 @@ def main():
         _page = browser.new_page(device_scale_factor=1)
 
         # app icons
-        for name, s in [('32x32', 32), ('64x64', 64), ('128x128', 128), ('128x128@2x', 256), ('256x256', 256), ('icon', 512)]:
+        for name, s in [('32x32', 32), ('128x128', 128), ('128x128@2x', 256), ('icon', 512)]:
             save(raster(s), ICONS, f'{name}.png')
         ico(os.path.join(ICONS, 'icon.ico'))
-        save(raster(512), ICONS, '512x512.png')
         raster(1024, False).save(os.path.join(ICONS, 'icon.icns'), format='ICNS')  # macOS / cross-platform bundles
-        ico(os.path.join(ICONS, 'installer.ico'))
-        for s in (30, 44, 71, 89, 107, 142, 150, 284, 310):
-            save(raster(s), ICONS, f'Square{s}x{s}Logo.png')
-        save(raster(50), ICONS, 'StoreLogo.png')
 
         # installer / uninstaller (subtle badge on the large renders only)
         for kind in ('setup', 'uninstall'):
             ico(os.path.join(ICONS, f'{kind}.ico'), source=lambda s, k=kind: badge(raster(s), k) if s >= 48 else raster(s))
-            save(badge(raster(256), kind), ICONS, f'{kind}.png')
 
         # NSIS artwork, light Fluent surface (#F3F3F3) with a soft blue wash
         hdr = Image.new('RGB', (150, 57), (243, 243, 243))
@@ -131,7 +125,6 @@ def main():
 
         # in-app logo
         save(raster(256), PUBLIC, 'icon.png')
-        save(raster(512), PUBLIC, 'icon-512.png')
         browser.close()
     print('Icons written to', ICONS)
 

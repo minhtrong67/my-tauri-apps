@@ -14,7 +14,7 @@ import { baseName, extOf, HOME, isVirtual, parentOf, samePath, stripExt } from '
 import { layoutOf } from './view';
 import { isArchive } from './fileTypes';
 import { openModal } from '../store/ui';
-import { useExplorer, randomRename, activeTab, selectedEntries, selectAll, invertSelection, clearSelection, setLayout, setKind, copyToClipboard, copyPaths, copyText, pasteClipboard, deleteSelection, renameSelection, undoLast, newItem, newTab, navigate, jumpHistory, refresh, openNewWindow, openSelection, openWith, revealItem, showProperties, showDriveProperties, isPinned, togglePin, toggleTag, clearTags, setWallpaper, extractArchive, compressSelection, copyToOtherPane, previewEntry, openRecycle, ensureSecondPane } from '../store/explorer';
+import { useExplorer, randomRename, activeTab, selectedEntries, selectAll, invertSelection, clearSelection, setLayout, setKind, copyToClipboard, copyPaths, copyText, pasteClipboard, deleteSelection, renameSelection, undoLast, newItem, newTab, navigate, jumpHistory, refresh, openNewWindow, openSelection, openWith, revealItem, showProperties, showDriveProperties, isPinned, togglePin, toggleTag, clearTags, setWallpaper, extractArchive, compressSelection, copyToOtherPane, extractArchives, previewEntry, openRecycle, ensureSecondPane } from '../store/explorer';
 import { pk } from './paths';
 import { menuOn, runCustomEntry } from './menuCatalog';
 import { BUILTIN_STYLES } from './randomRename';
@@ -145,7 +145,7 @@ function tagMenu(paths: string[]): MenuItem[] {
 function toolItems(path: string): MenuItem[] {
   const T = ex().tools; const items: MenuItem[] = [];
   items.push({ label: t('cmd.openTerminal'), icon: Terminal, run: () => openWith('terminal', path) });
-  if (T.code) items.push({ label: t('cmd.openCode'), icon: Code2, run: () => openWith('code', path) });
+  if (T.code) items.push({ label: t('cmd.openCode'), icon: Code2, tint: TINT.code, run: () => openWith('code', path) });
   return items;
 }
 /** Random rename styles: built-in ones, then the user's own, then a shortcut to edit them. */
@@ -165,77 +165,99 @@ function customItems(scope: 'file' | 'folder' | 'bg', paths: string[]): MenuItem
   return [{ sep: true }, ...list.map((c): MenuItem => ({ label: c.label, icon: AppWindow, run: () => { void runCustomEntry(c, paths).catch((e) => toast(String(e), 'error')); } }))];
 }
 
-/** Context menu of the selection: Windows 11 style quick-action row, then entries that fit files or folders. */
+/** icon colours: they make the entries easier to tell apart at a glance */
+const TINT = { open: '#0078D4', folder: '#E8A100', term: '#5B5FC7', code: '#2B88D8', view: '#00A5A8', extract: '#107C10', zip: '#E8590C', pin: '#D6249F', style: '#8764B8', tag: '#CA5010', random: '#7A5CC7', path: '#6B7C93', paste: '#107C10', pane: '#0F9D9A', wall: '#2E9E6B', info: '#5C7080', cut: '#E8590C', copy: '#0078D4', rename: '#00A5A8' };
+
+/** Context menu of the selection, grouped by what the user is doing:
+    quick actions | open | archives | organise (paste, pin, tag, rename...) | copy path & extras | properties */
 export function itemMenuItems(id: PaneId): MenuItem[] {
   const sel = selectedEntries(id); const one: Entry | null = sel.length === 1 ? sel[0] : null; const T = ex().tools; const p = ex().panes[id];
   const dirs = sel.length > 0 && sel.every((e) => e.isDir); const g = dirs ? 'd' : 'f'; const on = (k: string) => menuOn(`${g}.${k}`);
   const paths = sel.map((e) => e.path);
+  const archives = sel.filter((e) => isArchive(e));
   const items: MenuItem[] = [{ row: [
-    { label: t('cmd.cut') + ' (Ctrl+X)', icon: Scissors, run: () => copyToClipboard(id, true) },
-    { label: t('cmd.copy') + ' (Ctrl+C)', icon: Copy, run: () => copyToClipboard(id, false) },
-    { label: t('cmd.rename') + ' (F2)', icon: Pencil, run: () => renameSelection(id) },
+    { label: t('cmd.cut') + ' (Ctrl+X)', icon: Scissors, tint: TINT.cut, run: () => copyToClipboard(id, true) },
+    { label: t('cmd.copy') + ' (Ctrl+C)', icon: Copy, tint: TINT.copy, run: () => copyToClipboard(id, false) },
+    { label: t('cmd.rename') + ' (F2)', icon: Pencil, tint: TINT.rename, run: () => renameSelection(id) },
     { label: t('cmd.delete') + ' (Del)', icon: Trash2, danger: true, run: () => deleteSelection(id, false) }
   ] }, { sep: true }];
-  if (on('open')) items.push({ label: t('cmd.open'), icon: FolderOpen, kbd: 'Enter', run: () => openSelection(id) });
+
+  // 1. open
+  if (on('open')) items.push({ label: t('cmd.open'), icon: FolderOpen, tint: dirs ? TINT.folder : TINT.open, kbd: 'Enter', run: () => openSelection(id) });
   if (one?.isDir) {
-    if (on('newTab')) items.push({ label: t('cmd.openNewTab'), icon: Plus, run: () => newTab(id, one.path) });
-    if (on('newWindow')) items.push({ label: t('cmd.openNewWindow'), icon: SquareArrowOutUpRight, run: () => openNewWindow(one.path) });
-    if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, run: () => openWith('terminal', one.path) });
-    if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, run: () => openWith('code', one.path) });
+    if (on('newTab')) items.push({ label: t('cmd.openNewTab'), icon: Plus, tint: TINT.open, run: () => newTab(id, one.path) });
+    if (on('newWindow')) items.push({ label: t('cmd.openNewWindow'), icon: SquareArrowOutUpRight, tint: TINT.open, run: () => openNewWindow(one.path) });
+    if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', one.path) });
+    if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, tint: TINT.code, run: () => openWith('code', one.path) });
   }
   if (one && !one.isDir) {
     if (on('openWith')) {
       const w: MenuItem[] = [];
-      if (T.code) w.push({ label: 'Visual Studio Code', icon: Code2, run: () => openWith('code', one.path) });
-      w.push({ label: t('cmd.openNotepad'), icon: AppWindow, run: () => openWith('notepad', one.path) });
-      if (T.winrar && isArchive(one)) w.push({ label: 'WinRAR', icon: FileArchive, run: () => openWith('winrar', one.path) });
-      items.push({ label: t('cmd.openWith'), icon: AppWindow, items: w });
+      if (T.code) w.push({ label: 'Visual Studio Code', icon: Code2, tint: TINT.code, run: () => openWith('code', one.path) });
+      w.push({ label: t('cmd.openNotepad'), icon: AppWindow, tint: TINT.view, run: () => openWith('notepad', one.path) });
+      if (T.winrar && isArchive(one)) w.push({ label: 'WinRAR', icon: FileArchive, tint: TINT.zip, run: () => openWith('winrar', one.path) });
+      items.push({ label: t('cmd.openWith'), icon: AppWindow, tint: TINT.open, items: w });
     }
-    if (on('preview')) items.push({ label: t('cmd.preview'), icon: Eye, kbd: 'Space', run: () => previewEntry(one) });
-    if (on('wallpaper') && ['jpg', 'jpeg', 'png', 'bmp'].includes(extOf(one.name))) items.push({ label: t('cmd.setWallpaper'), icon: ImageIcon, run: () => setWallpaper(one.path) });
+    if (on('preview')) items.push({ label: t('cmd.preview'), icon: Eye, tint: TINT.view, kbd: 'Space', run: () => previewEntry(one) });
   }
-  if (one && p.search) items.push({ label: t('cmd.openLocation'), icon: FolderOpen, run: () => navigate(id, parentOf(one.path) || '', { select: [one.path] }) });
-  if (one && !one.isDir && on('reveal')) items.push({ label: t('cmd.reveal'), icon: Monitor, run: () => revealItem(one.path) });
-  if (one && isArchive(one) && on('extract')) items.push({ sep: true }, { label: t('cmd.extractHere'), icon: FileArchive, run: () => extractArchive(id, one, false) }, { label: t('cmd.extractTo', { name: stripExt(one.name) }), icon: FileArchive, run: () => extractArchive(id, one, true) });
+  if (one && p.search) items.push({ label: t('cmd.openLocation'), icon: FolderOpen, tint: TINT.folder, run: () => navigate(id, parentOf(one.path) || '', { select: [one.path] }) });
+  if (one && !one.isDir && on('reveal')) items.push({ label: t('cmd.reveal'), icon: Monitor, tint: TINT.info, run: () => revealItem(one.path) });
+
+  // 2. archives: extract (single or many) and compress, all at the top level of the menu
   items.push({ sep: true });
-  if (one?.isDir && on('pin')) items.push({ label: isPinned(one.path) ? t('cmd.unpin') : t('cmd.pin'), icon: isPinned(one.path) ? PinOff : Pin, run: () => togglePin(one.path) });
-  if (dirs && on('customize')) items.push({ label: t('cmd.customizeFolder'), icon: PaletteIcon, run: () => openModal('folderStyle', { paths }) });
-  if (p.path && !p.search && on('compress')) {
-    const c: MenuItem[] = [{ label: t('cmd.zip'), icon: FileArchive, run: () => compressSelection(id, 'zip') }];
-    if (T.winrar) c.push({ label: t('cmd.rar'), icon: FileArchive, run: () => compressSelection(id, 'rar') });
-    items.push({ label: t('cmd.compress'), icon: FileArchive, items: c });
+  if (archives.length && on('extract')) {
+    if (archives.length === 1) items.push(
+      { label: t('cmd.extractHere'), icon: FileArchive, tint: TINT.extract, run: () => extractArchive(id, archives[0], false) },
+      { label: t('cmd.extractTo', { name: stripExt(archives[0].name) }), icon: FolderOutput, tint: TINT.extract, run: () => extractArchive(id, archives[0], true) });
+    else items.push(
+      { label: t('cmd.extractHereN', { n: archives.length }), icon: FileArchive, tint: TINT.extract, run: () => extractArchives(id, archives, false) },
+      { label: t('cmd.extractEach', { n: archives.length }), icon: FolderOutput, tint: TINT.extract, run: () => extractArchives(id, archives, true) });
   }
-  if (on('random')) items.push({ label: t('cmd.randomRename'), icon: Shuffle, items: randomMenu(id) });
-  if (on('tag')) items.push({ label: t('tag.title'), icon: Tag, items: tagMenu(paths) });
-  if (getSettings().dualPane && on('otherPane')) items.push({ label: t('cmd.copyOther'), icon: FolderInput, run: () => copyToOtherPane(id, false) }, { label: t('cmd.moveOther'), icon: FolderOutput, run: () => copyToOtherPane(id, true) });
-  if (on('copyPath')) items.push({ label: t('cmd.copyPath'), icon: ClipboardCopy, kbd: 'Ctrl+Shift+C', run: () => copyPaths(id) });
+  if (p.path && !p.search && on('compress')) {
+    items.push({ label: t('cmd.zipTo'), icon: FileArchive, tint: TINT.zip, run: () => compressSelection(id, 'zip') });
+    if (T.winrar) items.push({ label: t('cmd.rarTo'), icon: FileArchive, tint: TINT.zip, run: () => compressSelection(id, 'rar') });
+  }
+
+  // 3. organise
+  items.push({ sep: true });
+  if (one?.isDir && ex().clip && p.path && !p.search) items.push({ label: t('cmd.pasteInto'), icon: ClipboardPaste, tint: TINT.paste, run: () => pasteClipboard(id, one.path) });
+  if (one?.isDir && on('pin')) items.push({ label: isPinned(one.path) ? t('cmd.unpin') : t('cmd.pin'), icon: isPinned(one.path) ? PinOff : Pin, tint: TINT.pin, run: () => togglePin(one.path) });
+  if (dirs && on('customize')) items.push({ label: t('cmd.customizeFolder'), icon: PaletteIcon, tint: TINT.style, run: () => openModal('folderStyle', { paths }) });
+  if (on('tag')) items.push({ label: t('tag.title'), icon: Tag, tint: TINT.tag, items: tagMenu(paths) });
+  if (on('random')) items.push({ label: t('cmd.randomRename'), icon: Shuffle, tint: TINT.random, items: randomMenu(id) });
+  if (getSettings().dualPane && on('otherPane')) items.push({ label: t('cmd.copyOther'), icon: FolderInput, tint: TINT.pane, run: () => copyToOtherPane(id, false) }, { label: t('cmd.moveOther'), icon: FolderOutput, tint: TINT.pane, run: () => copyToOtherPane(id, true) });
+
+  // 4. extras
+  items.push({ sep: true });
+  if (one && !one.isDir && on('wallpaper') && ['jpg', 'jpeg', 'png', 'bmp'].includes(extOf(one.name))) items.push({ label: t('cmd.setWallpaper'), icon: ImageIcon, tint: TINT.wall, run: () => setWallpaper(one.path) });
+  if (on('copyPath')) items.push({ label: t('cmd.copyPath'), icon: ClipboardCopy, tint: TINT.path, kbd: 'Ctrl+Shift+C', run: () => copyPaths(id) });
   items.push(...customItems(dirs ? 'folder' : 'file', paths));
-  if (on('properties')) items.push({ sep: true }, { label: t('cmd.properties'), icon: Info, kbd: 'Alt+Enter', run: () => showProperties(id) });
+  if (on('properties')) items.push({ sep: true }, { label: t('cmd.properties'), icon: Info, tint: TINT.info, kbd: 'Alt+Enter', run: () => showProperties(id) });
   return tidyMenu(items);
 }
 export function backgroundMenuItems(id: PaneId): MenuItem[] {
   const p = ex().panes[id]; const path = p.path as string; const on = (k: string) => menuOn('b.' + k); const T = ex().tools;
   if (isVirtual(path)) return [{ label: t('nav.refresh'), icon: RefreshCw, kbd: 'F5', run: () => refresh(id) }];
   const items: MenuItem[] = [];
-  if (on('view')) items.push({ label: t('cmd.view'), icon: LayoutGrid, items: viewMenuItems(id, true) });
-  if (on('sort')) items.push({ label: t('cmd.sortBy'), icon: ArrowDownUp, items: sortMenuItems(id) });
-  if (on('refresh')) items.push({ label: t('nav.refresh'), icon: RefreshCw, kbd: 'F5', run: () => refresh(id) });
+  if (on('view')) items.push({ label: t('cmd.view'), icon: LayoutGrid, tint: TINT.view, items: viewMenuItems(id, true) });
+  if (on('sort')) items.push({ label: t('cmd.sortBy'), icon: ArrowDownUp, tint: TINT.open, items: sortMenuItems(id) });
+  if (on('refresh')) items.push({ label: t('nav.refresh'), icon: RefreshCw, tint: TINT.paste, kbd: 'F5', run: () => refresh(id) });
   items.push({ sep: true });
-  if (on('new')) items.push({ label: t('cmd.new'), icon: Plus, items: newMenuItems(id) });
-  if (on('paste')) items.push({ label: t('cmd.paste'), icon: ClipboardPaste, kbd: 'Ctrl+V', disabled: !ex().clip, run: () => pasteClipboard(id) });
-  if (on('undo')) items.push({ label: t('cmd.undo'), icon: Undo2, kbd: 'Ctrl+Z', disabled: ex().undo.length === 0, run: undoLast });
+  if (on('new')) items.push({ label: t('cmd.new'), icon: Plus, tint: TINT.paste, items: newMenuItems(id) });
+  if (on('paste')) items.push({ label: t('cmd.paste'), icon: ClipboardPaste, tint: TINT.paste, kbd: 'Ctrl+V', disabled: !ex().clip, run: () => pasteClipboard(id) });
+  if (on('undo')) items.push({ label: t('cmd.undo'), icon: Undo2, tint: TINT.path, kbd: 'Ctrl+Z', disabled: ex().undo.length === 0, run: undoLast });
   items.push({ sep: true });
-  if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, run: () => openWith('terminal', path) });
+  if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', path) });
   if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, run: () => openWith('code', path) });
-  if (on('newTab')) items.push({ label: t('cmd.openNewTab'), icon: Plus, run: () => newTab(id, path) });
-  if (on('newWindow')) items.push({ label: t('cmd.openNewWindow'), icon: SquareArrowOutUpRight, run: () => openNewWindow(path) });
-  if (on('pin')) items.push({ label: isPinned(path) ? t('cmd.unpin') : t('cmd.pin'), icon: isPinned(path) ? PinOff : Pin, run: () => togglePin(path) });
-  if (on('customize') && parentOf(path) !== '') items.push({ label: t('cmd.customizeFolder'), icon: PaletteIcon, run: () => openModal('folderStyle', { paths: [path] }) });
-  if (on('copyPath')) items.push({ label: t('cmd.copyPathBtn'), icon: ClipboardCopy, run: () => copyText(path) });
+  if (on('newTab')) items.push({ label: t('cmd.openNewTab'), icon: Plus, tint: TINT.open, run: () => newTab(id, path) });
+  if (on('newWindow')) items.push({ label: t('cmd.openNewWindow'), icon: SquareArrowOutUpRight, tint: TINT.open, run: () => openNewWindow(path) });
+  if (on('pin')) items.push({ label: isPinned(path) ? t('cmd.unpin') : t('cmd.pin'), icon: isPinned(path) ? PinOff : Pin, tint: TINT.pin, run: () => togglePin(path) });
+  if (on('customize') && parentOf(path) !== '') items.push({ label: t('cmd.customizeFolder'), icon: PaletteIcon, tint: TINT.style, run: () => openModal('folderStyle', { paths: [path] }) });
+  if (on('copyPath')) items.push({ label: t('cmd.copyPathBtn'), icon: ClipboardCopy, tint: TINT.path, run: () => copyText(path) });
   items.push(...customItems('bg', [path]));
   items.push({ sep: true });
-  if (on('selectAll')) items.push({ label: t('cmd.selectAll'), icon: CheckSquare, kbd: 'Ctrl+A', run: () => selectAll(id) });
-  if (on('properties')) items.push({ label: t('cmd.properties'), icon: Info, run: () => showProperties(id) });
+  if (on('selectAll')) items.push({ label: t('cmd.selectAll'), icon: CheckSquare, tint: TINT.open, kbd: 'Ctrl+A', run: () => selectAll(id) });
+  if (on('properties')) items.push({ label: t('cmd.properties'), icon: Info, tint: TINT.info, run: () => showProperties(id) });
   return tidyMenu(items);
 }
 /** drops leading / trailing / doubled separators left behind when entries are switched off */

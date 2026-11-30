@@ -6,6 +6,7 @@ import type { Drive, Entry, Kind, PaneId, Place, TagId, Tools } from '../lib/typ
 import { baseName, crumbsOf, HOME, isVirtual, parentOf, pk, samePath, stripExt } from '../lib/paths';
 import { computeView, layoutOf, type ViewOpts, type ViewResult } from '../lib/view';
 import { coll } from '../lib/format';
+import { isArchive } from '../lib/fileTypes';
 import { getSettings, useSettings, type Layout } from './settings';
 import { t } from '../lib/i18n';
 import { dialog, openModal, patchOp, setLoading, setOp, toast } from './ui';
@@ -477,8 +478,8 @@ export async function runPaste(sources: string[], dest: string, mv: boolean) {
     refreshAll();
   } finally { stop(); setLoading(false); }
 }
-export async function pasteClipboard(id: PaneId) {
-  const c = st().clip; const p = pane(id).path;
+export async function pasteClipboard(id: PaneId, into?: string) {
+  const c = st().clip; const p = into || pane(id).path;
   if (!c || !p || isVirtual(p)) return;
   await runPaste(c.paths, p, c.cut);
 }
@@ -491,12 +492,13 @@ export async function copyToOtherPane(id: PaneId, mv: boolean) {
 export async function deleteSelection(id: PaneId, permanent: boolean) {
   const sel = selectedEntries(id);
   if (!sel.length) return;
-  if (permanent || getSettings().confirmDelete) {
+  // moving to the Recycle Bin is undoable (Ctrl+Z), so it never asks; only a permanent delete does
+  if (permanent) {
     const one = sel.length === 1;
     const ok = await confirmDialog({
-      title: permanent ? t('confirm.permTitle') : t('confirm.title'), tone: 'danger', icon: Trash2, confirmIcon: Trash2,
-      message: permanent ? (one ? t('confirm.permOne', { name: sel[0].name }) : t('confirm.permMany', { n: sel.length })) : (one ? t('confirm.one', { name: sel[0].name }) : t('confirm.many', { n: sel.length })),
-      confirmLabel: permanent ? t('cmd.deletePerm') : t('cmd.delete')
+      title: t('confirm.permTitle'), tone: 'danger', icon: Trash2, confirmIcon: Trash2,
+      message: one ? t('confirm.permOne', { name: sel[0].name }) : t('confirm.permMany', { n: sel.length }),
+      confirmLabel: t('cmd.deletePerm')
     });
     if (!ok) return;
   }
@@ -581,6 +583,22 @@ export async function extractArchive(id: PaneId, e: Entry, toFolder: boolean) {
     toast(t('msg.extracted'), 'success');
     await refresh(id, toFolder ? [out] : undefined);
   } catch (err) { toast(errText(err), 'error'); } finally { setLoading(false); }
+}
+/** extracts every archive in `list`; `toFolder` puts each one into its own folder named after it */
+export async function extractArchives(id: PaneId, list: Entry[], toFolder: boolean) {
+  const arch = list.filter((e) => isArchive(e));
+  if (!arch.length) return;
+  if (arch.length === 1) return extractArchive(id, arch[0], toFolder);
+  setLoading(true);
+  const outs: string[] = []; let failed = 0;
+  try {
+    for (const e of arch) {
+      try { outs.push(await api.extractArchive(e.path, parentOf(e.path) || (pane(id).path as string), toFolder)); } catch { failed++; }
+    }
+    if (outs.length) toast(failed ? t('msg.extractedSome', { n: outs.length, f: failed }) : t('msg.extractedMany', { n: outs.length }), failed ? 'warning' : 'success');
+    else toast(t('msg.extractFailed'), 'error');
+    await refresh(id, toFolder && outs.length ? outs : undefined);
+  } finally { setLoading(false); }
 }
 export async function compressSelection(id: PaneId, kind: 'zip' | 'rar') {
   const sel = selectedEntries(id); const p = pane(id).path;

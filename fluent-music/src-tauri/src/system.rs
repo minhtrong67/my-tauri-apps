@@ -138,24 +138,6 @@ pub fn open_folder(path: String) -> Result<(), String> {
     }
 }
 
-/// Opens a web page in the default browser. Only the author's GitHub pages are allowed (the About page links to them).
-#[tauri::command]
-pub fn open_url(url: String) -> Result<(), String> {
-    let ok = url == "https://github.com/minhtrong67" || url.starts_with("https://github.com/minhtrong67/");
-    if !ok || url.chars().any(|c| c.is_whitespace() || c == '"' || c == '&' || c == '^' || c == '%') {
-        return Err("This link is not allowed".to_string());
-    }
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer").arg(&url).spawn().map_err(|e| e.to_string())?;
-        Ok(())
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        Err("Windows only".to_string())
-    }
-}
-
 /// Parses the `reg query` line of a REG_DWORD value (`    AccentColor    REG_DWORD    0xffd47800`) into a number
 fn reg_dword(out: &str, name: &str) -> Option<u32> {
     out.lines().find_map(|l| {

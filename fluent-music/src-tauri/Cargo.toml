@@ -1,6 +1,6 @@
 [package]
 name = "fluent-music"
-version = "2.1.0"
+version = "2.2.0"
 description = "Fluent Music - Fluent Design music player for Windows"
 authors = ["minhtrong67"]
 edition = "2021"

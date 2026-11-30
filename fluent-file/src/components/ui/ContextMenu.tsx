@@ -11,7 +11,7 @@ function MenuList({ items, onClose, depth = 0 }: { items: MenuItem[]; onClose: (
         if (it.sep) return <div key={i} className="mx-1 my-1 h-px bg-outline-variant" />;
         if (it.row) return (
           <div key={i} className="flex items-center justify-around gap-1 px-1 py-0.5">
-            {it.row.map((r, j) => { const RI = r.icon; return <button key={j} type="button" title={r.label} aria-label={r.label} disabled={r.disabled} onClick={() => { onClose(); r.run?.(); }} className={`ripple grid h-9 flex-1 place-items-center rounded-md disabled:opacity-40 ${r.danger ? 'text-error' : ''}`}>{RI && <RI className="size-[1.125rem]" strokeWidth={1.75} />}</button>; })}
+            {it.row.map((r, j) => { const RI = r.icon; return <button key={j} type="button" title={r.label} aria-label={r.label} disabled={r.disabled} onClick={() => { onClose(); r.run?.(); }} className={`ripple grid h-9 flex-1 place-items-center rounded-md disabled:opacity-40 ${r.danger ? 'text-error' : ''}`}>{RI && <RI className="size-[1.125rem]" strokeWidth={1.75} style={r.tint && !r.danger ? { color: r.tint } : undefined} />}</button>; })}
           </div>
         );
         const Icon = it.icon;
@@ -21,7 +21,7 @@ function MenuList({ items, onClose, depth = 0 }: { items: MenuItem[]; onClose: (
             onClick={(e) => { if (it.items) { setOpen({ i, rect: e.currentTarget.getBoundingClientRect() }); return; } onClose(); it.run?.(); }}
             className={`ripple flex h-8 w-full items-center gap-3 rounded-md px-2.5 text-left disabled:opacity-40 ${it.danger ? 'text-error' : ''} ${open?.i === i ? 'bg-on-surface/6' : ''}`}>
             <span className="grid size-5 flex-none place-items-center text-on-surface-variant">
-              {it.check ? <Check className="size-4 text-primary" strokeWidth={1.75} /> : it.swatch ? <span className="tag-dot !size-3.5" style={{ background: it.swatch }} /> : Icon ? <Icon className={`size-4 ${it.danger ? 'text-error' : ''}`} strokeWidth={1.75} /> : null}
+              {it.check ? <Check className="size-4 text-primary" strokeWidth={1.75} /> : it.swatch ? <span className="tag-dot !size-3.5" style={{ background: it.swatch }} /> : Icon ? <Icon className={`size-4 ${it.danger ? 'text-error' : ''}`} strokeWidth={1.75} style={it.tint && !it.danger ? { color: it.tint } : undefined} /> : null}
             </span>
             <span className="min-w-0 flex-1 truncate">{it.label}</span>
             {it.kbd && <kbd className="ml-4">{it.kbd}</kbd>}

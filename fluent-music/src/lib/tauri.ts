@@ -22,12 +22,12 @@ export const readLyrics = (path: string) => invoke<string | null>('read_lyrics',
 export interface LoadedState { data: string | null; recovered: boolean }
 export const loadState = (name: 'library' | 'user') => invoke<LoadedState>('load_state', { name });
 export const getBackupDir = () => invoke<string | null>('get_backup_dir');
-export const openUrl = (url: string) => invoke<void>('open_url', { url });
 export const systemAccent = () => invoke<string | null>('system_accent');
 export const openFolder = (path: string) => invoke<void>('open_folder', { path });
 export const saveState = (name: 'library' | 'user', data: string) => invoke<void>('save_state', { name, data });
 export const getCoverDir = () => invoke<string | null>('get_cover_dir');
 export const isDir = (path: string) => invoke<boolean>('is_dir', { path });
+export const writePngFile = (path: string, data: string) => invoke<void>('write_png_file', { path, data });
 export const writeTextFile = (path: string, content: string) => invoke<void>('write_text_file', { path, content });
 export const readTextFile = (path: string) => invoke<string>('read_text_file', { path });
 export const reveal = (path: string) => invoke<void>('reveal_in_explorer', { path });

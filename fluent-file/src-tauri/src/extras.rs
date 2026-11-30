@@ -51,6 +51,30 @@ pub struct SearchOpts {
     pub before: Option<i64>,
 }
 
+/// Lower-case a name and drop accents (also Vietnamese, đ -> d) so "tai lieu" finds "Tài liệu".
+fn fold(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_ascii_lowercase(); // fast path: most names
+    }
+    static MAP: std::sync::OnceLock<Vec<(char, char)>> = std::sync::OnceLock::new();
+    let map = MAP.get_or_init(|| {
+        let groups: [(&str, char); 7] = [
+            ("àáảãạăằắẳẵặâầấẩẫậ", 'a'),
+            ("èéẻẽẹêềếểễệ", 'e'),
+            ("ìíỉĩị", 'i'),
+            ("òóỏõọôồốổỗộơờớởỡợ", 'o'),
+            ("ùúủũụưừứửữự", 'u'),
+            ("ỳýỷỹỵ", 'y'),
+            ("đ", 'd'),
+        ];
+        groups.iter().flat_map(|(from, to)| from.chars().map(move |c| (c, *to))).collect()
+    });
+    s.chars()
+        .flat_map(|c| c.to_lowercase())
+        .map(|c| map.iter().find(|(f, _)| *f == c).map(|(_, t)| *t).unwrap_or(c))
+        .collect()
+}
+
 /// Recursive name search with optional regex, type, size and date filters.
 /// A newer search (higher `id`) cancels the older one.
 #[tauri::command]
@@ -68,7 +92,7 @@ pub async fn search_dir(
     } else {
         None
     };
-    let needle = query.to_lowercase();
+    let needle = fold(query.trim());
     let file_filters = !opts.exts.is_empty() || opts.min_size.is_some() || opts.max_size.is_some();
     let mut out = Vec::new();
     let mut stack = vec![PathBuf::from(&root)];
@@ -88,7 +112,7 @@ pub async fn search_dir(
             let name = item.file_name().to_string_lossy().into_owned();
             let hit = match &re {
                 Some(r) => r.is_match(&name),
-                None => needle.is_empty() || name.to_lowercase().contains(&needle),
+                None => needle.is_empty() || fold(&name).contains(&needle),
             };
             if hit {
                 let md_follow = fs::metadata(&p).unwrap_or_else(|_| md.clone());
@@ -243,6 +267,35 @@ fn trim_transparent(img: image::RgbaImage) -> image::RgbaImage {
 }
 
 /// Returns the path of a cached thumbnail (max `size` px) for a file, creating it on demand.
+/// Returns a small image file as a `data:` URL. Used to build the drag preview: pictures loaded through the
+/// asset protocol would taint the canvas, so `toDataURL` failed and the drag had no image.
+#[tauri::command]
+pub async fn file_data_url(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let md = fs::metadata(&path).map_err(|e| e.to_string())?;
+        if md.len() > 4 * 1024 * 1024 {
+            return Err("too-large".into());
+        }
+        let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+        let mime = if path.to_lowercase().ends_with(".png") { "image/png" } else { "image/jpeg" };
+        const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::with_capacity(bytes.len() * 4 / 3 + 32);
+        out.push_str("data:");
+        out.push_str(mime);
+        out.push_str(";base64,");
+        for c in bytes.chunks(3) {
+            let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+            out.push(T[(n >> 18 & 63) as usize] as char);
+            out.push(T[(n >> 12 & 63) as usize] as char);
+            out.push(if c.len() > 1 { T[(n >> 6 & 63) as usize] as char } else { '=' });
+            out.push(if c.len() > 2 { T[(n & 63) as usize] as char } else { '=' });
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// `kind`: "thumb" (real content thumbnail) or "icon" (the file's shell icon, e.g. for .lnk / .exe).
 #[tauri::command]
 pub async fn get_thumbnail(app: AppHandle, path: String, size: u32, kind: Option<String>) -> Result<String, String> {

@@ -1,6 +1,6 @@
 [package]
 name = "fluent-file"
-version = "1.1.0"
+version = "1.2.0"
 description = "Fluent File - a simple, fast file manager with Microsoft Fluent Design, built with Tauri."
 authors = ["minhtrong67"]
 license = "MIT"
@@ -28,3 +28,11 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 windows = { version = "0.62", features = [
   "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"
 ] }
+
+# Smaller, faster-starting release build
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

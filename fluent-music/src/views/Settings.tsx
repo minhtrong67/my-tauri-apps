@@ -2,8 +2,8 @@ import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { getActiveLang, tr } from '../lib/i18n';
 import { Button, Chip, Icon, Logo, Segmented, Select, Switch } from '../components/ui';
 import { engine } from '../lib/audio';
-import { backdropSupport, getBackupDir, openFolder, openUrl, scrobbleValidate, type BackdropSupport } from '../lib/tauri';
-import { ACCENT_COLORS, FONT_OPTIONS, SYSTEM_ACCENT, resolveAccent } from '../lib/theme';
+import { backdropSupport, getBackupDir, openFolder, scrobbleValidate, type BackdropSupport } from '../lib/tauri';
+import { ACCENT_COLORS, SYSTEM_ACCENT, resolveAccent } from '../lib/theme';
 import { BACKDROPS, type BackdropKind } from '../lib/types';
 import { useDerived, useStore } from '../lib/store';
 import { fmtSize } from '../lib/utils';
@@ -211,9 +211,6 @@ function ScrobbleToken() {
 /* ───────────── page ───────────── */
 
 const AUTHOR = 'minhtrong67';
-const AUTHOR_URL = 'https://github.com/minhtrong67';
-const REPO_URL = 'https://github.com/minhtrong67/my-tauri-apps';
-const openLink = (url: string) => void openUrl(url).catch(() => useStore.getState().showToast(tr('openLinkFail'), undefined, undefined, 'error'));
 
 
 const JUMPS: { id: string; icon: string; label: () => string }[] = [
@@ -263,7 +260,6 @@ export function SettingsView() {
   const { all, albums, artists } = useDerived();
   const playlists = useStore((x) => x.playlists);
   const size = all.reduce((a, t) => a + t.size, 0);
-  const font = FONT_OPTIONS.find((f) => f.id === s.fontFamily) ?? FONT_OPTIONS[0];
   const isSystem = s.seedColor === SYSTEM_ACCENT;
   const seed = isSystem ? SYSTEM_ACCENT : s.seedColor.toUpperCase();
   const isCustom = !isSystem && !ACCENT_COLORS.some((c) => c.hex.toLowerCase() === seed.toLowerCase());
@@ -346,14 +342,6 @@ export function SettingsView() {
           </BlockRow>
 
           <ToggleRow title={tr('dynamicColor')} desc={tr('dynamicColorDesc')} checked={s.dynamicColor} onChange={(v) => update({ dynamicColor: v })} />
-
-          <Row title={tr('fontFamily')} desc={tr('fontDesc')}>
-            <Select label={tr('fontFamily')} icon="font" value={font.id} onChange={(v) => update({ fontFamily: v })} options={FONT_OPTIONS.map((f) => ({ value: f.id, label: f.id === 'system' ? tr('fontSystem') : f.label }))} minWidth={200} />
-          </Row>
-          <div className="px-4 py-3" style={{ fontFamily: font.stack }}>
-            <div className="text-title-md truncate">{tr('fontPreview')}</div>
-            <div className="text-body-md text-on-surface-variant mt-0.5">Aa Bb Cc 0123456789 — ă â ê ô ơ ư đ</div>
-          </div>
         </Section>}
 
         {/* Playback */}
@@ -438,14 +426,10 @@ export function SettingsView() {
             </div>
           </div>
           <Row title={tr('aboutAuthor')} desc={AUTHOR}>
-            <Button variant="tonal" icon="open_in_new" onClick={() => openLink(AUTHOR_URL)}>{tr('aboutGithub')}</Button>
+            <span className="w-8 h-8 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center"><Icon name="person" fill size={18} /></span>
           </Row>
           <Row title={tr('aboutAi')} desc={tr('aboutAiName')}>
             <span className="w-8 h-8 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center"><Icon name="auto_awesome" fill size={18} /></span>
-          </Row>
-          <Row title={tr('aboutSource')} desc={`${tr('aboutSourceDesc')} · ${tr('aboutLicense')}`}>
-            <Button variant="tonal" icon="link" onClick={() => void navigator.clipboard?.writeText(REPO_URL).then(() => st.showToast(tr('linkCopied'), undefined, undefined, 'success'), () => undefined)}>{tr('copyLink')}</Button>
-            <Button icon="open_in_new" onClick={() => openLink(REPO_URL)}>{tr('aboutOpen')}</Button>
           </Row>
           <Row title={tr('shortcutsBtn')} desc={tr('shortcutsDesc')}>
             <Button variant="tonal" icon="keyboard" onClick={() => st.openDialog({ type: 'shortcuts' })}>{tr('open')}</Button>

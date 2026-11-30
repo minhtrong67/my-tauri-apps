@@ -8,7 +8,9 @@ import { useDerived, useStore } from '../lib/store';
 import { ruleTracks } from '../lib/smart';
 import { findDuplicateGroups } from '../lib/duplicates';
 import { computeStats, type StatsRange } from '../lib/stats';
-import { reveal } from '../lib/tauri';
+import { pickSavePath, reveal, writePngFile } from '../lib/tauri';
+import { renderReport, type ReportData } from '../lib/report';
+import { Bars, CHART_TOKENS, Donut, OTHER_TOKEN, type Slice } from '../components/Charts';
 import { fmtLong, fmtSize } from '../lib/utils';
 
 /* ───────────── user-made smart playlist ───────────── */
@@ -53,27 +55,14 @@ function Delta({ now, prev }: { now: number; prev: number | null }) {
   return <span className={`text-label-md tabular-nums ${up ? 'text-success' : 'text-error'}`}>{up ? '▲' : '▼'} {Math.abs(pct)}% {tr('statsVsPrev')}</span>;
 }
 
-/** Plain bar chart: label under each bar, the value above when it is the highest or hovered */
-function Bars({ data, labels, height = 140, color = 'bg-primary', every = 1 }: { data: number[]; labels: string[]; height?: number; color?: string; every?: number }) {
-  const max = Math.max(1, ...data);
-  return (
-    <div className="flex items-end gap-1" style={{ height }}>
-      {data.map((n, i) => (
-        <div key={i} title={`${labels[i]}: ${n}`} className="group/bar flex-1 h-full min-w-0 flex flex-col items-center justify-end gap-1">
-          <span className={`text-label-md tabular-nums text-on-surface-variant ${n === max && n > 0 ? '' : 'opacity-0 group-hover/bar:opacity-100'}`}>{n || ''}</span>
-          <div className={`w-full max-w-[40px] rounded-t-[3px] ${color} transition-[height] duration-slower ease-decel`} style={{ height: `${Math.max(n ? 4 : 2, (n / max) * 100 * 0.78)}%`, opacity: n ? 1 : 0.2 }} />
-          <span className="h-4 text-[11px] leading-4 text-on-surface-variant whitespace-nowrap">{i % every === 0 ? labels[i] : ''}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
+const PERIOD_KEY = { day: 'statsPeriodDay', week: 'statsPeriodWeek', month: 'statsPeriodMonth', year: 'statsPeriodYear' } as const;
 
 export function StatsView() {
   const listens = useStore((s) => s.listens);
   const byId = useStore((s) => s.byId);
   const playTracks = useStore((s) => s.playTracks);
   const [range, setRange] = useState<StatsRange>('week');
+  const [exporting, setExporting] = useState(false);
   const stats = useMemo(() => computeStats(listens, byId, range), [listens, byId, range]);
   const lang = getActiveLang() === 'vi' ? 'vi-VN' : 'en-US';
   const maxTrack = stats.tracks[0]?.n ?? 1;
@@ -81,14 +70,78 @@ export function StatsView() {
   const maxAlbum = stats.albums[0]?.n ?? 1;
   const peakHour = stats.hours.indexOf(Math.max(...stats.hours));
   const wk = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'short' }));
-  const seriesLabels = stats.series.map((d) => d.start.toLocaleDateString(lang, range === 'week' ? { weekday: 'short' } : { day: 'numeric', month: 'numeric' }));
+  const seriesLabels = stats.series.map((d) =>
+    range === 'day' ? String(d.start.getHours()) : range === 'week' ? d.start.toLocaleDateString(lang, { weekday: 'short' })
+      : range === 'month' ? d.start.toLocaleDateString(lang, { day: 'numeric', month: 'numeric' }) : d.start.toLocaleDateString(lang, { month: 'short' }));
+  const every = range === 'day' ? 3 : range === 'month' ? 3 : 1;
   const peakDay = stats.weekdays.indexOf(Math.max(...stats.weekdays));
   const mm = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+  const trendTitle = tr('statsTrend');
+
+  // donut data: share of the top 5 artists, and the part of the day
+  const artistSlices: Slice[] = useMemo(() => {
+    const top = stats.artists.slice(0, 5).map((a, i) => ({ label: a.name, value: a.n, token: CHART_TOKENS[i] }));
+    const rest = stats.count - top.reduce((x, a) => x + a.value, 0);
+    return rest > 0 ? [...top, { label: tr('statsOthers'), value: rest, token: OTHER_TOKEN }] : top;
+  }, [stats]);
+  const daySlices: Slice[] = useMemo(() => {
+    const sum = (from: number, to: number) => stats.hours.slice(from, to).reduce((x, y) => x + y, 0);
+    return [
+      { label: `${tr('statsMorning')} · 6–12`, value: sum(6, 12), token: CHART_TOKENS[1] },
+      { label: `${tr('statsAfternoon')} · 12–18`, value: sum(12, 18), token: CHART_TOKENS[0] },
+      { label: `${tr('statsEvening')} · 18–24`, value: sum(18, 24), token: CHART_TOKENS[3] },
+      { label: `${tr('statsNight')} · 0–6`, value: sum(0, 6), token: CHART_TOKENS[2] },
+    ];
+  }, [stats]);
+
+  const exportPng = async () => {
+    if (exporting) return;
+    setExporting(true);
+    const { showToast } = useStore.getState();
+    try {
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const path = await pickSavePath(`fluent-music-report-${range}-${stamp}.png`, ['png'], 'PNG');
+      if (!path) return;
+      const pd = (v: number) => `${v} ${tr('statsListens').toLowerCase()}`;
+      const delta = stats.prevCount > 0 ? Math.round(((stats.count - stats.prevCount) / stats.prevCount) * 100) : null;
+      const data: ReportData = {
+        title: tr('statsReportTitle'),
+        period: tr(PERIOD_KEY[range]),
+        generated: tr('statsCreated', { date: now.toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }) }),
+        kpis: [
+          { label: tr('statsListens'), value: String(stats.count), sub: delta == null ? undefined : `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% ${tr('statsVsPrev')}`, good: delta == null ? null : delta >= 0 },
+          { label: tr('statsTime'), value: fmtLong(stats.seconds) },
+          { label: tr('statsUnique'), value: String(stats.uniqueTracks) },
+          { label: tr('statsTopArtist'), value: stats.artists[0]?.name ?? '—' },
+          { label: tr('statsStreak'), value: tr('statsDays', { n: stats.streak }), sub: `${tr('statsBestStreak')}: ${tr('statsDays', { n: stats.bestStreak })}` },
+        ],
+        trend: { title: trendTitle, labels: seriesLabels, values: stats.series.map((x) => x.n), every },
+        donuts: [
+          { title: tr('statsArtistShare'), center: String(stats.count), sub: tr('statsListens'), slices: artistSlices },
+          { title: tr('statsTimeOfDay'), center: stats.count ? `${String(peakHour).padStart(2, '0')}:00` : '—', sub: tr('statsPeakHour'), slices: daySlices },
+        ],
+        lists: [
+          { title: tr('statsTopSongs'), rows: stats.tracks.slice(0, 5).map(({ track, n }) => ({ name: track.title, sub: track.artist, n, text: tr('nPlays', { n }) })) },
+          { title: tr('statsTopArtists'), rows: stats.artists.slice(0, 5).map((a) => ({ name: a.name, n: a.n, text: tr('nPlays', { n: a.n }) })) },
+        ],
+        footer: `${tr('statsReportTitle')} · ${tr(PERIOD_KEY[range])} · ${pd(stats.count)}`,
+        empty: tr('statsNothingYet'),
+      };
+      await writePngFile(path, await renderReport(data));
+      showToast(tr('statsExported'), undefined, undefined, 'success');
+    } catch {
+      showToast(tr('statsExportFail'), undefined, undefined, 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <ScrollPage>
       <PageHeader title={tr('navStats')} subtitle={tr('statsSub')}>
-        <Segmented value={range} onChange={setRange} options={[{ value: 'week', label: tr('statsWeek'), icon: 'calendar' }, { value: 'month', label: tr('statsMonth') }, { value: 'all', label: tr('statsAll') }]} />
+        <Segmented value={range} onChange={setRange} options={[{ value: 'day', label: tr('statsDay') }, { value: 'week', label: tr('statsWeek') }, { value: 'month', label: tr('statsMonth') }, { value: 'year', label: tr('statsYear') }]} />
+        <Button variant="tonal" icon="download" disabled={!listens.length || exporting} onClick={() => void exportPng()}>{tr('statsExport')}</Button>
       </PageHeader>
       {!listens.length ? (
         <div className="flex flex-col items-center justify-center text-center px-8 py-24 animate-fade-in">
@@ -111,20 +164,34 @@ export function StatsView() {
 
           <section className="mt-5 fl-card p-5">
             <h2 className="text-title-md mb-4 flex items-center gap-2"><Icon name="activity" size={20} className="text-primary" />{tr('statsTrend')}</h2>
-            <Bars data={stats.series.map((d) => d.n)} labels={seriesLabels} height={170} every={range === 'week' ? 1 : range === 'month' ? 3 : 2} />
+            <p className="text-body-sm text-on-surface-variant -mt-3 mb-3">{tr(PERIOD_KEY[range])}</p>
+            <Bars data={stats.series.map((d) => d.n)} labels={seriesLabels} height={170} every={every} />
           </section>
 
           <div className="mt-5 grid gap-5 grid-cols-1 lg:grid-cols-2">
             <section className="fl-card p-5">
-              <h2 className="text-title-md mb-1 flex items-center gap-2"><Icon name="schedule" size={20} className="text-primary" />{tr('statsByHour')}</h2>
-              <p className="text-body-sm text-on-surface-variant mb-3">{stats.count ? `${tr('statsPeakHour')}: ${String(peakHour).padStart(2, '0')}:00` : ''}</p>
-              <Bars data={stats.hours} labels={stats.hours.map((_, h) => String(h))} every={3} height={120} color="bg-tertiary" />
+              <h2 className="text-title-md mb-4 flex items-center gap-2"><Icon name="person" size={20} className="text-primary" />{tr('statsArtistShare')}</h2>
+              {stats.count ? <Donut slices={artistSlices} center={stats.count} sub={tr('statsListens')} /> : <div className="py-8 text-on-surface-variant text-body-md">{tr('statsNothingYet')}</div>}
             </section>
             <section className="fl-card p-5">
-              <h2 className="text-title-md mb-1 flex items-center gap-2"><Icon name="calendar" size={20} className="text-primary" />{tr('statsByWeekday')}</h2>
-              <p className="text-body-sm text-on-surface-variant mb-3">{stats.count ? `${tr('statsPeakDay')}: ${wk[peakDay]}` : ''}</p>
-              <Bars data={stats.weekdays} labels={wk} height={120} color="bg-tertiary" />
+              <h2 className="text-title-md mb-4 flex items-center gap-2"><Icon name="schedule" size={20} className="text-primary" />{tr('statsTimeOfDay')}</h2>
+              {stats.count ? <Donut slices={daySlices} center={`${String(peakHour).padStart(2, '0')}:00`} sub={tr('statsPeakHour')} /> : <div className="py-8 text-on-surface-variant text-body-md">{tr('statsNothingYet')}</div>}
             </section>
+          </div>
+
+          <div className={`mt-5 grid gap-5 grid-cols-1 ${range === 'day' ? '' : 'lg:grid-cols-2'}`}>
+            <section className="fl-card p-5">
+              <h2 className="text-title-md mb-1 flex items-center gap-2"><Icon name="schedule" size={20} className="text-primary" />{tr('statsByHour')}</h2>
+              <p className="text-body-sm text-on-surface-variant mb-3">{stats.count ? `${tr('statsPeakHour')}: ${String(peakHour).padStart(2, '0')}:00` : ''}</p>
+              <Bars data={stats.hours} labels={stats.hours.map((_, h) => String(h))} every={3} height={120} token="tertiary" />
+            </section>
+            {range !== 'day' && (
+              <section className="fl-card p-5">
+                <h2 className="text-title-md mb-1 flex items-center gap-2"><Icon name="calendar" size={20} className="text-primary" />{tr('statsByWeekday')}</h2>
+                <p className="text-body-sm text-on-surface-variant mb-3">{stats.count ? `${tr('statsPeakDay')}: ${wk[peakDay]}` : ''}</p>
+                <Bars data={stats.weekdays} labels={wk} height={120} token="tertiary" />
+              </section>
+            )}
           </div>
 
           <div className="mt-5 grid gap-5 grid-cols-1 xl:grid-cols-2">

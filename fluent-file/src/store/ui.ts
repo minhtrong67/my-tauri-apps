@@ -9,6 +9,8 @@ export interface ToastItem { id: number; kind: ToastKind; msg: string; leaving?:
 export interface MenuItem {
   label?: string; icon?: LucideIcon; kbd?: string; check?: boolean; disabled?: boolean; danger?: boolean;
   sep?: boolean; items?: MenuItem[]; run?: () => void; swatch?: string;
+  /** colour of the icon (so entries are easier to tell apart) */
+  tint?: string;
   /** a row of icon-only quick actions (cut / copy / rename / delete) */
   row?: MenuItem[];
 }

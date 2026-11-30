@@ -14,7 +14,7 @@
   const settings = Object.assign({}, JSON.parse(localStorage.getItem('__mock_settings') || '{}'));
   const user = {
     v: 2, playlists: [{ id: 'p1', name: 'Focus', trackIds: ['t0', 't1', 't2', 't5'] }, { id: 'p2', name: 'Road trip', trackIds: ['t3', 't4'] }], liked: { t0: 1, t2: 1, t5: 1 },
-    history: tracks.slice(0, 6).map((t, i) => ({ id: t.id, at: Date.now() - i * 36e5 })), plays: { t0: 9, t2: 5, t5: 3, t1: 2 }, listens: [], lyricOffsets: {}, smartLists: [],
+    history: tracks.slice(0, 6).map((t, i) => ({ id: t.id, at: Date.now() - i * 36e5 })), plays: { t0: 9, t2: 5, t5: 3, t1: 2 }, listens: Array.from({ length: 260 }, (_, i) => { const r = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1; return { id: 't' + Math.floor(r * r * 12), at: Date.now() - Math.floor(((i * 7919) % 300) * 864e5 / 4 + r * 36e5 * (i % 14)), sec: 200 }; }), lyricOffsets: {}, smartLists: [],
     settings, session: { queue: tracks.map((t) => t.id), baseQueue: tracks.map((t) => t.id), index: 2, position: 61, shuffle: false, repeat: 'off' }, navCollapsed: false, viewModes: {},
   };
   const calls = (window.__calls = []);
@@ -23,7 +23,8 @@
     load_state: (a) => ({ data: a.name === 'library' ? JSON.stringify({ v: 1, tracks }) : JSON.stringify(user), recovered: false }),
     get_music_dir: () => null, get_launch_args: () => [], scan_paths: () => ({ tracks: [], found: [] }), find_removed: () => [], get_backup_dir: () => null,
     get_cover: () => null, read_lyrics: () => null, backdrop_support: () => ({ build: 22631, mica: true, micaAlt: true, acrylic: true, blur: true }),
-    set_backdrop: (a) => ({ frosted: 'blur', liquid: 'acrylic' })[a.kind] || a.kind, system_accent: () => '#0078D4', open_url: () => null,
+    set_backdrop: (a) => ({ frosted: 'blur', liquid: 'acrylic' })[a.kind] || a.kind, system_accent: () => '#0078D4',
+    'plugin:dialog|save': () => 'C:\\Users\\me\\report.png', write_png_file: (a) => { window.__png = a.data; return null; },
     'plugin:window|is_maximized': () => false, 'plugin:event|listen': () => cbId++, 'plugin:event|unlisten': () => null,
   };
   window.__TAURI_INTERNALS__ = {

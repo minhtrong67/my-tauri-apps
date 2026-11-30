@@ -3,9 +3,12 @@ import { FileSearch, Filter, FolderPlus, Palette, Pin, Plus, RefreshCw, Search, 
 import { closeModal, openModal, useUI } from '../../store/ui';
 import { useT } from '../../lib/i18n';
 import { Modal } from '../ui/Modal';
-import { getView, navigate, newItem, newTab, openEntry, openNewWindow, refresh, undoLast, useExplorer, openWith } from '../../store/explorer';
+import { navigate, newItem, newTab, openEntry, openNewWindow, refresh, undoLast, useExplorer, openWith } from '../../store/explorer';
 import { useSettings } from '../../store/settings';
-import { baseName, HOME, isVirtual, pk } from '../../lib/paths';
+import { baseName, HOME, isVirtual, parentOf, pk } from '../../lib/paths';
+import { fold, matchScore } from '../../lib/fold';
+import { api } from '../../lib/api';
+import type { Entry } from '../../lib/types';
 import { systemToolsMenu, toggleDual, toggleFullscreen } from '../../lib/menus';
 import { FileIcon } from '../FileIcon';
 import type { LucideIcon } from '../../lib/icons';
@@ -38,11 +41,36 @@ export function CommandPalette() {
     const seen = new Set<string>();
     const add = (p: string, icon: LucideIcon = Folder, hint?: string) => { if (seen.has(pk(p))) return; seen.add(pk(p)); dirs.push({ key: 'd-' + p, label: baseName(p), hint: hint || p, icon, run: () => navigate(id, p) }); };
     places.forEach((p) => add(p.path)); S.pinned.forEach((p) => add(p, Pin)); Object.keys(S.frequent).sort((a, b) => S.frequent[b] - S.frequent[a]).slice(0, 12).forEach((p) => add(p));
-    const here: Cmd[] = real ? getView(id).list.slice(0, 3000).map((e) => ({ key: 'e-' + e.path, label: e.name, hint: e.isDir ? t('type.folder') : undefined, entry: e, run: () => openEntry(e, id) })) : [];
-    return [...cmds, ...dirs, ...here];
+    // every item of the folder (hidden ones and those a filter hides too), not only what the list currently shows
+    const here: Cmd[] = real ? useExplorer.getState().panes[id].entries.map((e) => ({ key: 'e-' + e.path, label: e.name, hint: e.isDir ? t('type.folder') : undefined, entry: e, run: () => openEntry(e, id) })) : [];
+    return [...here, ...dirs, ...cmds];
   }, [open, id, path, real, places]); // eslint-disable-line react-hooks/exhaustive-deps
-  const needle = q.trim().toLowerCase();
-  const res = useMemo(() => (needle ? items.filter((c) => c.label.toLowerCase().includes(needle) || (c.hint || '').toLowerCase().includes(needle)) : items.slice(0, 14)).slice(0, 40), [items, needle]);
+  const words = useMemo(() => fold(q.trim()).split(/\s+/).filter(Boolean), [q]);
+  const needle = words.join(' ');
+  // matches inside sub-folders of the current folder, searched by the backend after the user stops typing
+  const [deep, setDeep] = useState<Entry[]>([]); const [deepBusy, setDeepBusy] = useState(false);
+  useEffect(() => {
+    setDeep([]);
+    if (!open || !real || needle.length < 2) { setDeepBusy(false); return; }
+    let live = true; setDeepBusy(true);
+    const tm = window.setTimeout(() => {
+      api.searchDir(path as string, words.join(' '), 40, { id: Date.now(), regex: false, exts: [] })
+        .then((r) => { if (live) setDeep(r); }).catch(() => {}).finally(() => { if (live) setDeepBusy(false); });
+    }, 220);
+    return () => { live = false; window.clearTimeout(tm); };
+  }, [open, real, path, needle]); // eslint-disable-line react-hooks/exhaustive-deps
+  const res = useMemo(() => {
+    if (!needle) return items.filter((c) => !c.entry).slice(0, 14);
+    const scored = items.map((c, n) => ({ c, n, s: matchScore(c.label, words) || (matchScore(c.hint || '', words) ? 5 : 0) })).filter((x) => x.s > 0);
+    scored.sort((a, b) => b.s - a.s || a.n - b.n);
+    const out = scored.slice(0, 40).map((x) => x.c);
+    const seen = new Set(out.map((c) => c.key));
+    for (const e of deep) {
+      const k = 'e-' + e.path; if (seen.has(k) || out.length >= 60) continue;
+      out.push({ key: k, label: e.name, hint: parentOf(e.path) || '', entry: e, run: () => openEntry(e, id) });
+    }
+    return out;
+  }, [items, needle, words, deep, id]);
   useEffect(() => setHi(0), [needle]);
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-i="${hi}"]`)?.scrollIntoView({ block: 'nearest' }); }, [hi]);
   const run = (c?: Cmd) => { if (!c) return; closeModal('palette'); window.setTimeout(c.run, 60); };
@@ -53,7 +81,7 @@ export function CommandPalette() {
           onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(res.length - 1, h + 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); } else if (e.key === 'Enter') { e.preventDefault(); run(res[hi]); } }} />
         <kbd className="rounded-md bg-surface-container-highest px-1.5 py-0.5">Esc</kbd></div>
       <div ref={list} className="max-h-[22rem] overflow-y-auto p-2" role="listbox">
-        {res.length === 0 && <div className="p-8 text-center text-on-surface-variant">{t('palette.none')}</div>}
+        {res.length === 0 && <div className="p-8 text-center text-on-surface-variant">{deepBusy ? t('common.loading') : t('palette.none')}</div>}
         {res.map((c, i) => (
           <button key={c.key} data-i={i} type="button" role="option" aria-selected={i === hi} onMouseMove={() => setHi(i)} onClick={() => run(c)}
             className={`flex h-11 w-full items-center gap-3 rounded-md px-3 text-left transition-colors ${i === hi ? 'bg-secondary-container text-on-secondary-container' : ''}`}>

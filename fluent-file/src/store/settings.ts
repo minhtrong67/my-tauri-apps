@@ -41,7 +41,9 @@ export interface Settings {
   randomStyles: { id: string; label: string; pattern: string }[];
   customMenu: { id: string; label: string; program: string; args: string; scope: 'file' | 'folder' | 'any' | 'bg' }[];
   density: 'comfortable' | 'compact';
+  /** the language in use; with langMode 'system' it follows the Windows display language */
   lang: 'en' | 'vi';
+  langMode: 'system' | 'en' | 'vi';
   view: ViewMode;
   sortKey: SortKey;
   sortDir: 'asc' | 'desc';
@@ -75,9 +77,15 @@ export interface Settings {
   session: { a: { paths: string[]; active: number } | null };
 }
 
+/** the Windows display language, reduced to a language the app has */
+export function systemLang(): 'en' | 'vi' {
+  return typeof navigator !== 'undefined' && (navigator.language || 'en').toLowerCase().startsWith('vi') ? 'vi' : 'en';
+}
+export const resolveLang = (mode: 'system' | 'en' | 'vi'): 'en' | 'vi' => (mode === 'system' ? systemLang() : mode);
+
 export const DEFAULTS: Settings = {
   theme: 'system', seed: DEFAULT_SEED, font: 'system', iconStyle: 'filled', colorIcons: true, unpinned: [], dateFmt: 'auto', dateCustom: 'dd/MM/yyyy HH:mm', timeFmt: 'auto', showSeconds: false, autoFitCols: false, sidebarW: 240, quickOrder: [], uiFont: 14, listFont: 14, startTab: 'home', startPath: '', folderSizes: true, menu: {}, customMenu: [], randomStyles: [], density: 'comfortable',
-  lang: (typeof navigator !== 'undefined' && (navigator.language || 'en').toLowerCase().startsWith('vi')) ? 'vi' : 'en',
+  lang: systemLang(), langMode: 'system',
   view: 'details', sortKey: 'name', sortDir: 'asc', groupBy: 'none',
   showHidden: false, showExt: true, showChecks: false, showNav: true, showDetails: false, autoExpandTree: false,
   confirmDelete: true, thumbnails: true, rememberLayouts: true, restoreTabs: false,
@@ -102,6 +110,9 @@ function load(): Settings {
     if (!Array.isArray(s.unpinned)) s.unpinned = [];
     if (!Array.isArray(s.quickOrder)) s.quickOrder = [];
     if (!['auto', '12', '24'].includes(s.timeFmt)) s.timeFmt = 'auto';
+    // before the System option existed the stored language was an explicit choice
+    if (!['system', 'en', 'vi'].includes(raw.langMode)) s.langMode = raw.lang === 'en' || raw.lang === 'vi' ? raw.lang : 'system';
+    s.lang = resolveLang(s.langMode);
     s.sidebarW = Math.max(180, Math.min(420, Number(s.sidebarW) || 240));
     if (!['filled', 'regular', 'lucide'].includes(s.iconStyle)) s.iconStyle = 'filled';
     return s;
@@ -118,7 +129,7 @@ export const useSettings = create<Store>((set, get) => ({
   set: (patch) => set(patch),
   reset: () => {
     const k = get();
-    set({ ...DEFAULTS, lang: DEFAULTS.lang, pinned: k.pinned, recent: k.recent, frequent: k.frequent, tags: k.tags, tagNames: k.tagNames, folderStyles: k.folderStyles, savedSearches: k.savedSearches, winState: k.winState });
+    set({ ...DEFAULTS, lang: systemLang(), langMode: 'system', pinned: k.pinned, recent: k.recent, frequent: k.frequent, tags: k.tags, tagNames: k.tagNames, folderStyles: k.folderStyles, savedSearches: k.savedSearches, winState: k.winState });
   }
 }));
 // debounce persistence so rapid changes (column resize, window resize) do not hammer localStorage
@@ -130,3 +141,5 @@ useSettings.subscribe((s) => {
   }, 150);
 });
 export const getSettings = () => useSettings.getState();
+// "System" language follows the display language even while the app is open
+if (typeof window !== 'undefined') window.addEventListener('languagechange', () => { const s = useSettings.getState(); if (s.langMode === 'system' && s.lang !== systemLang()) s.set({ lang: systemLang() }); });

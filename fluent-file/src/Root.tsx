@@ -55,7 +55,7 @@ function SidebarGrip({ onResizing }: { onResizing: (v: boolean) => void }) {
   );
 }
 
-/** what follows the pointer while dragging: stacked cards with the first item's icon, a count and where it will land */
+/** what follows the pointer while dragging: one small card (icon, name, count) and where it will land */
 function DragGhost({ d }: { d: { paths: string[]; x: number; y: number; copy: boolean; target?: string } }) {
   const t = useT(); const n = d.paths.length; const first = d.paths[0];
   const st = useExplorer.getState();
@@ -63,16 +63,12 @@ function DragGhost({ d }: { d: { paths: string[]; x: number; y: number; copy: bo
   const name = baseName(first); const to = d.target ? baseName(d.target) || d.target : '';
   return (
     <div className="drag-ghost" style={{ left: d.x, top: d.y }}>
-      <div className="relative size-11 flex-none">
-        {n > 2 && <span className="absolute inset-0 translate-x-2 translate-y-2 rounded-md border border-outline-variant bg-surface-container-highest opacity-70" />}
-        {n > 1 && <span className="absolute inset-0 translate-x-1 translate-y-1 rounded-md border border-outline-variant bg-surface-container-high" />}
-        <span className="absolute inset-0 grid place-items-center rounded-md border border-outline-variant bg-surface-container-high"><FileIcon entry={{ name, isDir: !!entry?.isDir, path: first }} size={28} /></span>
-        {n > 1 && <span className="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold text-on-primary shadow-[var(--shadow-1)]">{n}</span>}
+      <FileIcon entry={{ name, isDir: !!entry?.isDir, path: first }} size={24} />
+      <div className="min-w-0">
+        <div className="max-w-48 truncate font-medium leading-tight">{n === 1 ? name : t('drag.items', { n })}</div>
+        <div className="max-w-48 truncate text-xs leading-tight text-on-surface-variant">{d.copy ? t('drag.copyTo', { target: to }) : t('drag.moveTo', { target: to })}</div>
       </div>
-      <div className="min-w-0 pr-1">
-        <div className="max-w-52 truncate font-medium">{n === 1 ? name : t('drag.items', { n })}</div>
-        <div className="max-w-52 truncate text-xs text-on-surface-variant">{d.copy ? t('drag.copyTo', { target: to }) : t('drag.moveTo', { target: to })}</div>
-      </div>
+      {n > 1 && <span className="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold text-on-primary ring-2 ring-[var(--surface-container-high)]">{n}</span>}
     </div>
   );
 }

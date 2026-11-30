@@ -67,7 +67,6 @@ export interface Settings {
   
   backdrop: BackdropKind;
   dynamicColor: boolean;
-  fontFamily: string;
   volume: number;
   muted: boolean;
   playbackRate: number;
@@ -108,7 +107,6 @@ export const defaultSettings: Settings = {
   seedColor: 'system',
   backdrop: 'mica',
   dynamicColor: false,
-  fontFamily: 'system',
   volume: 0.8,
   muted: false,
   playbackRate: 1,

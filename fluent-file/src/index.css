@@ -230,7 +230,7 @@ kbd { font: inherit; font-size: .75rem; color: var(--on-surface-variant); }
 .row-item.cut { opacity: .5; }
 .row-item.drop-target { background: var(--sel-strong); box-shadow: inset 0 0 0 1px var(--primary); }
 .marquee { position: absolute; z-index: 5; border: 1px solid var(--primary); background: color-mix(in oklab, var(--primary) 16%, transparent); border-radius: 2px; pointer-events: none; }
-.drag-ghost { position: fixed; z-index: 200; pointer-events: none; display: flex; align-items: center; gap: .75rem; padding: .45rem .75rem .45rem .5rem; border-radius: 8px; background: var(--surface-container-high); color: var(--on-surface); border: 1px solid var(--outline-variant); box-shadow: var(--shadow-3); transform: translate(14px, 14px); animation: pop-in .14s var(--ease-fast); }
+.drag-ghost { position: fixed; z-index: 200; pointer-events: none; display: flex; align-items: center; gap: .625rem; padding: .375rem .75rem .375rem .5rem; border-radius: 8px; background: var(--surface-container-high); color: var(--on-surface); border: 1px solid var(--outline-variant); box-shadow: var(--shadow-3); transform: translate(14px, 14px); animation: pop-in .12s var(--ease-fast); }
 .tile-thumb { border-radius: 4px; }
 
 /* ---------------------------------------------------------------- toggle switch + colour swatch */

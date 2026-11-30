@@ -925,6 +925,7 @@ fn main() {
             extras::watch_dir,
             extras::get_thumbnail,
             extras::clear_thumb_cache,
+            extras::file_data_url,
             extras::find_duplicates,
             extras::folder_sizes,
             extras::get_accent_color,

@@ -33,33 +33,6 @@ export const ACCENT_COLORS: { hex: string; en: string; vi: string }[] = [
   { hex: '#5D5A58', en: 'Graphite', vi: 'Than chì' },
 ];
 
-export interface FontOption {
-  id: string;
-  /** shown in the picker (not translated: font names) */
-  label: string;
-  stack: string;
-}
-
-const FALLBACK = "'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, 'Inter Variable', sans-serif";
-
-/** "system" is the default (Segoe UI Variable on Windows 11). Roboto / Inter / Open Sans are bundled; the rest are used when installed. */
-export const FONT_OPTIONS: FontOption[] = [
-  { id: 'system', label: '', stack: FALLBACK },
-  { id: 'segoe', label: 'Segoe UI', stack: `'Segoe UI', ${FALLBACK}` },
-  { id: 'inter', label: 'Inter', stack: `'Inter Variable', Inter, ${FALLBACK}` },
-  { id: 'roboto', label: 'Roboto', stack: `'Roboto Variable', Roboto, ${FALLBACK}` },
-  { id: 'open-sans', label: 'Open Sans', stack: `'Open Sans Variable', 'Open Sans', ${FALLBACK}` },
-  { id: 'arial', label: 'Arial', stack: `Arial, Helvetica, ${FALLBACK}` },
-  { id: 'verdana', label: 'Verdana', stack: `Verdana, Geneva, ${FALLBACK}` },
-  { id: 'tahoma', label: 'Tahoma', stack: `Tahoma, ${FALLBACK}` },
-  { id: 'trebuchet', label: 'Trebuchet MS', stack: `'Trebuchet MS', ${FALLBACK}` },
-  { id: 'calibri', label: 'Calibri', stack: `Calibri, Candara, ${FALLBACK}` },
-  { id: 'georgia', label: 'Georgia', stack: `Georgia, 'Times New Roman', serif` },
-  { id: 'consolas', label: 'Consolas', stack: `Consolas, 'Courier New', monospace` },
-];
-
-export const fontStack = (id: string) => (FONT_OPTIONS.find((f) => f.id === id) ?? FONT_OPTIONS[0]).stack;
-
 /* ───────────── colour helpers ───────────── */
 
 type RGB = [number, number, number];
@@ -277,10 +250,6 @@ export function tweenTheme(seedHex: string, mode: ThemeMode, ms = 450) {
 }
 
 const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-export function applyFont(id: string) {
-  document.documentElement.style.setProperty('--app-font', fontStack(id));
-}
 
 /** Tells the CSS which material the user picked (`data-material`) and whether the system really draws one behind the window
  *  (`data-backdrop` is "os", or "none" = solid colours) */

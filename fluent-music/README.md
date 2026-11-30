@@ -75,8 +75,7 @@ The window remembers its size, position and maximized state. In *Settings → Ge
 
 ## Author
 
-Made by [**minhtrong67**](https://github.com/minhtrong67) with the help of Claude Sonnet 5.5.
-Source code: [github.com/minhtrong67/my-tauri-apps](https://github.com/minhtrong67/my-tauri-apps)
+Made by **minhtrong67** with the help of Claude Sonnet 5.5.
 
 ## License
 

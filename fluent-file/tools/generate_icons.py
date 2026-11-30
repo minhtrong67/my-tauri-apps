@@ -105,10 +105,12 @@ def badge(img, kind, cx, cy, r):
         d.line([(s(cx + 52), s(cy - 52)), (s(cx - 52), s(cy + 52))], fill=WHITE, width=s(w))
 
 
-def render(variant="app"):
+def render(variant="app", detail=True):
     img = Image.new("RGBA", (s(DESIGN), s(DESIGN)), (0, 0, 0, 0))
     shadow(img, (96, 252, 928, 876), 64, 30, 26, 70)  # soft ground shadow
     for name, box, r, top, bot in SHAPES:
+        if not detail and name.startswith("line"):
+            continue  # small sizes: the paper lines would only turn into grey mush
         if name == "front":
             shadow(img, box, r, -6, 14, 60)  # depth between paper and front panel
         grad_rrect(img, box, r, top, bot)
@@ -146,27 +148,64 @@ def write_svg(path):
     Path(path).write_text("\n".join(out), encoding="utf-8")
 
 
-def save_png_set(master, folder):
+def save_png_set(master_img, folder):
     sizes = {"32x32.png": 32, "64x64.png": 64, "128x128.png": 128, "128x128@2x.png": 256, "icon.png": 512}
     for name, px in sizes.items():
-        master.resize((px, px), Image.LANCZOS).save(folder / name)
+        frame("app", px).save(folder / name) if px <= 64 else master_img.resize((px, px), Image.LANCZOS).save(folder / name)
     for px in (30, 44, 71, 89, 107, 142, 150, 284, 310):
-        master.resize((px, px), Image.LANCZOS).save(folder / f"Square{px}x{px}Logo.png")
-    master.resize((50, 50), Image.LANCZOS).save(folder / "StoreLogo.png")
+        (frame("app", px) if px <= 48 else master_img.resize((px, px), Image.LANCZOS)).save(folder / f"Square{px}x{px}Logo.png")
+    frame("app", 50).save(folder / "StoreLogo.png")
 
 
-ICO_SIZES = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (96, 96), (128, 128), (256, 256)]
+ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
+_cache = {}
+
+
+def master(variant, detail):
+    key = (variant, detail)
+    if key not in _cache:
+        _cache[key] = render(variant, detail)
+    return _cache[key]
+
+
+def frame(variant, px):
+    """One ICO frame. Sizes up to 32 px use the simplified artwork and a light sharpen, so the 16/24/32 px icons
+    (taskbar, title bar, file list) stay crisp instead of looking like a blurred copy of the big one."""
+    small = px <= 32
+    im = master(variant, not small).resize((px, px), Image.LANCZOS)
+    if px <= 48:
+        im = im.filter(ImageFilter.UnsharpMask(radius=0.6, percent=70 if small else 40, threshold=2))
+    return im
+
+
+def save_ico(path, variant="app"):
+    """Writes a multi-size .ico (PNG frames, Windows Vista and later) with the artwork tuned per size."""
+    import io
+    import struct
+    blobs = []
+    for px in ICO_SIZES:
+        b = io.BytesIO()
+        frame(variant, px).save(b, format="PNG", optimize=True)
+        blobs.append((px, b.getvalue()))
+    head = struct.pack("<HHH", 0, 1, len(blobs))
+    offset = 6 + 16 * len(blobs)
+    entries, data = b"", b""
+    for px, blob in blobs:
+        entries += struct.pack("<BBBBHHII", px % 256, px % 256, 0, 0, 1, 32, len(blob), offset)
+        data += blob
+        offset += len(blob)
+    Path(path).write_bytes(head + entries + data)
 
 # --- app icon set -------------------------------------------------------------
-app = render("app")
+app = master("app", True)
 write_svg(ROOT / "src" / "assets" / "logo.svg")
 save_png_set(app, ICONS)
-app.save(ICONS / "icon.ico", sizes=ICO_SIZES)
-app.save(ICONS / "icon.icns")
+save_ico(ICONS / "icon.ico", "app")
+app.resize((512, 512), Image.LANCZOS).save(ICONS / "icon.icns")
 
 # --- installer / uninstaller icons -------------------------------------------
-render("install").save(INSTALLER / "installer.ico", sizes=ICO_SIZES)
-render("uninstall").save(INSTALLER / "uninstall.ico", sizes=ICO_SIZES)
+save_ico(INSTALLER / "installer.ico", "install")
+save_ico(INSTALLER / "uninstall.ico", "uninstall")
 render("install").resize((256, 256), Image.LANCZOS).save(INSTALLER / "installer.png")
 render("uninstall").resize((256, 256), Image.LANCZOS).save(INSTALLER / "uninstall.png")
 
@@ -179,20 +218,20 @@ def with_logo(base, logo, xy):
     base.paste(logo, xy, logo)
 
 
-header = Image.new("RGB", (150, 57), SURFACE)
-with_logo(header, app.resize((44, 44), Image.LANCZOS), (98, 6))
+header = Image.new("RGB", (150, 57), WHITE)
+with_logo(header, frame("app", 44), (100, 6))
 header.save(INSTALLER / "nsis-header.bmp")
 
-header_un = Image.new("RGB", (150, 57), SURFACE)
-with_logo(header_un, render("uninstall").resize((44, 44), Image.LANCZOS), (98, 6))
+header_un = Image.new("RGB", (150, 57), WHITE)
+with_logo(header_un, frame("uninstall", 44), (100, 6))
 header_un.save(INSTALLER / "nsis-header-uninstall.bmp")
 
 side = vertical_gradient((164, 314), SURFACE, (203, 224, 247))
 with_logo(side, app.resize((96, 96), Image.LANCZOS), (34, 40))
 side.save(INSTALLER / "nsis-sidebar.bmp")
 
-banner = Image.new("RGB", (493, 58), SURFACE)
-with_logo(banner, app.resize((44, 44), Image.LANCZOS), (440, 7))
+banner = Image.new("RGB", (493, 58), WHITE)
+with_logo(banner, frame("app", 44), (442, 7))
 banner.save(INSTALLER / "wix-banner.bmp")
 
 dialog = Image.new("RGB", (493, 312), WHITE)

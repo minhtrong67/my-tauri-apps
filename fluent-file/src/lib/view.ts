@@ -1,3 +1,4 @@
+import { fold } from './fold';
 import type { Entry, GroupBy, Kind, SortKey } from './types';
 import type { Settings } from '../store/settings';
 import { catOf, catOfExt, KIND_CATS } from './fileTypes';
@@ -67,7 +68,7 @@ function groupOf(e: Entry, by: GroupBy, lang: string): { key: string; label: str
 export function computeView(entries: Entry[], o: ViewOpts): ViewResult {
   let list = entries;
   if (!o.showHidden) list = list.filter((e) => !e.hidden);
-  if (o.filter) { const q = o.filter.toLowerCase(); list = list.filter((e) => e.name.toLowerCase().includes(q)); }
+  if (o.filter) { const q = fold(o.filter.trim()); list = list.filter((e) => fold(e.name).includes(q)); }
   if (o.kind !== 'all') {
     const k = o.kind;
     list = list.filter((e) => {

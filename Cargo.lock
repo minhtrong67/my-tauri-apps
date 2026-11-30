@@ -1498,7 +1498,7 @@ dependencies = [
 
 [[package]]
 name = "fluent-file"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "dirs 6.0.0",
  "image",
@@ -1583,7 +1583,7 @@ dependencies = [
 
 [[package]]
 name = "fluent-music"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "base64 0.22.1",
  "lofty",

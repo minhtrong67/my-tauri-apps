@@ -3,10 +3,12 @@ import { enBase } from './en.base';
 import { viBase } from './vi.base';
 import { enExtra } from './en.extra';
 import { viExtra } from './vi.extra';
+import { enShort } from './en.short';
+import { viShort } from './vi.short';
 
 const dict: Record<string, Record<string, string>> = {
-  en: { ...enBase, ...enExtra },
-  vi: { ...viBase, ...viExtra }
+  en: { ...enBase, ...enExtra, ...enShort },
+  vi: { ...viBase, ...viExtra, ...viShort }
 };
 
 export type Vars = Record<string, string | number>;

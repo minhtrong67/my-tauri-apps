@@ -209,12 +209,16 @@ const MAX_JSON_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Only absolute paths to playlist / lyrics / backup files are accepted, never anything inside the app's own data folder
 pub fn check_text_path(app: &AppHandle, path: &str, write: bool) -> Result<PathBuf, String> {
+    check_path(app, path, write, &TEXT_EXTS)
+}
+
+fn check_path(app: &AppHandle, path: &str, write: bool, exts: &[&str]) -> Result<PathBuf, String> {
     let p = PathBuf::from(path);
     if !p.is_absolute() || p.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err("Invalid path".to_string());
     }
     let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    if !TEXT_EXTS.contains(&ext.as_str()) {
+    if !exts.contains(&ext.as_str()) {
         return Err(format!("File type .{} is not allowed", ext));
     }
     if write {
@@ -231,6 +235,18 @@ pub fn check_text_path(app: &AppHandle, path: &str, write: bool) -> Result<PathB
 pub fn write_text_file(app: AppHandle, path: String, content: String) -> Result<(), String> {
     let p = check_text_path(&app, &path, true)?;
     fs::write(p, content).map_err(|e| e.to_string())
+}
+
+/// Saves the PNG listening report (sent as base64 by the UI). Only `.png` files outside the app's data folder.
+#[tauri::command]
+pub fn write_png_file(app: AppHandle, path: String, data: String) -> Result<(), String> {
+    use base64::Engine;
+    let p = check_path(&app, &path, true, &["png"])?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|e| e.to_string())?;
+    if bytes.len() > 32 * 1024 * 1024 || !bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        return Err("Not a PNG image".to_string());
+    }
+    fs::write(p, bytes).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

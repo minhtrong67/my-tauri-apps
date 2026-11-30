@@ -75,8 +75,7 @@ Mica, Mica Alt và Acrylic do Windows vẽ phía sau cửa sổ trong suốt (`s
 
 ## Tác giả
 
-Thực hiện bởi [**minhtrong67**](https://github.com/minhtrong67) với sự hỗ trợ của Claude Sonnet 5.5.
-Mã nguồn: [github.com/minhtrong67/my-tauri-apps](https://github.com/minhtrong67/my-tauri-apps)
+Thực hiện bởi **minhtrong67** với sự hỗ trợ của Claude Sonnet 5.5.
 
 ## Giấy phép
 

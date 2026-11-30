@@ -20,14 +20,21 @@ describe('computeStats', () => {
     expect(w.count).toBe(2);
     expect(w.seconds).toBe(400);
     expect(w.tracks[0]).toMatchObject({ n: 2 });
+    expect(computeStats(listens, byId, 'day', NOW).count).toBe(1);
     expect(computeStats(listens, byId, 'month', NOW).count).toBe(3);
-    expect(computeStats(listens, byId, 'all', NOW).artists.map((x) => x.name)).toEqual(['A1', 'B1']);
+    expect(computeStats(listens, byId, 'year', NOW).artists.map((x) => x.name)).toEqual(['A1', 'B1']);
   });
-  it('gives seven day buckets, oldest first, ending today', () => {
-    const w = computeStats(listens, byId, 'week', NOW).week;
-    expect(w).toHaveLength(7);
-    expect(w[6].n).toBe(2); // today: 'a' and the missing song
+  it('buckets: 24 hours, 7 days, 30 days, 12 months - each sums to the count', () => {
+    const lens = { day: 24, week: 7, month: 30, year: 12 } as const;
+    for (const r of ['day', 'week', 'month', 'year'] as const) {
+      const s = computeStats(listens, byId, r, NOW);
+      expect(s.series).toHaveLength(lens[r]);
+      expect(s.series.reduce((x, p) => x + p.n, 0)).toBe(s.count);
+    }
+    const w = computeStats(listens, byId, 'week', NOW).series;
+    expect(w[6].n).toBe(1); // today
     expect(w[5].n).toBe(1); // yesterday
+    expect(computeStats(listens, byId, 'day', NOW).series[14].n).toBe(1); // 14:59 falls in the 14:00 bucket
   });
   it('adds streaks, hours, unique songs and the previous-period comparison', () => {
     const w = computeStats(listens, byId, 'week', NOW);
@@ -37,10 +44,7 @@ describe('computeStats', () => {
     expect(w.bestStreak).toBe(2);
     expect(w.hours.reduce((x, y) => x + y, 0)).toBe(2);
     expect(w.weekdays.reduce((x, y) => x + y, 0)).toBe(2);
-    expect(w.series).toHaveLength(7);
-    expect(w.series.reduce((x, p) => x + p.n, 0)).toBe(2);
     expect(w.prevCount).toBe(1); // the song heard 10 days ago falls in the previous 7 days
-    expect(computeStats(listens, byId, 'all', NOW).prevCount).toBeNull();
-    expect(computeStats(listens, byId, 'all', NOW).series).toHaveLength(12);
+    expect(computeStats(listens, byId, 'day', NOW).prevCount).toBe(1); // yesterday
   });
 });

@@ -2,6 +2,17 @@
 
 All notable changes to Fluent Music. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-11-30
+
+### Added
+- **Statistics** redesigned: donut charts (top artists, time of day), cleaner bar charts, and a Day / Week / Month / Year filter with a comparison to the previous period.
+- **Export PNG report**: saves your listening summary as a ready-to-share image.
+
+### Removed
+- The font picker; the app now always uses the system font.
+- Source code and GitHub profile links from *About* (author and AI credits remain).
+- Unused icon files, the bundled fonts and the `open_url` command.
+
 ## [2.1.0] - 2026-11-30
 
 ### Removed
@@ -12,7 +23,7 @@ All notable changes to Fluent Music. The format follows [Keep a Changelog](https
 - **Frosted Glass** and **Liquid Glass** window effects. Every effect now has its own style: Mica is flat, Mica Alt puts content on a raised card over a darker frame, Acrylic is thin and grainy, Frosted Glass uses matte floating panels, Liquid Glass uses glossy panels with bright edges.
 - **Automatic accent color** read straight from the Windows registry (refreshed when the window gets focus), with a 15-color palette in two even rows.
 - **Resizable sidebar** (drag its edge, double-click to reset, arrow keys when focused).
-- **About** page: author (minhtrong67), AI assistant (Claude Sonnet 5.5) and links to the source code on GitHub.
+- **About** page: author (minhtrong67), AI assistant (Claude Sonnet 5.5).
 - Full multi-size icon set (ICO with 10 sizes for 100-200 % scaling, ICNS, 512 px PNG).
 
 ### Changed

@@ -21,6 +21,8 @@ export const gridInfo: Record<PaneId, { cols: number }> = { a: { cols: 1 }, b: {
 /* Windows icon sizes: large 96px, medium 48px, small 32px (list rows use 20px) */
 const TILE = { large: { w: 148, h: 178, thumb: 124, icon: 108 }, grid: { w: 112, h: 134, thumb: 88, icon: 72 }, small: { w: 96, h: 108, thumb: 60, icon: 44 } } as const;
 const GAP = 6, PAD = 12;
+/** list view: empty strip on both sides and a small gap between rows, so a rubber-band selection can start next to any row */
+const GUTTER = 16, ROW_GAP = 2;
 
 interface Pos { i: number; x: number; y: number; w: number; h: number }
 interface GroupPos extends GroupInfo { y: number; h: number }
@@ -62,7 +64,7 @@ const Row = memo(function Row({ isz = 20, dsize, e, i, pos, sel, focus, cut, ren
   return (
     <div role="option" aria-selected={sel} data-i={i} data-drop-path={e.isDir ? e.path : undefined} title={tip}
       className={`row-item group/row absolute grid items-center rounded-md px-3 ${sel ? 'sel' : ''} ${focus ? 'focus' : ''} ${cut ? 'cut' : ''} ${e.hidden ? 'opacity-60' : ''} ${delay >= 0 ? 'anim-item' : ''}`}
-      style={{ top: pos.y, height: pos.h, left: 6, right: 6, gridTemplateColumns: 'var(--cols)', animationDelay: delay > 0 ? delay + 'ms' : undefined }}>
+      style={{ top: pos.y, height: pos.h - ROW_GAP, left: GUTTER, right: GUTTER, gridTemplateColumns: 'var(--cols)', animationDelay: delay > 0 ? delay + 'ms' : undefined }}>
       <div className="flex min-w-0 items-center gap-2.5 pr-3">
         {checks && <Check_ on={sel} />}
         <FileIcon entry={e} size={isz} />
@@ -132,21 +134,21 @@ export function FileList({ id }: { id: PaneId }) {
   /** column width in 100%-text units: the fitted width when "always auto fit" is on, otherwise the saved/dragged one */
   const cw = (c: ColId) => (S.autoFitCols ? fitW[c] : undefined) ?? S.colW[c];
   const colsTemplate = useMemo(() => [`minmax(${Math.round(220 * scale)}px, 1fr)`, ...cols.map((c) => Math.round(cw(c) * scale) + 'px')].join(' '), [cols, S.colW, fitW, S.autoFitCols, scale]); // eslint-disable-line react-hooks/exhaustive-deps
-  const minWidth = Math.round(220 * scale) + cols.reduce((n, c) => n + Math.round(cw(c) * scale), 0) + 24;
+  const minWidth = Math.round(220 * scale) + cols.reduce((n, c) => n + Math.round(cw(c) * scale), 0) + 40;
   const headH = Math.round(40 * scale);
 
   /* geometry of every item, so rendering can be virtualised and the marquee can hit-test */
   const geo = useMemo(() => {
     const items: Pos[] = new Array(view.list.length);
     const groups: GroupPos[] = [];
-    let y = 4;
+    let y = isGrid ? 4 : 8;
     if (!isGrid) {
-      const rowH = Math.round((S.density === 'compact' ? 32 : 40) * scale); const gh = Math.round(36 * scale);
+      const rowH = Math.round((S.density === 'compact' ? 32 : 40) * scale) + ROW_GAP; const gh = Math.round(36 * scale);
       view.list.forEach((_, i) => {
         const g = view.groups.get(i); if (g) { groups.push({ ...g, y, h: gh }); y += gh; }
         items[i] = { i, x: 0, y, w: 0, h: rowH }; y += rowH;
       });
-      return { items, groups, total: y + 8, cols: 1 };
+      return { items, groups, total: y + 16, cols: 1 };
     }
     const T = TILE[mode]; const tw0 = Math.round(T.w * scale), th = Math.round(T.h * scale), gh = Math.round(40 * scale);
     const avail = Math.max(tw0, vp.w - PAD * 2);
@@ -264,7 +266,7 @@ export function FileList({ id }: { id: PaneId }) {
       const next = new Set(base); const bw = bodyEl.clientWidth;
       for (const p of geo.items) {
         if (p.y > tp + h) break;
-        const px = isGrid ? p.x : 6, pw = isGrid ? p.w : bw - 12;
+        const px = isGrid ? p.x : GUTTER, pw = isGrid ? p.w : bw - GUTTER * 2;
         if (p.y + p.h > tp && px < l + w && px + pw > l) next.add(view.list[p.i].path);
       }
       setSelection(id, next, null);
@@ -362,7 +364,7 @@ export function FileList({ id }: { id: PaneId }) {
       {!isGrid && (
         /* the header sits above the scroller, so rows never slide underneath it and it can stay transparent on every window material */
         <div ref={headRef} className="flex-none overflow-hidden border-b border-outline-variant" style={{ paddingRight: sbw }} onContextMenu={onContext}>
-          <div className="grid items-center px-[18px]" style={{ height: headH, gridTemplateColumns: 'var(--cols)', minWidth }}>
+          <div className="grid items-center px-7" style={{ height: headH, gridTemplateColumns: 'var(--cols)', minWidth }}>
             {headCell('name')}{cols.map(headCell)}
           </div>
         </div>
@@ -373,7 +375,7 @@ export function FileList({ id }: { id: PaneId }) {
       <div ref={body} className="relative" style={{ height: empty ? 'auto' : geo.total, minWidth: isGrid ? undefined : minWidth }}>
         {visGroups.map((g) => (
           <button key={'g' + g.start} type="button" data-g onClick={(e) => selectGroup(id, g.start, g.count, e.ctrlKey || e.metaKey)}
-            className="absolute flex items-center gap-2 rounded-md px-4 font-semibold transition-colors hover:bg-on-surface/5" style={{ top: g.y, height: g.h, left: isGrid ? PAD : 6, right: isGrid ? PAD : 6 }}>
+            className="absolute flex items-center gap-2 rounded-md px-4 font-semibold transition-colors hover:bg-on-surface/5" style={{ top: g.y, height: g.h, left: isGrid ? PAD : GUTTER, right: isGrid ? PAD : GUTTER }}>
             {g.label}<span className="rounded-full bg-on-surface/8 px-2 text-xs font-normal text-on-surface-variant">{g.count}</span>
           </button>
         ))}

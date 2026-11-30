@@ -51,6 +51,7 @@ export const api = {
   setWallpaper: (path: string) => call<void>('set_wallpaper', { path }),
   watchDir: (id: string, path: string) => call<void>('watch_dir', { id, path }),
   getThumbnail: (path: string, size: number, kind: 'thumb' | 'icon' = 'thumb') => call<string>('get_thumbnail', { path, size, kind }),
+  fileDataUrl: (path: string) => call<string>('file_data_url', { path }),
   dirSizes: (paths: string[], slot: number, token: number) => call<void>('dir_sizes', { paths, slot, token }),
   runSystem: (kind: string) => call<void>('run_system', { kind }),
   cleanTemp: () => call<{ freed: number; files: number; skipped: number }>('clean_temp'),

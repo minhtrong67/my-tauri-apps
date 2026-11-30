@@ -1,7 +1,7 @@
 import { ScrollArea } from '../ui/ScrollTop';
 import { useState } from 'react';
 import { Shuffle, Clock, ArrowLeftRight, AppWindow, Pin, HardDrive, Plus, Check, Columns2, Eye, EyeOff, FileText, FolderTree, Globe, Heart, ImageIcon, Info, Languages, LayoutGrid, Maximize2, Monitor, Moon, Palette, Pipette, Rocket, RotateCcw, Ruler, Save, Settings as Gear, ShieldCheck, Sparkles, Sun, Trash2, Type, History, Keyboard, TextCursorInput, Rows3, Rows4, ListChecks, Check as CheckIcon, PanelRight, AppWindowMac, SquareArrowOutUpRight } from '../../lib/icons';
-import { useSettings } from '../../store/settings';
+import { useSettings, resolveLang } from '../../store/settings';
 import { useUI, toast } from '../../store/ui';
 import { useT } from '../../lib/i18n';
 import { FONTS, PALETTE, validHex, LIGHT_SWATCH, AUTO_SEED, DEFAULT_SEED, type SwatchDef } from '../../lib/theme';
@@ -98,9 +98,9 @@ function General() {
   const t = useT(); const S = useSettings();
   return (
     <>
-      <SectionCard title={t('settings.language')} reset={["lang"]}>
+      <SectionCard title={t('settings.language')} reset={["langMode", "lang"]}>
         <SettingRow icon={Languages} title={t('settings.language')} desc={t('settings.d.language')} stack>
-          <Segmented ariaLabel={t('settings.language')} value={S.lang} onChange={(v) => S.set({ lang: v })} options={[{ value: 'en', label: t('settings.langEn'), icon: Globe }, { value: 'vi', label: t('settings.langVi'), icon: Globe }]} />
+          <Segmented ariaLabel={t('settings.language')} value={S.langMode} onChange={(v) => S.set({ langMode: v, lang: resolveLang(v) })} options={[{ value: 'system', label: t('settings.langSystem'), icon: Monitor }, { value: 'en', label: t('settings.langEn'), icon: Globe }, { value: 'vi', label: t('settings.langVi'), icon: Globe }]} />
         </SettingRow>
       </SectionCard>
       <SectionCard title={t('settings.quick')} reset={["unpinned", "quickOrder"]}>
@@ -190,9 +190,8 @@ function Files() {
             </label>))}
         </div>
       </SectionCard>
-      <SectionCard title={t('settings.safety')} reset={["confirmDelete"]}>
-        {row(ShieldCheck, 'confirmDelete', 'confirmDelete')}
-        <SettingRow icon={RotateCcw} title={t('settings.maintenance')} desc={t('settings.d.reset')}><Button tone="danger" small icon={RotateCcw} label={t('settings.resetBtn')} onClick={() => void reset()} /></SettingRow>
+      <SectionCard title={t('settings.maintenance')}>
+        <SettingRow icon={RotateCcw} title={t('settings.resetBtn')} desc={t('settings.d.reset')}><Button tone="danger" small icon={RotateCcw} label={t('settings.resetBtn')} onClick={() => void reset()} /></SettingRow>
       </SectionCard>
     </>
   );

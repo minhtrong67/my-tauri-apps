@@ -16,6 +16,9 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'chrome105',
     chunkSizeWarningLimit: 700,
+    minify: 'esbuild',
+    sourcemap: false,
+    cssCodeSplit: true,
     rollupOptions: {
       output: {
         manualChunks: { react: ['react', 'react-dom'], md: ['marked', 'dompurify'] }

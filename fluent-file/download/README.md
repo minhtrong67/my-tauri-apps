@@ -3,7 +3,7 @@
 Put the Windows installer here so the **Download** button on the landing page (`index.html`) works.
 
 1. Build the app: `npm run build`
-2. Copy the installer from `target/release/bundle/nsis/` (workspace root) — it is named like `Fluent File_1.1.0_x64-setup.exe`
+2. Copy the installer from `target/release/bundle/nsis/` (workspace root) — it is named like `Fluent File_1.2.0_x64-setup.exe`
 3. Paste it into this folder and rename it to **`Fluent-File-Setup.exe`**
 
 The landing page links to `download/Fluent-File-Setup.exe`. To use another file name, change the

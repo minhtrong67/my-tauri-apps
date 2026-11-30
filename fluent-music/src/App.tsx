@@ -23,7 +23,7 @@ const NowPlaying = lazy(() => import('./components/NowPlaying').then((m) => ({ d
 const Dialogs = lazy(() => import('./components/Dialogs').then((m) => ({ default: m.Dialogs })));
 import { useCurrent, useStore } from './lib/store';
 import { engine } from './lib/audio';
-import { applyBackdropAttr, applyFont, applyTheme, isDarkMode, setNativeAccent, systemAccentHex, tweenTheme } from './lib/theme';
+import { applyBackdropAttr, applyTheme, isDarkMode, setNativeAccent, systemAccentHex, tweenTheme } from './lib/theme';
 import { runThemeTransition } from './lib/themeTransition';
 import { seedFromCover } from './lib/cover';
 import { launchArgs, setBackdrop, setCloseToTray, systemAccent } from './lib/tauri';
@@ -123,7 +123,7 @@ export default function App() {
     };
     // the colour of the song: a short blend (no full-window transition, which stutters when it runs on every song)
     const blend = (seed: string) => { tweenTheme(seed, settings.themeMode); themeApplied.current = true; };
-    try { localStorage.setItem('app-theme', JSON.stringify({ seed: settings.seedColor, mode: settings.themeMode, font: settings.fontFamily, backdrop: settings.backdrop, accent: systemAccentHex() })); } catch { /* ignore */ }
+    try { localStorage.setItem('app-theme', JSON.stringify({ seed: settings.seedColor, mode: settings.themeMode, backdrop: settings.backdrop, accent: systemAccentHex() })); } catch { /* ignore */ }
     const key = `${settings.seedColor}|${settings.themeMode}`;
     const dynamic = settings.dynamicColor && !!current;
     // with dynamic colour the previous song's colour stays until the new artwork has been read
@@ -158,7 +158,6 @@ export default function App() {
   }, [settings.backdrop, settings.themeMode]);
 
   // Phông chữ
-  useEffect(() => { applyFont(settings.fontFamily); }, [settings.fontFamily]);
 
   // Cửa sổ: luôn trên cùng, thu nhỏ xuống khay
   const retrack = useRef<number | undefined>(undefined);
