@@ -5,16 +5,16 @@ import type { Entry, Lang, Material, Scope, SortKey, ThemeMode, FontSize, View }
 
 /* ------------------------------ Settings (persisted) ------------------------------ */
 export interface Settings {
-  theme: ThemeMode; accent: string; material: Material; navCompact: boolean; fontSize: FontSize; lang: Lang; font: string;
+  theme: ThemeMode; accent: string; material: Material; navCompact: boolean; fontSize: FontSize; lang: Lang;
   autoLoad: boolean; libraryPath: string; tile: number; sort: SortKey; group: boolean;
   confirmDelete: boolean; keepExif: boolean; quality: number; reduceMotion: boolean;
   slide: { interval: number; transition: "fade" | "slide" | "zoom"; shuffle: boolean; loop: boolean };
   windowMode: "remember" | "maximized";
 }
 export const DEFAULTS: Settings = {
-  theme: "system", accent: "#0078D4", material: "mica", navCompact: false, fontSize: "md",
-  lang: typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("vi") ? "vi" : "en",
-  font: "system", autoLoad: true, libraryPath: "", tile: 190, sort: "date-desc", group: true,
+  theme: "system", accent: "auto", material: "mica", navCompact: false, fontSize: "md",
+  lang: "system",
+  autoLoad: true, libraryPath: "", tile: 190, sort: "date-desc", group: true,
   confirmDelete: true, keepExif: true, quality: 95, reduceMotion: false,
   slide: { interval: 4, transition: "fade", shuffle: false, loop: true }, windowMode: "remember",
 };
@@ -74,9 +74,12 @@ let tid = 1;
 export function toast(kind: ToastKind, msg: string, opts: { action?: ToastItem["action"]; ms?: number } = {}) {
   // Full-screen viewing: nothing may cover the picture, so only errors are shown.
   if (app.get().viewerFull && app.get().view === "viewer" && kind !== "error") return 0;
-  const item: ToastItem = { id: tid++, kind, msg, action: opts.action, ms: opts.ms ?? (opts.action ? 6500 : 3600) };
+  // Short and quick: confirmations disappear fast, problems stay a little longer, undo needs time to be reachable.
+  const ms = opts.ms ?? (opts.action ? 5500 : kind === "error" ? 5000 : kind === "warning" ? 4000 : 2400);
+  const text = msg.length > 110 ? msg.slice(0, 107).trimEnd() + "..." : msg;
+  const item: ToastItem = { id: tid++, kind, msg: text, action: opts.action, ms };
   // The same message never stacks; at most two toasts are on screen.
-  toasts.set((s) => ({ list: [...s.list.filter((x) => x.msg !== msg).slice(-1), item] }));
+  toasts.set((s) => ({ list: [...s.list.filter((x) => x.msg !== text).slice(-1), item] }));
   return item.id;
 }
 export const dismissToast = (id: number) => toasts.set((s) => ({ list: s.list.filter((x) => x.id !== id) }));

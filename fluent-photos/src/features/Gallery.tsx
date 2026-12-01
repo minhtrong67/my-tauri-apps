@@ -1,3 +1,4 @@
+import { resolveLang } from "../lib/i18n";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle, ArrowLeft, Check, CheckSquare, Copy, FolderInput, FolderOpen, FolderPlus, Heart, Images, Layers, Library, ListChecks, Pencil, RefreshCw, Search, Trash2, X, ImagePlus,
@@ -87,7 +88,7 @@ type Row = { kind: "head"; label: string; count: number; key: string } | { kind:
 
 export function Gallery() {
   const tt = useT();
-  const lang = useSettings((s) => s.lang);
+  const lang = resolveLang(useSettings((s) => s.lang));
   const tile = useSettings((s) => s.tile);
   const sort = useSettings((s) => s.sort);
   const group = useSettings((s) => s.group);
@@ -135,7 +136,7 @@ export function Gallery() {
   useEffect(() => {
     const el = scroller.current; if (!el) return;
     let raf = 0;
-    const measure = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { setWidth(el.clientWidth); setHeight(el.clientHeight); }); };
+    const measure = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (el.clientWidth > 0 && app.get().view === "gallery") { setWidth(el.clientWidth); setHeight(el.clientHeight); } }); };
     // while the navigation pane animates, the grid keeps its layout and is measured once afterwards
     const ro = new ResizeObserver(() => { if (!document.documentElement.dataset.navAnim) measure(); });
     ro.observe(el); setWidth(el.clientWidth); setHeight(el.clientHeight);
@@ -197,6 +198,23 @@ export function Gallery() {
     return out;
   }, [rows, offsets, top, height, rowH]);
 
+  /* coming back from the viewer: keep the scroll position, and bring the last viewed picture into view */
+  const view = useApp((s) => s.view), current = useApp((s) => s.current);
+  const prevView = useRef(view);
+  useEffect(() => {
+    const el = scroller.current;
+    if (view === "gallery" && prevView.current !== "gallery" && current && el) {
+      const idx = list.findIndex((e) => e.path === current);
+      const ri = idx < 0 ? -1 : rows.findIndex((r) => r.kind === "row" && idx >= r.start && idx < r.start + r.items.length);
+      if (ri >= 0) {
+        const y = offsets.o[ri];
+        if (y < el.scrollTop || y + rowH > el.scrollTop + el.clientHeight) el.scrollTop = Math.max(0, y - el.clientHeight / 2 + rowH / 2);
+      }
+    }
+    if (view === "gallery" && prevView.current !== "gallery") window.dispatchEvent(new Event("fp-relayout")); // the window may have been resized meanwhile
+    prevView.current = view;
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* selection */
   const lastSel = useRef<number>(-1);
   const toggle = useCallback((e: Entry, shift: boolean) => {
@@ -246,7 +264,10 @@ export function Gallery() {
   /* keyboard */
   useEffect(() => {
     const k = (ev: KeyboardEvent) => {
+      if (app.get().view !== "gallery" || app.get().settingsOpen) return; // the gallery stays mounted behind the viewer
       const el = ev.target as HTMLElement;
+      if (ev.ctrlKey && ev.key.toLowerCase() === "f") { ev.preventDefault(); const s = document.querySelector<HTMLInputElement>("[data-search]"); s?.focus(); s?.select(); return; }
+      if (ev.ctrlKey && ev.key.toLowerCase() === "o") { ev.preventDefault(); chooseFolder(); return; }
       if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") return;
       if (ev.ctrlKey && ev.key.toLowerCase() === "a") { ev.preventDefault(); app.set({ selection: list.map((e) => e.path), selecting: true }); }
       else if (ev.key === "Escape" && app.get().selection.length) app.set({ selection: [], selecting: false });
@@ -293,7 +314,7 @@ export function Gallery() {
             </div>
             <label className="relative flex-1 max-w-md ml-auto min-w-[8rem]">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none" />
-              <input className="field pl-9 pr-8" value={search} placeholder={tt("gal.search")} onChange={(e) => app.set({ search: e.target.value })} />
+              <input data-search className="field pl-9 pr-8" value={search} placeholder={tt("gal.search")} onChange={(e) => app.set({ search: e.target.value })} />
               {search && <button aria-label={tt("close")} className="absolute right-2 top-1/2 -translate-y-1/2 size-6 grid place-items-center rounded-md hover:bg-on-surface/10" onClick={() => app.set({ search: "" })}><X size={16} /></button>}
             </label>
             <div className="flex items-center gap-0.5">

@@ -1,4 +1,5 @@
 import { fold } from './fold';
+import { RECYCLE } from './paths';
 import type { Entry, GroupBy, Kind, SortKey } from './types';
 import type { Settings } from '../store/settings';
 import { catOf, catOfExt, KIND_CATS } from './fileTypes';
@@ -28,7 +29,7 @@ export const shownName = (e: Entry, showExt: boolean) => (e.isDir || showExt ? e
 export interface Layout { view: Settings['view']; sortKey: SortKey; sortDir: 'asc' | 'desc'; groupBy: GroupBy }
 /** Layout of a folder: the remembered one when "remember layout per folder" is on, else the global one. */
 export function layoutOf(s: Pick<Settings, 'view' | 'sortKey' | 'sortDir' | 'groupBy' | 'layouts' | 'rememberLayouts'>, path: string | null): Layout {
-  const l = s.rememberLayouts && path && !isVirtual(path) ? s.layouts[pk(path)] : undefined;
+  const l = s.rememberLayouts && path && (!isVirtual(path) || path === RECYCLE) ? s.layouts[pk(path)] : undefined;
   return { view: l?.view ?? s.view, sortKey: l?.sortKey ?? s.sortKey, sortDir: l?.sortDir ?? s.sortDir, groupBy: l?.groupBy ?? s.groupBy };
 }
 
@@ -81,7 +82,7 @@ export function computeView(entries: Entry[], o: ViewOpts): ViewResult {
   const { sortKey, sortDir, groupBy } = o.layout;
   const dir = sortDir === 'asc' ? 1 : -1;
   list = list.slice().sort((a, b) => {
-    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+    if ((sortKey === 'name' || sortKey === 'type') && a.isDir !== b.isDir) return a.isDir ? -1 : 1;
     let r = 0;
     switch (sortKey) {
       case 'modified': r = (a.modified || 0) - (b.modified || 0); break;

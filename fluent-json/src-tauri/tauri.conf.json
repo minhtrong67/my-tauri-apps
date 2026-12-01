@@ -4,9 +4,9 @@
   "version": "2.0.0",
   "identifier": "com.minhtrong67.fluent-json",
   "build": {
-    "beforeDevCommand": "npm run vite:dev",
+    "beforeDevCommand": "pnpm vite:dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run vite:build",
+    "beforeBuildCommand": "pnpm vite:build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -45,10 +45,11 @@
     "publisher": "minhtrong67",
     "copyright": "Copyright (c) 2026 minhtrong67",
     "category": "DeveloperTool",
-    "shortDescription": "A full-featured JSON editor and toolbox",
-    "longDescription": "Fluent JSON is an open-source JSON editor with tree view, JSONPath queries, diff, schema validation and format converters, designed with Microsoft Fluent Design and Windows 11 Mica, Acrylic and Mica Alt materials.",
+    "shortDescription": "A fast JSON editor and toolbox",
+    "longDescription": "Fluent JSON is an open-source JSON editor with tree view, JSONPath queries, diff, schema validation and format converters, designed with Microsoft Fluent Design and Windows 11 window effects.",
     "license": "MIT",
     "icon": [
+      "icons/icon.png",
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",

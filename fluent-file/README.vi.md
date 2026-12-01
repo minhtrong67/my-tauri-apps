@@ -47,6 +47,8 @@ Fluent File giữ lại những gì bạn dùng hằng ngày trong File Explorer
 - **Kéo tệp ra khỏi cửa sổ** vào ứng dụng khác (tải lên Chrome, Google Drive, Explorer, ứng dụng chat). Một thẻ nhỏ gồm biểu tượng, tên và số lượng đi theo con trỏ.
 - **Tệp nén:** nén ZIP hoặc RAR, giải nén tại chỗ hoặc vào thư mục. Chọn nhiều tệp nén rồi giải nén tất cả chỉ một lần bấm.
 - **Đổi tên hàng loạt** có xem trước và **đổi tên ngẫu nhiên** với mẫu có sẵn hoặc tự tạo.
+- **Thùng rác riêng** hiển thị ngay trong danh sách tệp (khôi phục, xoá vĩnh viễn, dọn sạch, xem list / grid, quét chọn, menu chuột phải) và tuỳ chọn đặt Fluent File làm **trình quản lý tệp mặc định** (khôi phục lại được trong Cài đặt).
+- Menu **Mở bằng** có icon thật của chương trình (VS Code, Zed, Cursor, Android Studio, Visual Studio, Notepad++ ... và chương trình bạn thêm). Chương trình đã gỡ tự biến mất khỏi menu.
 - **Thẻ** màu, thư mục ghim, biểu tượng và màu riêng cho từng thư mục (hơn 3.000 logo và emoji).
 
 ### Tìm và di chuyển nhanh
@@ -54,7 +56,7 @@ Fluent File giữ lại những gì bạn dùng hằng ngày trong File Explorer
 - Lọc khi gõ, tìm đệ quy, **tìm nâng cao** với regex, loại, kích thước, ngày và tìm kiếm đã lưu.
 
 ### Tuỳ biến
-- Sáng, tối hoặc theo hệ thống, màu nhấn của Windows (hoặc màu riêng), chất liệu Mica, mặc định dùng phông hệ thống.
+- Sáng, tối hoặc theo hệ thống, màu nhấn của Windows (hoặc màu riêng), **hiệu ứng cửa sổ** có ảnh xem trước (mặc định Mica, Acrylic, Acrylic Alt, Liquid Glass, Frosted Glass, Glassmorphism) và mười phông dễ đọc, gồm Inter và Roboto đi kèm app (mặc định phông hệ thống).
 - Biểu tượng đặc, viền hoặc mảnh, cỡ chữ giao diện và tên tệp, định dạng ngày giờ.
 - **Ngôn ngữ: Hệ thống, English hoặc Tiếng Việt.**
 - **Menu chuột phải** có màu, chia nhóm hợp lý (thao tác nhanh, mở, nén, sắp xếp, thuộc tính) và thêm lệnh riêng được.
@@ -82,7 +84,7 @@ Fluent File giữ lại những gì bạn dùng hằng ngày trong File Explorer
 2. Chạy `Fluent-File-Setup.exe`. Bộ cài chỉ cài cho người dùng hiện tại, không cần quyền quản trị.
 3. Nếu Windows SmartScreen cảnh báo ứng dụng chưa ký, chọn **More info → Run anyway**.
 
-Yêu cầu **Windows 10 hoặc 11 (64-bit)** có WebView2 (Windows 11 đã có sẵn). Mica cần Windows 11; trên Windows 10 cửa sổ dùng nền đặc.
+Yêu cầu **Windows 10 hoặc 11 (64-bit)** có WebView2 (Windows 11 đã có sẵn). Hiệu ứng cửa sổ đẹp nhất trên Windows 11; nơi Windows không hỗ trợ thì cửa sổ dùng nền đặc.
 
 ## Phát triển
 

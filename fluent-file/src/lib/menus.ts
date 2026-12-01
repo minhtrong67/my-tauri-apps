@@ -1,7 +1,7 @@
 import {
   AppWindow, ArrowDownUp, CheckSquare, ClipboardCopy, ClipboardPaste, Columns2, Copy, Eye, FileArchive, FilePlus, Filter, FolderInput, FolderOpen,
   FolderPlus, FolderSearch, Image as ImageIcon, Info, LayoutGrid, List, Maximize, Pencil, Pin, PinOff, Plus, RefreshCw, Scissors, SquareArrowOutUpRight,
-  Tag, Terminal, Trash2, Undo2, Code2, FolderOutput, Home, Monitor, History, XCircle
+  Tag, Terminal, Trash2, Undo2, Code2, ListChecks, FolderOutput, Home, Monitor, History, XCircle
 } from './icons';
 import { dialog, toast, type MenuItem } from '../store/ui';
 import { fmtSize } from './format';
@@ -10,11 +10,12 @@ import type { Drive, Entry, Kind, PaneId, TagId } from './types';
 import { getSettings, type ColId } from '../store/settings';
 import { t } from './i18n';
 import { api, appWindow } from './api';
-import { baseName, extOf, HOME, isVirtual, parentOf, samePath, stripExt } from './paths';
+import { baseName, extOf, HOME, isVirtual, parentOf, RECYCLE, samePath, stripExt } from './paths';
 import { layoutOf } from './view';
 import { isArchive } from './fileTypes';
 import { openModal } from '../store/ui';
-import { useExplorer, randomRename, activeTab, selectedEntries, selectAll, invertSelection, clearSelection, setLayout, setKind, copyToClipboard, copyPaths, copyText, pasteClipboard, deleteSelection, renameSelection, undoLast, newItem, newTab, navigate, jumpHistory, refresh, openNewWindow, openSelection, openWith, revealItem, showProperties, showDriveProperties, isPinned, togglePin, toggleTag, clearTags, setWallpaper, extractArchive, compressSelection, copyToOtherPane, extractArchives, previewEntry, openRecycle, ensureSecondPane } from '../store/explorer';
+import { appExists, appIcon, EXPLORER, knownApp, NOTEPAD, useApps } from './apps';
+import { useExplorer, randomRename, activeTab, selectedEntries, selectAll, invertSelection, clearSelection, setLayout, setKind, copyToClipboard, copyPaths, copyText, pasteClipboard, deleteSelection, renameSelection, undoLast, newItem, newTab, navigate, jumpHistory, refresh, openNewWindow, openSelection, openWith, revealItem, showProperties, showDriveProperties, isPinned, togglePin, toggleTag, clearTags, setWallpaper, extractArchive, compressSelection, copyToOtherPane, extractArchives, restoreSelection, purgeSelection, emptyRecycle, previewEntry, openRecycle, ensureSecondPane } from '../store/explorer';
 import { pk } from './paths';
 import { menuOn, runCustomEntry } from './menuCatalog';
 import { BUILTIN_STYLES } from './randomRename';
@@ -28,7 +29,7 @@ export const TAGS: { id: TagId; color: string; key: string }[] = [
 ];
 const flag = (k: 'showNav' | 'showDetails' | 'showChecks' | 'showExt' | 'showHidden', v: boolean) => getSettings().set({ [k]: v });
 const layout = (id: PaneId) => layoutOf(getSettings(), ex().panes[id].path);
-const tabTitle = (p: string | null) => (p === HOME ? t('place.home') : p === null || p === '' ? t('place.thispc') : baseName(p));
+const tabTitle = (p: string | null) => (p === HOME ? t('place.home') : p === RECYCLE ? t('place.recycle') : p === null || p === '' ? t('place.thispc') : baseName(p));
 export const toggleFullscreen = async () => { if (!appWindow) return; try { await appWindow.setFullscreen(!(await appWindow.isFullscreen())); } catch { /* ignore */ } };
 
 export function newMenuItems(id: PaneId): MenuItem[] {
@@ -160,21 +161,68 @@ function randomMenu(id: PaneId): MenuItem[] {
 
 /** user-defined entries (Settings > Context menu) that apply to the given kind of target */
 function customItems(scope: 'file' | 'folder' | 'bg', paths: string[]): MenuItem[] {
-  const list = getSettings().customMenu.filter((c) => c.scope === 'any' ? scope !== 'bg' : c.scope === scope);
+  const abs = (p: string) => /^[A-Za-z]:[\\/]/.test(p);
+  // an entry whose program (given by full path) was uninstalled disappears from the menu
+  const list = getSettings().customMenu.filter((c) => (c.scope === 'any' ? scope !== 'bg' : c.scope === scope) && (!abs(c.program) || appExists(c.program)));
   if (!list.length) return [];
-  return [{ sep: true }, ...list.map((c): MenuItem => ({ label: c.label, icon: AppWindow, run: () => { void runCustomEntry(c, paths).catch((e) => toast(String(e), 'error')); } }))];
+  return [{ sep: true }, ...list.map((c): MenuItem => ({ label: c.label, icon: AppWindow, img: appIcon(c.program), run: () => { void runCustomEntry(c, paths).catch((e) => toast(String(e), 'error')); } }))];
+}
+
+/** starts a program once per path (editors open every file; a folder opens as a project) */
+function launchApp(exe: string, paths: string[]) {
+  for (const p of paths) void api.runCustom(exe, [p]).catch((e) => toast(String(e), 'error'));
+}
+
+/** "Open with" entries with real program icons: Notepad, installed editors (VS Code, Zed, Cursor, Android Studio ...) and the user's own programs.
+    A program that is no longer installed is left out. */
+function openWithItems(paths: string[], foldersOnly: boolean, single: Entry | null): MenuItem[] {
+  const S = getSettings(); const apps = useApps.getState().known;
+  const out: MenuItem[] = [];
+  if (!foldersOnly) out.push({ label: t('cmd.openNotepad'), icon: AppWindow, tint: TINT.view, img: appIcon(NOTEPAD), run: () => paths.forEach((p) => void api.runCustom('notepad.exe', [p]).catch((e) => toast(String(e), 'error'))) });
+  for (const a of apps) {
+    if (a.role !== 'editor' && !(a.role === 'file-editor' && !foldersOnly)) continue;
+    if (S.appsHidden.includes(a.id)) continue;
+    out.push({ label: a.name, icon: AppWindow, tint: TINT.open, img: appIcon(a.exe), run: () => launchApp(a.exe, paths) });
+  }
+  for (const a of S.openApps) {
+    if (!appExists(a.exe)) continue; // uninstalled
+    out.push({ label: a.name, icon: AppWindow, tint: TINT.open, img: appIcon(a.exe), run: () => launchApp(a.exe, paths) });
+  }
+  const rar = knownApp('winrar');
+  if (single && !single.isDir && isArchive(single) && rar) out.push({ label: 'WinRAR', icon: FileArchive, tint: TINT.zip, img: appIcon(rar.exe), run: () => openWith('winrar', single.path) });
+  return out;
 }
 
 /** icon colours: they make the entries easier to tell apart at a glance */
 const TINT = { open: '#0078D4', folder: '#E8A100', term: '#5B5FC7', code: '#2B88D8', view: '#00A5A8', extract: '#107C10', zip: '#E8590C', pin: '#D6249F', style: '#8764B8', tag: '#CA5010', random: '#7A5CC7', path: '#6B7C93', paste: '#107C10', pane: '#0F9D9A', wall: '#2E9E6B', info: '#5C7080', cut: '#E8590C', copy: '#0078D4', rename: '#00A5A8' };
 
+/** Context menu inside the Recycle Bin view: on items (restore / delete for good) or on empty space (select, view, sort, empty) */
+function recycleMenu(id: PaneId, onItems: boolean): MenuItem[] {
+  const items: MenuItem[] = [];
+  if (onItems) items.push(
+    { label: t('bin.restore'), icon: Undo2, tint: '#107C10', kbd: 'Enter', run: () => restoreSelection(id) },
+    { label: t('cmd.deletePerm'), icon: Trash2, danger: true, kbd: 'Del', run: () => purgeSelection(id) },
+    { sep: true });
+  items.push(
+    { label: t('cmd.selectAll'), icon: CheckSquare, tint: TINT.open, kbd: 'Ctrl+A', run: () => selectAll(id) },
+    { label: t('cmd.invert'), icon: ListChecks, tint: TINT.view, run: () => invertSelection(id) },
+    { sep: true },
+    { label: t('cmd.view'), icon: LayoutGrid, tint: TINT.view, items: viewMenuItems(id, true) },
+    { label: t('cmd.sortBy'), icon: ArrowDownUp, tint: TINT.open, items: sortMenuItems(id) },
+    { label: t('nav.refresh'), icon: RefreshCw, tint: TINT.paste, kbd: 'F5', run: () => refresh(id) },
+    { sep: true },
+    { label: t('bin.empty'), icon: Trash2, danger: true, run: () => emptyRecycle(id) });
+  return items;
+}
 /** Context menu of the selection, grouped by what the user is doing:
     quick actions | open | archives | organise (paste, pin, tag, rename...) | copy path & extras | properties */
 export function itemMenuItems(id: PaneId): MenuItem[] {
+  if (ex().panes[id].path === RECYCLE) return recycleMenu(id, true);
   const sel = selectedEntries(id); const one: Entry | null = sel.length === 1 ? sel[0] : null; const T = ex().tools; const p = ex().panes[id];
   const dirs = sel.length > 0 && sel.every((e) => e.isDir); const g = dirs ? 'd' : 'f'; const on = (k: string) => menuOn(`${g}.${k}`);
   const paths = sel.map((e) => e.path);
   const archives = sel.filter((e) => isArchive(e));
+  const rarImg = appIcon(knownApp('winrar')?.exe); // WinRAR's own icon for everything about archives, when WinRAR is installed
   const items: MenuItem[] = [{ row: [
     { label: t('cmd.cut') + ' (Ctrl+X)', icon: Scissors, tint: TINT.cut, run: () => copyToClipboard(id, true) },
     { label: t('cmd.copy') + ' (Ctrl+C)', icon: Copy, tint: TINT.copy, run: () => copyToClipboard(id, false) },
@@ -187,35 +235,30 @@ export function itemMenuItems(id: PaneId): MenuItem[] {
   if (one?.isDir) {
     if (on('newTab')) items.push({ label: t('cmd.openNewTab'), icon: Plus, tint: TINT.open, run: () => newTab(id, one.path) });
     if (on('newWindow')) items.push({ label: t('cmd.openNewWindow'), icon: SquareArrowOutUpRight, tint: TINT.open, run: () => openNewWindow(one.path) });
-    if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', one.path) });
-    if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, tint: TINT.code, run: () => openWith('code', one.path) });
+    if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, img: appIcon(knownApp('terminal')?.exe), kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', one.path) });
+    if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, tint: TINT.code, img: appIcon(knownApp('code')?.exe), run: () => openWith('code', one.path) });
   }
-  if (one && !one.isDir) {
-    if (on('openWith')) {
-      const w: MenuItem[] = [];
-      if (T.code) w.push({ label: 'Visual Studio Code', icon: Code2, tint: TINT.code, run: () => openWith('code', one.path) });
-      w.push({ label: t('cmd.openNotepad'), icon: AppWindow, tint: TINT.view, run: () => openWith('notepad', one.path) });
-      if (T.winrar && isArchive(one)) w.push({ label: 'WinRAR', icon: FileArchive, tint: TINT.zip, run: () => openWith('winrar', one.path) });
-      items.push({ label: t('cmd.openWith'), icon: AppWindow, tint: TINT.open, items: w });
-    }
-    if (on('preview')) items.push({ label: t('cmd.preview'), icon: Eye, tint: TINT.view, kbd: 'Space', run: () => previewEntry(one) });
+  if ((dirs || sel.every((e) => !e.isDir)) && on('openWith')) {
+    const w = openWithItems(paths, dirs, one);
+    if (w.length) items.push({ label: t('cmd.openWith'), icon: AppWindow, tint: TINT.open, items: w });
   }
+  if (one && !one.isDir && on('preview')) items.push({ label: t('cmd.preview'), icon: Eye, tint: TINT.view, kbd: 'Space', run: () => previewEntry(one) });
   if (one && p.search) items.push({ label: t('cmd.openLocation'), icon: FolderOpen, tint: TINT.folder, run: () => navigate(id, parentOf(one.path) || '', { select: [one.path] }) });
-  if (one && !one.isDir && on('reveal')) items.push({ label: t('cmd.reveal'), icon: Monitor, tint: TINT.info, run: () => revealItem(one.path) });
+  if (one && !one.isDir && on('reveal')) items.push({ label: t('cmd.reveal'), icon: Monitor, tint: TINT.info, img: appIcon(EXPLORER), run: () => revealItem(one.path) });
 
   // 2. archives: extract (single or many) and compress, all at the top level of the menu
   items.push({ sep: true });
   if (archives.length && on('extract')) {
     if (archives.length === 1) items.push(
-      { label: t('cmd.extractHere'), icon: FileArchive, tint: TINT.extract, run: () => extractArchive(id, archives[0], false) },
-      { label: t('cmd.extractTo', { name: stripExt(archives[0].name) }), icon: FolderOutput, tint: TINT.extract, run: () => extractArchive(id, archives[0], true) });
+      { label: t('cmd.extractHere'), icon: FileArchive, tint: TINT.extract, img: rarImg, run: () => extractArchive(id, archives[0], false) },
+      { label: t('cmd.extractTo', { name: stripExt(archives[0].name) }), icon: FolderOutput, tint: TINT.extract, img: rarImg, run: () => extractArchive(id, archives[0], true) });
     else items.push(
-      { label: t('cmd.extractHereN', { n: archives.length }), icon: FileArchive, tint: TINT.extract, run: () => extractArchives(id, archives, false) },
-      { label: t('cmd.extractEach', { n: archives.length }), icon: FolderOutput, tint: TINT.extract, run: () => extractArchives(id, archives, true) });
+      { label: t('cmd.extractHereN', { n: archives.length }), icon: FileArchive, tint: TINT.extract, img: rarImg, run: () => extractArchives(id, archives, false) },
+      { label: t('cmd.extractEach', { n: archives.length }), icon: FolderOutput, tint: TINT.extract, img: rarImg, run: () => extractArchives(id, archives, true) });
   }
   if (p.path && !p.search && on('compress')) {
-    items.push({ label: t('cmd.zipTo'), icon: FileArchive, tint: TINT.zip, run: () => compressSelection(id, 'zip') });
-    if (T.winrar) items.push({ label: t('cmd.rarTo'), icon: FileArchive, tint: TINT.zip, run: () => compressSelection(id, 'rar') });
+    items.push({ label: t('cmd.zipTo'), icon: FileArchive, tint: TINT.zip, img: rarImg, run: () => compressSelection(id, 'zip') });
+    if (T.winrar) items.push({ label: t('cmd.rarTo'), icon: FileArchive, tint: TINT.zip, img: rarImg, run: () => compressSelection(id, 'rar') });
   }
 
   // 3. organise
@@ -236,6 +279,7 @@ export function itemMenuItems(id: PaneId): MenuItem[] {
   return tidyMenu(items);
 }
 export function backgroundMenuItems(id: PaneId): MenuItem[] {
+  if (ex().panes[id].path === RECYCLE) return recycleMenu(id, false);
   const p = ex().panes[id]; const path = p.path as string; const on = (k: string) => menuOn('b.' + k); const T = ex().tools;
   if (isVirtual(path)) return [{ label: t('nav.refresh'), icon: RefreshCw, kbd: 'F5', run: () => refresh(id) }];
   const items: MenuItem[] = [];
@@ -247,8 +291,9 @@ export function backgroundMenuItems(id: PaneId): MenuItem[] {
   if (on('paste')) items.push({ label: t('cmd.paste'), icon: ClipboardPaste, tint: TINT.paste, kbd: 'Ctrl+V', disabled: !ex().clip, run: () => pasteClipboard(id) });
   if (on('undo')) items.push({ label: t('cmd.undo'), icon: Undo2, tint: TINT.path, kbd: 'Ctrl+Z', disabled: ex().undo.length === 0, run: undoLast });
   items.push({ sep: true });
-  if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', path) });
-  if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, run: () => openWith('code', path) });
+  if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, img: appIcon(knownApp('terminal')?.exe), kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', path) });
+  if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, tint: TINT.code, img: appIcon(knownApp('code')?.exe), run: () => openWith('code', path) });
+  if (on('openWith')) { const w = openWithItems([path], true, null); if (w.length) items.push({ label: t('cmd.openWith'), icon: AppWindow, tint: TINT.open, items: w }); }
   if (on('newTab')) items.push({ label: t('cmd.openNewTab'), icon: Plus, tint: TINT.open, run: () => newTab(id, path) });
   if (on('newWindow')) items.push({ label: t('cmd.openNewWindow'), icon: SquareArrowOutUpRight, tint: TINT.open, run: () => openNewWindow(path) });
   if (on('pin')) items.push({ label: isPinned(path) ? t('cmd.unpin') : t('cmd.pin'), icon: isPinned(path) ? PinOff : Pin, tint: TINT.pin, run: () => togglePin(path) });
@@ -292,7 +337,7 @@ export function sidebarMenuItems(id: PaneId, path: string, drive?: Drive): MenuI
 }
 export function historyItems(id: PaneId, kind: 'back' | 'fwd'): MenuItem[] {
   const tb = activeTab(ex().panes[id]);
-  return (kind === 'back' ? tb.back : tb.fwd).map((p, i) => ({ label: p === HOME || p === '' ? tabTitle(p) : p, icon: History, run: () => jumpHistory(id, kind, i) })).reverse().slice(0, 15);
+  return (kind === 'back' ? tb.back : tb.fwd).map((p, i) => ({ label: p === HOME || p === '' || p === RECYCLE ? tabTitle(p) : p, icon: History, run: () => jumpHistory(id, kind, i) })).reverse().slice(0, 15);
 }
 export const recycleItem = (): MenuItem => ({ label: t('place.recycle'), icon: Trash2, run: openRecycle });
 

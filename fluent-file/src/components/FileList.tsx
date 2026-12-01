@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Check, ChevronUp, MoveHorizontal } from '../lib/icons';
-import { useExplorer, getView, selectIndex, selectGroup, clearSelection, setSelection, openEntry, newTab, setLayout, commitRename, cancelRename, setActivePane, runPaste } from '../store/explorer';
+import { useExplorer, getView, selectIndex, selectGroup, clearSelection, setSelection, openEntry, newTab, setLayout, commitRename, cancelRename, setActivePane, runPaste, restoreSelection } from '../store/explorer';
 import { useSettings, type ColId } from '../store/settings';
 import { api, listen } from '../lib/api';
 import { ScrollTop } from './ui/ScrollTop';
@@ -14,7 +14,7 @@ import type { Entry, PaneId, TagId } from '../lib/types';
 import { FileIcon, Thumb } from './FileIcon';
 import { beginDrag, isDragging } from '../lib/dnd';
 import { backgroundMenuItems, columnMenuItems, itemMenuItems, COL_ORDER, TAGS } from '../lib/menus';
-import { parentOf, pk, isVirtual } from '../lib/paths';
+import { parentOf, pk, isVirtual, RECYCLE } from '../lib/paths';
 import { EmptyState } from './EmptyState';
 
 export const gridInfo: Record<PaneId, { cols: number }> = { a: { cols: 1 }, b: { cols: 1 } };
@@ -72,6 +72,7 @@ const Row = memo(function Row({ isz = 20, dsize, e, i, pos, sel, focus, cut, ren
         {tags && <TagDots tags={tags} />}
       </div>
       {cols.map((c) => c === 'size' ? <div key={c} className="pr-4 text-right whitespace-nowrap text-on-surface-variant tabular-nums">{e.isDir ? (dsize === undefined ? '' : fmtSize(dsize)) : fmtSize(e.size)}</div>
+        : c === 'type' && e.origin !== undefined ? <div key={c} className="truncate pr-3 text-on-surface-variant" title={e.origin}>{e.origin}</div>
         : c === 'type' && search ? <div key={c} className="truncate pr-3 text-on-surface-variant" title={parentOf(e.path) || ''}>{parentOf(e.path) || ''}</div>
         : <div key={c} className="truncate pr-3 text-on-surface-variant">{c === 'modified' ? fmtDate(e.modified, lang) : c === 'created' ? fmtDate(e.created, lang) : typeLabel(e, lang)}</div>)}
     </div>
@@ -129,7 +130,9 @@ export function FileList({ id }: { id: PaneId }) {
   const raf = useRef(0);
   const onScroll = () => { if (headRef.current && scroller.current) headRef.current.scrollLeft = scroller.current.scrollLeft; if (raf.current) return; raf.current = requestAnimationFrame(() => { raf.current = 0; const el = scroller.current; if (el) setVp((v) => (v.top === el.scrollTop ? v : { ...v, top: el.scrollTop })); }); };
 
-  const cols = useMemo(() => COL_ORDER.filter((c) => S.cols.includes(c)), [S.cols]);
+  // the Recycle Bin always shows where an item came from, when it was deleted and its size
+  const bin = path === RECYCLE;
+  const cols = useMemo(() => (bin ? (['type', 'modified', 'size'] as ColId[]) : COL_ORDER.filter((c) => S.cols.includes(c))), [S.cols, bin]);
   const [fitW, setFitW] = useState<Partial<Record<ColId, number>>>({});
   /** column width in 100%-text units: the fitted width when "always auto fit" is on, otherwise the saved/dragged one */
   const cw = (c: ColId) => (S.autoFitCols ? fitW[c] : undefined) ?? S.colW[c];
@@ -238,7 +241,7 @@ export function FileList({ id }: { id: PaneId }) {
       else { pending.current = i; useExplorer.setState((s) => ({ panes: { ...s.panes, [id]: { ...s.panes[id], focus: e.path } } })); }
       const paths = [...useExplorer.getState().panes[id].selected];
       if (!mod && !ev.shiftKey && !paths.includes(e.path)) paths.push(e.path);
-      beginDrag(ev, paths, (target, copy) => { pending.current = null; void runPaste(paths, target, !copy); }, (out) => { pending.current = null; void dragOut(out); }, (started) => prepareDragOut(started));
+      if (useExplorer.getState().panes[id].path !== RECYCLE) beginDrag(ev, paths, (target, copy) => { pending.current = null; void runPaste(paths, target, !copy); }, (out) => { pending.current = null; void dragOut(out); }, (started) => prepareDragOut(started));
       return;
     }
     // blank area: rubber-band selection
@@ -292,7 +295,7 @@ export function FileList({ id }: { id: PaneId }) {
     if (tgt.closest('[data-i], [data-g], [data-head], [data-rename]')) return;
     if (!ev.ctrlKey && !ev.metaKey) clearSelection(id);
   };
-  const onDouble = (ev: React.MouseEvent) => { const i = indexOf(ev.target); if (i >= 0) void openEntry(view.list[i], id); };
+  const onDouble = (ev: React.MouseEvent) => { const i = indexOf(ev.target); if (i < 0) return; if (bin) { void restoreSelection(id); return; } void openEntry(view.list[i], id); };
   const onAux = (ev: React.MouseEvent) => { if (ev.button !== 1) return; const i = indexOf(ev.target); const e = i >= 0 ? view.list[i] : null; if (e?.isDir) { ev.preventDefault(); void newTab(id, e.path); } };
   const onContext = (ev: React.MouseEvent) => {
     ev.preventDefault(); setActivePane(id);
@@ -345,7 +348,7 @@ export function FileList({ id }: { id: PaneId }) {
     setFitW(measureCols(cols));
   }, [S.autoFitCols, isGrid, view.list, cols, scale, S.dateFmt, S.dateCustom, S.timeFmt, S.showSeconds, S.lang, sizeTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const colLabel = (c: ColId) => (c === 'type' && search ? t('col.location') : t('col.' + c));
+  const colLabel = (c: ColId) => (bin && c === 'type' ? t('bin.from') : bin && c === 'modified' ? t('bin.when') : c === 'type' && search ? t('col.location') : t('col.' + c));
   const headCell = (cid: 'name' | ColId) => {
     const sorted = L.sortKey === cid;
     return (

@@ -12,7 +12,7 @@ export function MediaCard({ track, title, subtitle, onOpen, onPlay, round, onCon
 }) {
   return (
     <div
-      className={`group cursor-default rounded-2xl p-2.5 border border-transparent hover:bg-card-hover hover:border-card-stroke active:bg-subtle-2 transition-colors duration-normal animate-card-in ${fluid ? 'w-full' : 'w-[176px] shrink-0'} ${active ? 'bg-subtle border-card-stroke' : ''}`}
+      className={`group cursor-default rounded-2xl p-2.5 border border-transparent hover:bg-card-hover hover:border-card-stroke active:bg-subtle-2 transition-colors duration-normal ${fluid ? 'w-full' : 'animate-card-in w-[176px] shrink-0'} ${active ? 'bg-subtle border-card-stroke' : ''}`}
       onClick={onOpen} onContextMenu={onContextMenu}
     >
       <div className="relative">

@@ -116,7 +116,7 @@ async function onOut(e: Event) {
   const btn = tg.closest<HTMLElement>('[data-a]');
   if (!li || !btn) return;
   const m = lastMatches[+li.dataset.i!];
-  if (btn.dataset.a === 'copy') { await copyText(typeof m.value === 'string' ? m.value : JSON.stringify(m.value, null, 2)); toast(t('toast.valueCopied'), 'success'); }
+  if (btn.dataset.a === 'copy') { await copyText(typeof m.value === 'string' ? m.value : JSON.stringify(m.value, null, 2)); toast(t('toast.copied'), 'success'); }
   else {
     const r = analyze(ed.text());
     const hit = r.node && nodeAtPath(r.node, m.path);

@@ -100,7 +100,7 @@ export function AdjustPanel({ st, engine, live, commit, commitDraft }: PanelProp
   const changed = (Object.keys(ZERO_ADJ) as (keyof Adj)[]).some((k) => st.adj[k] !== 0);
   const savePreset = () => {
     promptDialog({ title: t("adj.savePreset"), label: t("adj.presetName"), confirm: t("save"), icon: Save }).then((name) => {
-      if (name) { userData.set((s) => ({ presets: [...s.presets, { id: uid(), name, adj: { ...st.adj }, filter: st.filter, amount: st.filterAmt }] })); toast("success", t("toast.presetSaved")); }
+      if (name) { userData.set((s) => ({ presets: [...s.presets, { id: uid(), name, adj: { ...st.adj }, filter: st.filter, amount: st.filterAmt }] })); }
     });
   };
   return (

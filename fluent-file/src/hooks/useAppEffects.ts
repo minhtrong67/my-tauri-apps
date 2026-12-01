@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Effect, EffectState } from '@tauri-apps/api/window';
+import { refreshApps } from '../lib/apps';
 import { api, appWindow, IS_TAURI, listen, onFileDrop } from '../lib/api';
 import { applyTheme, AUTO_SEED, onSystemSchemeChange, setSystemAccent } from '../lib/theme';
 import { useSettings } from '../store/settings';
@@ -11,7 +12,9 @@ import { isNativeDragActive } from '../lib/nativeDrag';
 import { restoreWindow, snapshotWindow } from '../lib/windowState';
 import type { PaneId } from '../lib/types';
 
-/** Theme, language, window material, window title/size, watcher events, native file drops and tray. */
+let fxSeq = 0; let fxChain: Promise<void> = Promise.resolve();
+
+/** Theme, language, window effect, window title/size, watcher events, native file drops and tray. */
 export function useAppEffects() {
   const theme = useSettings((s) => s.theme); const seed = useSettings((s) => s.seed); const font = useSettings((s) => s.font);
   const uiFont = useSettings((s) => s.uiFont); const density = useSettings((s) => s.density); const lang = useSettings((s) => s.lang);
@@ -31,17 +34,45 @@ export function useAppEffects() {
   }, [theme, seed, font, uiFont, density, accentTick]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  // window material: Mica for the whole app. Without support (e.g. Windows 10) the window just stays solid.
+  // programs for the "Open with" / TortoiseSVN menu entries: look again at start, when the window gets focus (a program may have been
+  // installed or removed) and when the user's list changes
+  const openApps = useSettings((s) => s.openApps); const customMenu = useSettings((s) => s.customMenu);
+  useEffect(() => { void refreshApps(); }, [openApps, customMenu]);
+  useEffect(() => {
+    let last = 0;
+    const f = () => { if (Date.now() - last < 3000) return; last = Date.now(); void refreshApps(); void api.toolsAvailable().then((tools) => useExplorer.setState({ tools })).catch(() => {}); };
+    window.addEventListener('focus', f); return () => window.removeEventListener('focus', f);
+  }, []);
+
+  // window effect behind the app (Settings > Appearance). Each change first clears the previous effect (otherwise Windows keeps both
+  // and they pile up), and changes are applied one after another. Without support the window just stays solid.
+  const windowFx = useSettings((s) => s.windowFx);
   useEffect(() => {
     const root = document.documentElement; const win = appWindow;
     if (!win) { root.dataset.fx = 'none'; return; }
-    let off = false;
-    void (async () => {
-      try { await win.setEffects({ effects: [Effect.Mica], state: EffectState.Active }); if (!off) root.dataset.fx = 'mica'; }
-      catch { if (!off) root.dataset.fx = 'none'; }
-    })();
-    return () => { off = true; };
-  }, []);
+    const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const seq = ++fxSeq;
+    const base: [number, number, number] = dark ? [32, 32, 32] : [243, 243, 243];
+    const tint = (a: number): [number, number, number, number] => [...base, a];
+    const cool: [number, number, number] = dark ? [26, 30, 46] : [238, 243, 255];
+    const fx: Record<string, { effects: Effect[]; color?: [number, number, number, number] }> = {
+      mica: { effects: [Effect.Mica] }, // follows the window theme (set from the Theme setting)
+      acrylic: { effects: [Effect.Acrylic], color: tint(95) },
+      acrylicAlt: { effects: [Effect.Acrylic], color: tint(215) },
+      liquid: { effects: [Effect.Acrylic], color: [...cool, 28] },
+      frosted: { effects: [Effect.Acrylic], color: tint(165) },
+      glass: { effects: [Effect.Acrylic], color: [...cool, 14] }
+    };
+    const pick = fx[windowFx] || fx.mica;
+    fxChain = fxChain.then(async () => {
+      if (seq !== fxSeq) return; // a newer choice is already queued
+      try {
+        await win.clearEffects();
+        await win.setEffects({ effects: pick.effects, state: EffectState.Active, ...(pick.color ? { color: pick.color } : {}) });
+        if (seq === fxSeq) root.dataset.fx = windowFx;
+      } catch { if (seq === fxSeq) root.dataset.fx = 'none'; }
+    });
+  }, [windowFx, theme]);
 
   // window title follows the active folder
   const path = useExplorer((s) => s.panes[s.activePane].path);

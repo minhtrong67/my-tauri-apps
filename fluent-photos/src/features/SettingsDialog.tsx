@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FolderOpen, Settings as Gear, Search, Sun, Moon, Monitor, Palette, Type, Languages, AppWindow, Library, Eye, Info, Keyboard, RotateCcw, Check, Maximize2, SquareDashed, Heart, Layers, TriangleAlert } from "lucide-react";
 import { DEFAULTS, app, settings, setSetting, toast, useApp, useSettings, useT, t } from "../lib/store";
 import type { Material } from "../lib/types";
-import { ACCENTS, FONTS } from "../lib/theme";
+import { ACCENTS, resolveAccent } from "../lib/theme";
+import { resolveLang } from "../lib/i18n";
 import { api, isTauri, pickFolder } from "../lib/tauri";
 import { Modal } from "../components/Overlays";
 import { Select } from "../components/Select";
@@ -10,13 +11,14 @@ import { Btn, Kbd, Segmented, SliderRow, Switch } from "../components/ui";
 import { cx } from "../lib/utils";
 import { refresh, loadLibrary } from "../lib/actions";
 
-interface Row { label: string; desc?: string; icon?: typeof Gear; control: ReactNode; stack?: boolean; note?: ReactNode }
+interface Row { label: string; desc?: string; icon?: typeof Gear; control: ReactNode; stack?: boolean; note?: ReactNode; aside?: string }
 interface Sec { id: string; title: string; icon: typeof Gear; rows: Row[] }
 
 export const SHORTCUTS: [string, string[]][] = [
   ["key.nav", ["←", "→"]], ["key.zoom", ["+", "−", "Ctrl + Wheel"]], ["key.fit", ["0", "1"]], ["key.fullscreen", ["F"]], ["key.info", ["I"]], ["key.fav", ["H"]],
   ["key.slideshow", ["S"]], ["key.rotate", ["R", "Shift+R"]], ["key.edit", ["E"]], ["key.copy", ["Ctrl+C"]], ["key.delete", ["Del"]], ["key.select", ["Ctrl+A"]],
-  ["key.undo", ["Ctrl+Z", "Ctrl+Y"]], ["key.save", ["Ctrl+S"]], ["key.esc", ["Esc"]],
+  ["key.undo", ["Ctrl+Z", "Ctrl+Y"]], ["key.save", ["Ctrl+S"]], ["key.search", ["Ctrl+F"]], ["key.open", ["Ctrl+O"]],
+  ["key.refresh", ["F5"]], ["key.settings", ["Ctrl+,"]], ["key.esc", ["Esc"]],
 ];
 
 import type { Key } from "../lib/i18n";
@@ -36,9 +38,13 @@ export function SettingsDialog() {
   const [winMode, setWinMode] = useState<"remember" | "maximized">("remember");
   useEffect(() => { if (open && isTauri) api.getWindowMode().then((m) => setWinMode(m === "maximized" ? "maximized" : "remember")).catch(() => {}); if (!open) setQ(""); }, [open]);
   const close = () => app.set({ settingsOpen: false });
-  const lang = s.lang;
+  const lang = resolveLang(s.lang);
 
   const setWin = (m: "remember" | "maximized") => { setWinMode(m); setSetting("windowMode", m); if (isTauri) api.setWindowMode(m).catch(() => {}); };
+  const isAuto = s.accent === "auto";
+  const preset = ACCENTS.find((c) => c.hex.toLowerCase() === s.accent.toLowerCase());
+  const isCustom = !isAuto && !preset;
+  const accentName = isAuto ? tt("set.color.auto") : preset ? (lang === "vi" ? preset.vi : preset.en) : tt("set.color.custom");
   const secs: Sec[] = useMemo(() => [
     { id: "look", title: tt("set.appearance"), icon: Palette, rows: [
       { label: tt("set.theme"), icon: Sun, control: <Segmented value={s.theme} onChange={(v) => setSetting("theme", v)}
@@ -50,20 +56,23 @@ export function SettingsDialog() {
           {!materialOk && s.material !== "none" && <p className="flex items-start gap-2"><TriangleAlert size={14} className="shrink-0 mt-0.5 text-[#9d5d00] dark:text-[#fce100]" />{tt("set.material.unsupported")}</p>}
           {(s.material === "acrylic" || s.material === "acrylic-alt" || s.material === "frosted" || s.material === "liquid") && <p>{tt("set.material.perf")}</p>}
         </>) },
-      { label: tt("set.color"), icon: Palette, stack: true, control: (
+      { label: tt("set.color"), icon: Palette, stack: true, aside: accentName, control: (
         <div className="grid grid-cols-8 gap-2 w-full">
+          <button aria-label={tt("set.color.auto")} title={tt("set.color.auto.d")} onClick={() => setSetting("accent", "auto")} style={{ background: resolveAccent("auto") }}
+            className={cx("h-9 w-full grid place-items-center rounded-md text-white transition-shadow duration-150", isAuto ? "ring-2 ring-offset-2 ring-offset-surface-container ring-on-surface" : "hover:ring-2 hover:ring-on-surface/30")}>
+            {isAuto ? <Check size={16} strokeWidth={3} /> : <Monitor size={16} strokeWidth={2} />}
+          </button>
           {ACCENTS.map((c) => {
-            const on = s.accent.toLowerCase() === c.hex.toLowerCase();
+            const on = !isAuto && s.accent.toLowerCase() === c.hex.toLowerCase();
             return <button key={c.id} aria-label={lang === "vi" ? c.vi : c.en} title={lang === "vi" ? c.vi : c.en} onClick={() => setSetting("accent", c.hex)} style={{ background: c.hex }}
               className={cx("h-9 w-full grid place-items-center rounded-md transition-shadow duration-150", on ? "ring-2 ring-offset-2 ring-offset-surface-container ring-on-surface" : "hover:ring-2 hover:ring-on-surface/30")}>{on && <Check size={16} color="#fff" strokeWidth={3} />}</button>;
           })}
-          <label className="h-9 w-full rounded-md overflow-hidden relative cursor-pointer ring-1 ring-outline-variant hover:ring-2 hover:ring-on-surface/30" style={{ background: "conic-gradient(red,yellow,lime,aqua,blue,magenta,red)" }} title={tt("set.color.custom")}>
-            <input type="color" value={s.accent} onChange={(e) => setSetting("accent", e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label={tt("set.color.custom")} />
+          <label className={cx("h-9 w-full rounded-md overflow-hidden relative cursor-pointer transition-shadow duration-150", isCustom ? "ring-2 ring-offset-2 ring-offset-surface-container ring-on-surface" : "ring-1 ring-outline-variant hover:ring-2 hover:ring-on-surface/30")} style={{ background: "conic-gradient(red,yellow,lime,aqua,blue,magenta,red)" }} title={tt("set.color.custom")}>
+            <input type="color" value={resolveAccent(s.accent)} onChange={(e) => setSetting("accent", e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label={tt("set.color.custom")} />
           </label>
         </div>) },
       { label: tt("set.fontSize"), icon: Type, control: <Segmented value={s.fontSize} onChange={(v) => setSetting("fontSize", v)} options={[{ value: "sm", label: tt("set.size.sm") }, { value: "md", label: tt("set.size.md") }, { value: "lg", label: tt("set.size.lg") }]} /> },
-      { label: tt("set.language"), icon: Languages, control: <Segmented value={s.lang} onChange={(v) => setSetting("lang", v)} options={[{ value: "vi", label: "Tiếng Việt" }, { value: "en", label: "English" }]} /> },
-      { label: tt("set.font"), icon: Type, control: <Select className="w-52" value={s.font} onChange={(v) => setSetting("font", v)} options={FONTS.map((f) => ({ value: f.id, label: f.label, style: { fontFamily: f.stack } }))} /> },
+      { label: tt("set.language"), icon: Languages, control: <Segmented value={s.lang} onChange={(v) => setSetting("lang", v)} options={[{ value: "system", label: tt("set.lang.system") }, { value: "vi", label: "Tiếng Việt" }, { value: "en", label: "English" }]} /> },
       { label: tt("set.animations"), desc: tt("set.animations.d"), icon: Layers, control: <Switch label={tt("set.animations")} on={s.reduceMotion} onChange={(v) => setSetting("reduceMotion", v)} /> },
     ] },
     { id: "win", title: tt("set.window"), icon: AppWindow, rows: [
@@ -96,7 +105,7 @@ export function SettingsDialog() {
         <div className="grid sm:grid-cols-2 gap-x-8 gap-y-0.5">{SHORTCUTS.map(([k, keys]) => (
           <div key={k} className="flex items-center justify-between gap-3 py-1.5 border-b border-outline-variant/60"><span className="text-sm">{tt(k as never)}</span><span className="flex gap-1 shrink-0">{keys.map((x) => <Kbd key={x}>{x}</Kbd>)}</span></div>))}</div>) },
     ] },
-  ], [s, winMode, lang, materialOk]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [s, winMode, lang, materialOk, accentName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ql = q.trim().toLowerCase();
   const shown = ql
@@ -108,7 +117,7 @@ export function SettingsDialog() {
   const renderRow = (sec: Sec, r: Row) => r.stack ? (
     <div key={r.label} className="scard p-4 space-y-3">
       {sec.id !== "keys" && sec.id !== "viewer" && (
-        <div className="flex items-start gap-3">{r.icon && <r.icon size={18} strokeWidth={1.75} className="text-on-surface-variant shrink-0 mt-0.5" />}<div><div className="text-sm font-semibold">{r.label}</div>{r.desc && <div className="text-xs text-on-surface-variant mt-0.5">{r.desc}</div>}</div></div>
+        <div className="flex items-start gap-3">{r.icon && <r.icon size={18} strokeWidth={1.75} className="text-on-surface-variant shrink-0 mt-0.5" />}<div className="flex-1 min-w-0"><div className="text-sm font-semibold">{r.label}</div>{r.desc && <div className="text-xs text-on-surface-variant mt-0.5">{r.desc}</div>}</div>{r.aside && <span className="text-xs text-on-surface-variant shrink-0">{r.aside}</span>}</div>
       )}
       {r.control}
     </div>
@@ -125,7 +134,7 @@ export function SettingsDialog() {
     <Modal open={open} onClose={close} title={tt("set.title")} icon={Gear} width={900} tall noPad
       actions={<>
         <Btn kind="filled" icon={Check} onClick={close}>{tt("done")}</Btn>
-        <Btn kind="tonal" icon={RotateCcw} onClick={() => { Object.entries(DEFAULTS).forEach(([k, v]) => settings.set({ [k]: v } as never)); setWin("remember"); toast("success", t("set.resetDone")); }}>{tt("set.resetAll")}</Btn>
+        <Btn kind="tonal" icon={RotateCcw} onClick={() => { Object.entries(DEFAULTS).forEach(([k, v]) => settings.set({ [k]: v } as never)); setWin("remember"); }}>{tt("set.resetAll")}</Btn>
       </>}>
       <div className="h-full flex flex-col sm:flex-row min-h-0">
         <aside className="sm:w-56 shrink-0 p-3 flex flex-col gap-2 sm:border-r border-outline-variant bg-on-surface/[.03] sm:overflow-y-auto">

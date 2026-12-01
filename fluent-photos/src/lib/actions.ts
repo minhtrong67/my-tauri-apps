@@ -164,7 +164,6 @@ export async function deleteFiles(paths: string[]): Promise<boolean> {
       run: async () => {
         for (const p of done) { try { await api.restore(p); } catch (e) { toast("error", t("toast.error", { msg: String(e) })); return; } }
         await refresh(true);
-        toast("info", t("toast.restored"));
       },
     },
   });
@@ -230,7 +229,6 @@ export async function batchRename(paths: string[], pattern: string, start: numbe
     try { repath(p, await api.rename(p, name)); n++; } catch { /* skip names that already exist */ }
   }
   await refresh(true);
-  toast("success", t("br.done", { n }));
 }
 export const buildName = (pattern: string, original: string, i: number, digits: number) =>
   pattern.split("{n}").join(String(i).padStart(digits, "0")).split("{name}").join(stem(original));
@@ -274,5 +272,3 @@ export async function boot() {
   else if (settings.get().autoLoad) await loadLibrary();
   else app.set({ loaded: true });
 }
-export const currentLibraryDir = () => libraryDir;
-export const parentOf = dirName;

@@ -11,7 +11,8 @@
   --ease: cubic-bezier(.1, .9, .2, 1); --ease-in: cubic-bezier(.7, 0, 1, .5); --ease-std: cubic-bezier(.8, 0, .2, 1);
   --t-fast: .167s; --t-norm: .25s; --t-slow: .333s;
   /* type */
-  --font: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  /* The UI always uses the font of the user's device. */
+  --font: system-ui, 'Segoe UI Variable Text', 'Segoe UI', -apple-system, 'Helvetica Neue', Roboto, Arial, 'Noto Sans', sans-serif;
   --mono-default: 'Cascadia Mono', 'Cascadia Code', ui-monospace, Consolas, 'SF Mono', Menlo, 'Liberation Mono', monospace;
   --mono: var(--mono-default);
   /* layout */
@@ -44,15 +45,78 @@ html[data-theme='dark'] {
   --json-string: #6ccb5f; --json-number: #ffb86c; --json-bool: #c4a0f5; --json-null: #ff99a4;
 }
 
-/* ── window materials: with a native backdrop the app surface is transparent and the layers sit on top of it ── */
+/* ═════════════ window effects ═════════════
+   With a native backdrop the app surface is transparent and the layers sit on top of it. Each effect has its own character:
+   mica      – calm, wallpaper-tinted, flat Fluent layout
+   mica-alt  – deeper tint, content "card" lifted above the tab strip
+   acrylic   – see-through layers with a grain texture and a bright edge
+   frosted   – milky gradient panes, soft corners, no wallpaper colour
+   liquid    – floating glossy glass panels with specular rims and pill controls                                   */
+:root {
+  --noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --stage-bg: var(--layer); --stage-r: 8px 0 0 0; --stage-m: 0; --stage-sh: inset 1px 1px 0 var(--stroke); --stage-bd: 0;
+}
 html[data-native='1'] { --app-bg: transparent; }
-html[data-native='1'][data-material='mica-alt'] { --layer: rgba(255, 255, 255, .72); }
-html[data-native='1'][data-material='acrylic'] { --layer: rgba(255, 255, 255, .38); --card: rgba(255, 255, 255, .62); }
-html[data-native='1'][data-material='mica-alt'][data-theme='dark'] { --layer: rgba(58, 58, 58, .5); }
-html[data-native='1'][data-material='acrylic'][data-theme='dark'] { --layer: rgba(40, 40, 40, .32); --card: rgba(255, 255, 255, .06); }
 /* without a native backdrop (browser, unsupported Windows) fall back to solid layers */
 html:not([data-native='1']) { --layer: #f9f9f9; }
 html:not([data-native='1'])[data-theme='dark'] { --layer: #272727; }
+
+/* mica: the baseline */
+
+/* mica alt */
+html[data-native='1'][data-material='mica-alt'] { --layer: rgba(255, 255, 255, .8); --card: rgba(255, 255, 255, .85); --stage-r: 12px 0 0 0; --stage-bd: 1px solid rgba(0, 0, 0, .09); --stage-sh: -6px 0 24px rgba(0, 0, 0, .05), 0 -1px 0 rgba(255, 255, 255, .6); }
+html[data-native='1'][data-material='mica-alt'][data-theme='dark'] { --layer: rgba(44, 44, 44, .84); --card: rgba(255, 255, 255, .055); --stage-bd: 1px solid rgba(255, 255, 255, .08); --stage-sh: -6px 0 24px rgba(0, 0, 0, .28), 0 -1px 0 rgba(255, 255, 255, .06); }
+html[data-native='1'][data-material='mica-alt'] .nav-item[aria-current='true'] { background: var(--accent-sub); }
+html[data-native='1'][data-material='mica-alt'] .tab.active { box-shadow: 0 -1px 0 var(--stroke), 1px 0 0 var(--stroke), -1px 0 0 var(--stroke); }
+
+/* acrylic */
+html[data-native='1'][data-material='acrylic'] { --layer: color-mix(in srgb, var(--accent) 5%, rgba(255, 255, 255, .34)); --card: rgba(255, 255, 255, .5); --stage-sh: inset 1px 1px 0 rgba(255, 255, 255, .65), inset 0 0 0 1px rgba(255, 255, 255, .12); --stage-r: 8px 0 0 0; }
+html[data-native='1'][data-material='acrylic'][data-theme='dark'] { --layer: color-mix(in srgb, var(--accent) 6%, rgba(32, 32, 32, .42)); --card: rgba(255, 255, 255, .06); --stage-sh: inset 1px 1px 0 rgba(255, 255, 255, .16), inset 0 0 0 1px rgba(255, 255, 255, .04); }
+html[data-native='1'][data-material='acrylic'] body::after { content: ''; position: fixed; inset: 0; z-index: 200; pointer-events: none; background: var(--noise); opacity: .07; }
+html[data-native='1'][data-material='acrylic'][data-theme='dark'] body::after { opacity: .05; }
+
+/* frosted glass */
+html[data-native='1'][data-material='frosted'] { --r-ctl: 6px; --r-card: 12px; --card: rgba(255, 255, 255, .5); --stroke: rgba(255, 255, 255, .55); --divider: rgba(0, 0, 0, .06);
+  --stage-r: 14px 0 0 0; --stage-sh: inset 0 1px 0 rgba(255, 255, 255, .9), inset 1px 0 0 rgba(255, 255, 255, .6), 0 0 0 1px rgba(255, 255, 255, .35);
+  --stage-bg: linear-gradient(160deg, rgba(255, 255, 255, .74) 0%, rgba(255, 255, 255, .5) 55%, rgba(246, 248, 252, .58) 100%); --flyout: rgba(250, 251, 253, .82); --dialog: rgba(250, 251, 253, .88); }
+html[data-native='1'][data-material='frosted'][data-theme='dark'] { --card: rgba(255, 255, 255, .06); --stroke: rgba(255, 255, 255, .09); --divider: rgba(255, 255, 255, .07);
+  --stage-sh: inset 0 1px 0 rgba(255, 255, 255, .2), inset 1px 0 0 rgba(255, 255, 255, .08), 0 0 0 1px rgba(255, 255, 255, .05);
+  --stage-bg: linear-gradient(160deg, rgba(70, 74, 82, .52) 0%, rgba(40, 42, 48, .5) 55%, rgba(34, 36, 42, .58) 100%); --flyout: rgba(40, 42, 48, .84); --dialog: rgba(40, 42, 48, .9); }
+html[data-native='1'][data-material='frosted'] body::after { content: ''; position: fixed; inset: 0; z-index: 200; pointer-events: none; background: var(--noise); opacity: .035; }
+html[data-native='1'][data-material='frosted'] :is(.menu, .dialog, .palette, .snackbar) { backdrop-filter: blur(20px); }
+html[data-native='1'][data-material='frosted'] .tab.active { background: rgba(255, 255, 255, .5); }
+html[data-native='1'][data-material='frosted'][data-theme='dark'] .tab.active { background: rgba(255, 255, 255, .08); }
+
+/* liquid glass */
+html[data-native='1'][data-material='liquid'] { --r-ctl: 10px; --r-card: 18px; --r-over: 20px; --nav-w: 58px; --card: rgba(255, 255, 255, .34); --stroke: rgba(255, 255, 255, .55); --divider: rgba(0, 0, 0, .07);
+  --stage-m: 0 8px 8px 0; --stage-r: 22px;
+  --stage-bg: linear-gradient(150deg, rgba(255, 255, 255, .6) 0%, rgba(255, 255, 255, .24) 38%, rgba(255, 255, 255, .3) 72%, rgba(255, 255, 255, .46) 100%),
+              radial-gradient(60% 45% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), radial-gradient(50% 40% at 0% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+  --stage-bd: 1px solid rgba(255, 255, 255, .6);
+  --stage-sh: inset 0 1.5px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .35), inset 1px 0 0 rgba(255, 255, 255, .5), 0 18px 48px rgba(20, 40, 90, .16), 0 2px 6px rgba(20, 40, 90, .08);
+  --flyout: rgba(255, 255, 255, .66); --dialog: rgba(255, 255, 255, .72); --dialog-foot: rgba(255, 255, 255, .3); }
+html[data-native='1'][data-material='liquid'][data-theme='dark'] { --card: rgba(255, 255, 255, .06); --stroke: rgba(255, 255, 255, .14); --divider: rgba(255, 255, 255, .09);
+  --stage-bg: linear-gradient(150deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .04) 38%, rgba(255, 255, 255, .06) 72%, rgba(255, 255, 255, .12) 100%),
+              radial-gradient(60% 45% at 100% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%), radial-gradient(50% 40% at 0% 100%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+  --stage-bd: 1px solid rgba(255, 255, 255, .2);
+  --stage-sh: inset 0 1.5px 0 rgba(255, 255, 255, .4), inset 0 -1px 0 rgba(255, 255, 255, .1), inset 1px 0 0 rgba(255, 255, 255, .15), 0 18px 48px rgba(0, 0, 0, .4), 0 2px 6px rgba(0, 0, 0, .25);
+  --flyout: rgba(48, 50, 58, .62); --dialog: rgba(44, 46, 54, .7); --dialog-foot: rgba(255, 255, 255, .04); }
+html[data-native='1'][data-material='liquid'] :is(.menu, .dialog, .palette, .snackbar) { backdrop-filter: blur(28px) saturate(1.8); border-color: rgba(255, 255, 255, .55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), var(--sh-fly); }
+html[data-native='1'][data-material='liquid'][data-theme='dark'] :is(.menu, .dialog, .palette, .snackbar) { border-color: rgba(255, 255, 255, .18); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), var(--sh-fly); }
+html[data-native='1'][data-material='liquid'] .nav-inner { inset: 0 0 8px 8px; border-radius: 22px; background: var(--stage-bg); border: var(--stage-bd); box-shadow: var(--stage-sh); padding: 6px 4px; }
+html[data-native='1'][data-material='liquid'] .nav-item { border-radius: 999px; }
+html[data-native='1'][data-material='liquid'] .nav-item::before { display: none; }
+html[data-native='1'][data-material='liquid'] .nav-item[aria-current='true'] { background: var(--accent-sub); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
+html[data-native='1'][data-material='liquid'] :is(.btn, .cmd, .icon-btn, .seg, .seg button, .input, .select-btn, .search, .st-fix, .st-chip, .menu-item, .palette-item) { border-radius: 999px; }
+html[data-native='1'][data-material='liquid'] .btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55); }
+html[data-native='1'][data-material='liquid'] .seg { padding: 3px; }
+html[data-native='1'][data-material='liquid'] .seg button[aria-checked='true'], html[data-native='1'][data-material='liquid'] .seg button[aria-pressed='true'] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 2px 8px rgba(0, 0, 0, .12); }
+html[data-native='1'][data-material='liquid'] .tab { border-radius: 999px; height: 30px; margin-bottom: 4px; }
+html[data-native='1'][data-material='liquid'] .tab.active { background: rgba(255, 255, 255, .42); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 2px 8px rgba(0, 0, 0, .08); }
+html[data-native='1'][data-material='liquid'][data-theme='dark'] .tab.active { background: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+html[data-native='1'][data-material='liquid'] .set-row, html[data-native='1'][data-material='liquid'] .card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6); }
+html[data-native='1'][data-material='liquid'][data-theme='dark'] .set-row, html[data-native='1'][data-material='liquid'][data-theme='dark'] .card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+@media (max-width: 720px) { html[data-native='1'][data-material='liquid'] #app[data-nav='open'] { --nav-w: 58px; } }
 
 html { font-size: 16px; }
 html[data-fs='small'] { font-size: 14px; }
@@ -69,7 +133,8 @@ input, textarea, .cm-content, .res-val, .sbs, pre, code { user-select: text; -we
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: default; border: 0; background: none; padding: 0; }
 h1, h2, h3, p { margin: 0; }
-:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; border-radius: var(--r-ctl); }
+:focus:not(:focus-visible) { outline: none; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; border-radius: var(--r-ctl); }
 ::selection { background: var(--accent-sub); }
 * { scrollbar-width: thin; scrollbar-color: var(--text-3) transparent; }
 ::-webkit-scrollbar { width: 14px; height: 14px; }

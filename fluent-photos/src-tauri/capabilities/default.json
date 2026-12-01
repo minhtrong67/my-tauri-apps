@@ -7,13 +7,13 @@
   ],
   "permissions": [
     "core:default",
+    "core:window:allow-set-title",
     "core:window:allow-set-theme",
     "core:window:allow-set-effects",
     "core:window:allow-set-fullscreen",
     "core:window:allow-is-fullscreen",
     "dialog:default",
     "opener:default",
-    "opener:allow-reveal-item-in-dir",
-    "window-state:default"
+    "opener:allow-reveal-item-in-dir"
   ]
 }

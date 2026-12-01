@@ -1,6 +1,6 @@
 import { ScrollArea } from '../ui/ScrollTop';
-import { useState } from 'react';
-import { Shuffle, Clock, ArrowLeftRight, AppWindow, Pin, HardDrive, Plus, Check, Columns2, Eye, EyeOff, FileText, FolderTree, Globe, Heart, ImageIcon, Info, Languages, LayoutGrid, Maximize2, Monitor, Moon, Palette, Pipette, Rocket, RotateCcw, Ruler, Save, Settings as Gear, ShieldCheck, Sparkles, Sun, Trash2, Type, History, Keyboard, TextCursorInput, Rows3, Rows4, ListChecks, Check as CheckIcon, PanelRight, AppWindowMac, SquareArrowOutUpRight } from '../../lib/icons';
+import { useEffect, useState } from 'react';
+import { FolderOpen, Shuffle, Clock, ArrowLeftRight, AppWindow, Pin, HardDrive, Plus, Check, Columns2, Eye, EyeOff, FileText, FolderTree, Globe, Heart, ImageIcon, Info, Languages, LayoutGrid, Maximize2, Monitor, Moon, Palette, Pipette, Rocket, RotateCcw, Ruler, Save, Settings as Gear, Sparkles, Sun, Trash2, Type, History, Keyboard, TextCursorInput, Rows3, Rows4, ListChecks, Check as CheckIcon, PanelRight, AppWindowMac } from '../../lib/icons';
 import { useSettings, resolveLang } from '../../store/settings';
 import { useUI, toast } from '../../store/ui';
 import { useT } from '../../lib/i18n';
@@ -18,11 +18,12 @@ import { Segmented, SectionCard, SettingRow, Switch } from '../ui/Controls';
 import { Button } from '../ui/Buttons';
 import { closeModal } from '../../store/ui';
 import { api } from '../../lib/api';
+import { appExists, appIcon, refreshApps, useApps } from '../../lib/apps';
 import { confirmDialog, errText } from '../../store/explorer';
 import { fmtSize } from '../../lib/format';
 import logo from '../../assets/logo.svg';
 import { toggleDual, TAGS } from '../../lib/menus';
-import { APP_VERSION, GITHUB_REPO } from '../../lib/constants';
+import { APP_VERSION } from '../../lib/constants';
 
 type PanelId = 'appearance' | 'general' | 'files' | 'menu' | 'about';
 
@@ -36,25 +37,25 @@ function Appearance() {
   return (
     <>
       <SectionCard title={t('settings.theme')} reset={["theme"]}>
-        <SettingRow icon={Sun} title={t('settings.theme')} desc={t('settings.d.theme')} stack>
+        <SettingRow icon={Sun} title={t('settings.theme')} desc={t('settings.d.theme')}>
           <Segmented ariaLabel={t('settings.theme')} value={S.theme} onChange={(v) => S.set({ theme: v })} options={[{ value: 'light', label: t('settings.light'), icon: Sun }, { value: 'dark', label: t('settings.dark'), icon: Moon }, { value: 'system', label: t('settings.system'), icon: Monitor }]} />
         </SettingRow>
       </SectionCard>
       <SectionCard title={t('settings.color')} reset={["seed"]}>
-        <SettingRow icon={Palette} title={t('settings.color')} desc={t('settings.d.color')} stack>
-          {/* one tidy row for the two special choices, then the palette as an even grid */}
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="rounded-md border border-outline-variant bg-surface p-4">
+          <p className="mb-3 text-xs text-on-surface-variant">{t('settings.d.color')}</p>
+          <div className="grid grid-cols-2 gap-3 max-[640px]:grid-cols-1">
             <button type="button" role="radio" aria-checked={auto} title={t('settings.d.auto')} onClick={() => pick(AUTO_SEED)}
-              className={`flex h-9 items-center gap-2 rounded-md border px-3 transition-colors duration-100 ${auto ? 'border-primary bg-primary/12 text-primary' : 'border-outline-variant hover:bg-on-surface/5'}`}>
-              <Sparkles className="size-4" strokeWidth={1.75} />{t('settings.auto')}{auto && <Check className="size-4" strokeWidth={2.5} />}
+              className={`flex h-11 items-center gap-2.5 rounded-md border px-3.5 transition-colors duration-100 ${auto ? 'border-primary bg-primary/12 text-primary' : 'border-outline-variant hover:bg-on-surface/5'}`}>
+              <Sparkles className="size-5" strokeWidth={1.75} /><span className="flex-1 text-left">{t('settings.auto')}</span>{auto && <Check className="size-4" strokeWidth={2.5} />}
             </button>
-            <div className={`flex h-9 items-center gap-2 rounded-md border pr-1 pl-2 transition-colors duration-100 ${custom ? 'border-primary bg-primary/12' : 'border-outline-variant'}`}>
-              <label className="relative grid size-6 cursor-pointer place-items-center rounded-full border border-on-surface/25" style={{ background: validHex(hex) ? hex : DEFAULT_SEED }} title={t('settings.custom')}>
+            <div className={`flex h-11 items-center gap-2.5 rounded-md border pr-2 pl-3 transition-colors duration-100 ${custom ? 'border-primary bg-primary/12' : 'border-outline-variant'}`}>
+              <label className="relative grid size-6 flex-none cursor-pointer place-items-center rounded-full border border-on-surface/25" style={{ background: validHex(hex) ? hex : DEFAULT_SEED }} title={t('settings.custom')}>
                 <Pipette className="size-3.5 text-white mix-blend-difference" strokeWidth={1.75} />
                 <input type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={validHex(hex) ? hex : DEFAULT_SEED} onChange={(e) => pick(e.target.value)} aria-label={t('settings.custom')} />
               </label>
-              <span className="text-xs text-on-surface-variant">{t('settings.custom')}</span>
-              <input className="h-7 w-[5.5rem] rounded bg-transparent px-1 font-mono text-[0.8125rem] outline-none focus:bg-on-surface/6" value={hex} maxLength={7} spellCheck={false} aria-label="HEX" onChange={(e) => { setHex(e.target.value); if (validHex(e.target.value)) S.set({ seed: e.target.value }); }} />
+              <span className="flex-1 text-left">{t('settings.custom')}</span>
+              <input className="h-8 w-[5.75rem] rounded bg-on-surface/6 px-2 text-center font-mono text-[0.8125rem] outline-none focus:bg-on-surface/10" value={hex} maxLength={7} spellCheck={false} aria-label="HEX" onChange={(e) => { setHex(e.target.value); if (validHex(e.target.value)) S.set({ seed: e.target.value }); }} />
             </div>
           </div>
           <div className="mt-3 grid grid-cols-11 gap-2 max-[760px]:grid-cols-6" role="radiogroup" aria-label={t('settings.color')}>
@@ -64,7 +65,25 @@ function Appearance() {
                 {on && <Check className="size-4" strokeWidth={2.5} style={{ color: LIGHT_SWATCH.has(p.hex.toLowerCase()) ? '#222' : '#fff' }} />}</button>;
             })}
           </div>
-        </SettingRow>
+        </div>
+      </SectionCard>
+      <SectionCard title={t('settings.material')} reset={["windowFx"]}>
+        <div className="rounded-md border border-outline-variant bg-surface p-4">
+          <p className="mb-3 text-xs text-on-surface-variant">{t('settings.d.material')}</p>
+          <div className="grid grid-cols-3 gap-3 max-[640px]:grid-cols-2" role="radiogroup" aria-label={t('settings.material')}>
+            {(['mica', 'acrylic', 'acrylicAlt', 'liquid', 'frosted', 'glass'] as const).map((m) => {
+              const on = S.windowFx === m;
+              return (
+                <button key={m} type="button" role="radio" aria-checked={on} onClick={() => S.set({ windowFx: m })}
+                  className={`group rounded-lg border p-1.5 text-left transition-colors duration-100 ${on ? 'border-primary bg-primary/10' : 'border-outline-variant hover:bg-on-surface/5'}`}>
+                  <div className="fxp"><div className="fxp-win" data-m={m}><div className="fxp-side" /><div className="fxp-main"><i /><i /><i /></div></div>
+                    {on && <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-primary text-on-primary"><Check className="size-3.5" strokeWidth={3} /></span>}</div>
+                  <div className="flex items-center gap-1.5 px-1 pt-1.5 pb-0.5 text-[0.8125rem]"><span className="truncate">{t('fx.' + m)}</span>{m === 'mica' && <span className="rounded bg-primary/15 px-1.5 text-[0.6875rem] text-primary">{t('fx.default')}</span>}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </SectionCard>
       <SectionCard title={t('settings.iconStyle')} reset={["iconStyle", "colorIcons"]}>
         <SettingRow icon={Sparkles} title={t('settings.iconStyle')} desc={t('settings.d.iconStyle')}>
@@ -86,7 +105,7 @@ function Appearance() {
         <SettingRow icon={TextCursorInput} title={t('settings.listFont')} desc={t('settings.d.listFont')}>
           <Slider label={t('settings.listFont')} value={S.listFont} min={11} max={22} step={0.5} format={(v) => v + ' px'} onChange={(v) => S.set({ listFont: v })} />
         </SettingRow>
-        <SettingRow icon={Rows3} title={t('settings.density')} desc={t('settings.d.density')} stack>
+        <SettingRow icon={Rows3} title={t('settings.density')} desc={t('settings.d.density')}>
           <Segmented ariaLabel={t('settings.density')} value={S.density} onChange={(v) => S.set({ density: v })} options={[{ value: 'comfortable', label: t('settings.comfortable'), icon: Rows3 }, { value: 'compact', label: t('settings.compact'), icon: Rows4 }]} />
         </SettingRow>
       </SectionCard>
@@ -107,6 +126,9 @@ function General() {
         <SettingRow icon={Pin} title={t('settings.quick')} desc={t('settings.d.quick')}>
           <Button tone="tonal" small icon={RotateCcw} label={t('settings.quickRestore')} disabled={S.unpinned.length === 0 && S.quickOrder.length === 0} onClick={() => S.set({ unpinned: [], quickOrder: [] })} />
         </SettingRow>
+      </SectionCard>
+      <SectionCard title={t('fm.title')}>
+        <DefaultFmRow />
       </SectionCard>
       <SectionCard title={t('settings.startTab')} reset={["startTab", "startPath"]}>
         <StartTab />
@@ -197,12 +219,35 @@ function Files() {
   );
 }
 
+/** Windows opens folders and drives with Fluent File instead of Explorer (per user, no admin rights); can be undone here at any time */
+function DefaultFmRow() {
+  const t = useT(); const [on, setOn] = useState<boolean | null>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { void api.defaultFmStatus().then(setOn).catch(() => setOn(false)); }, []);
+  const apply = async (enable: boolean) => {
+    if (enable) {
+      const ok = await confirmDialog({ title: t('fm.setTitle'), message: t('fm.setAsk'), confirmLabel: t('fm.set'), tone: 'info', icon: FolderOpen, confirmIcon: Check });
+      if (!ok) return;
+    }
+    setBusy(true);
+    try { await api.defaultFmSet(enable); setOn(await api.defaultFmStatus()); toast(t(enable ? 'fm.isSet' : 'fm.isRestored'), 'success'); }
+    catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <SettingRow icon={FolderOpen} title={t('fm.title')} desc={on ? t('fm.on') : t('fm.off')}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button tone="filled" small icon={Check} label={t('fm.set')} disabled={busy || on === null || on} onClick={() => void apply(true)} />
+        <Button tone="tonal" small icon={RotateCcw} label={t('fm.restore')} disabled={busy || on === null || !on} onClick={() => void apply(false)} />
+      </div>
+    </SettingRow>
+  );
+}
+
 const START_TABS = ['home', 'desktop', 'documents', 'downloads', 'pictures', 'music', 'videos', 'thispc'] as const;
 function StartTab() {
   const t = useT(); const S = useSettings();
   const cur = useExplorer((e) => e.panes[e.activePane].path);
   return (
-    <SettingRow icon={AppWindow} title={t('settings.startTab')} desc={t('settings.d.startTab')} stack>
+    <SettingRow icon={AppWindow} title={t('settings.startTab')} desc={t('settings.d.startTab')} stack={S.startTab === 'custom'}>
       <div className="flex flex-wrap items-center gap-2">
         <Select ariaLabel={t('settings.startTab')} value={S.startTab} onChange={(v) => S.set({ startTab: v })} width={220}
           options={[...START_TABS.map((v) => ({ value: v, label: t('place.' + v) })), { value: 'custom', label: t('start.custom') }]} />
@@ -247,6 +292,53 @@ function RandomStyles() {
   );
 }
 
+/** Programs in the "Open with" menu: detected ones can be switched off, others added from disk. Real program icons are shown. */
+function OpenWithApps() {
+  const t = useT(); const S = useSettings(); const known = useApps((a) => a.known).filter((a) => a.role === 'editor' || a.role === 'file-editor');
+  useApps((a) => a.icons); useApps((a) => a.exists);
+  const [exe, setExe] = useState('');
+  const base = exe.split(/[\\/]/).pop() ?? '';
+  const [name, setName] = useState('');
+  const pick = async () => { const p = await api.pickExe().catch(() => null); if (p) { setExe(p); setName((n) => n || (p.split(/[\\/]/).pop() ?? '').replace(/\.[^.]+$/, '')); } };
+  const add = () => {
+    const e = exe.trim().replace(/^"|"$/g, ''); const n = (name || base.replace(/\.[^.]+$/, '')).trim(); if (!e || !n) return;
+    S.set({ openApps: [...S.openApps, { id: 'a' + Date.now().toString(36), name: n, exe: e }] }); setExe(''); setName('');
+    void refreshApps();
+  };
+  const icon = (p: string) => { const u = appIcon(p); return u ? <img src={u} alt="" draggable={false} className="size-5 flex-none object-contain" /> : <AppWindow className="size-5 flex-none" strokeWidth={1.6} />; };
+  return (
+    <SectionCard title={t('menu.apps')} reset={['openApps', 'appsHidden']}>
+      <p className="text-xs text-on-surface-variant">{t('menu.apps.hint')}</p>
+      {known.length === 0 && S.openApps.length === 0 && <div className="rounded-md border border-outline-variant bg-surface px-4 py-3 text-on-surface-variant">{t('menu.apps.none')}</div>}
+      {known.map((a) => (
+        <label key={a.id} className="flex items-center gap-3 rounded-md border border-outline-variant bg-surface px-4 py-2.5">
+          {icon(a.exe)}
+          <span className="min-w-0 flex-1"><span className="block truncate">{a.name}</span><span className="block truncate text-xs text-on-surface-variant">{a.exe}</span></span>
+          <Switch label={a.name} checked={!S.appsHidden.includes(a.id)} onChange={(v) => S.set({ appsHidden: v ? S.appsHidden.filter((x) => x !== a.id) : [...S.appsHidden, a.id] })} />
+        </label>
+      ))}
+      {S.openApps.map((a) => {
+        const gone = !appExists(a.exe);
+        return (
+          <div key={a.id} className="flex items-center gap-3 rounded-md border border-outline-variant bg-surface px-4 py-2.5">
+            {icon(a.exe)}
+            <span className="min-w-0 flex-1"><span className="block truncate">{a.name}</span><span className="block truncate text-xs text-on-surface-variant">{gone ? t('menu.apps.gone') : a.exe}</span></span>
+            <button type="button" className="ibtn sm ripple" aria-label={t('cmd.delete')} onClick={() => S.set({ openApps: S.openApps.filter((x) => x.id !== a.id) })}><Trash2 strokeWidth={1.75} /></button>
+          </div>
+        );
+      })}
+      <div className="grid gap-2 rounded-md border border-outline-variant bg-surface p-4 sm:grid-cols-2">
+        <div className="flex gap-2 sm:col-span-2">
+          <input className="field min-w-0 flex-1" placeholder={t('menu.program')} spellCheck={false} value={exe} onChange={(e) => setExe(e.target.value)} aria-label={t('menu.program')} />
+          <Button tone="tonal" small icon={FolderOpen} label={t('menu.apps.browse')} onClick={() => void pick()} />
+        </div>
+        <input className="field" placeholder={t('menu.label')} value={name} onChange={(e) => setName(e.target.value)} aria-label={t('menu.label')} />
+        <div className="flex justify-end"><Button tone="filled" small icon={Plus} label={t('menu.add')} disabled={!exe.trim()} onClick={add} /></div>
+      </div>
+    </SectionCard>
+  );
+}
+
 function MenuPrefs() {
   const t = useT(); const S = useSettings();
   const [f, setF] = useState({ label: '', program: '', args: '{path}', scope: 'any' as 'file' | 'folder' | 'any' | 'bg' });
@@ -270,6 +362,7 @@ function MenuPrefs() {
           </div>
         </SectionCard>
       ))}
+      <OpenWithApps />
       <RandomStyles />
       <SectionCard title={t('menu.custom')} reset={['customMenu', 'randomStyles']}>
         {S.customMenu.length === 0 && <div className="rounded-md border border-outline-variant bg-surface px-4 py-3 text-on-surface-variant">{t('menu.none')}</div>}
@@ -299,7 +392,6 @@ function MenuPrefs() {
 
 function About() {
   const t = useT();
-  const open = (u: string) => void api.openItem(u);
   return (
     <div className="space-y-3">
       <div className="card flex flex-col items-center gap-3 p-6 text-center">
@@ -310,10 +402,8 @@ function About() {
       <SectionCard>
         <SettingRow icon={Info} title={t('about.author')} desc={t('about.authorDesc')}><span className="text-primary">minhtrong67</span></SettingRow>
         <SettingRow icon={Sparkles} title={t('about.aiTitle')} desc={t('about.ai')}><Heart className="size-5 text-error" fill="currentColor" strokeWidth={1.75} /></SettingRow>
-        <SettingRow icon={ShieldCheck} title={t('about.license')} desc={t('about.licenseDesc')}><span>MIT</span></SettingRow>
         <SettingRow icon={Rocket} title={t('about.builtTitle')} desc={t('about.built')}><span /></SettingRow>
       </SectionCard>
-      <div className="flex flex-wrap gap-2"><Button tone="filled" icon={SquareArrowOutUpRight} label={t('about.source')} onClick={() => open(`https://github.com/${GITHUB_REPO}`)} /></div>
     </div>
   );
 }

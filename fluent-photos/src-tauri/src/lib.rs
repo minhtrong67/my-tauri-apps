@@ -1,4 +1,5 @@
 mod exif_util;
+mod winstate;
 
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
@@ -6,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_window_state::StateFlags;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use winstate::{Rect, WinState};
 
 const EXTS: [&str; 10] = ["png", "jpg", "jpeg", "jfif", "gif", "webp", "bmp", "ico", "avif", "svg"];
 
@@ -51,9 +54,12 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
 /// App settings that Rust must know before the window is shown.
 #[derive(Serialize, Deserialize, Default)]
 struct Settings {
-    /// "remember" (default) keeps the last window size, "maximized" always opens maximized.
+    /// "remember" (default) reopens the window as it was, "maximized" always opens it maximized.
     #[serde(default)]
     window_mode: String,
+    /// Last window bounds, filled in by the window event handler.
+    #[serde(default)]
+    window: WinState,
 }
 
 fn settings_path(app: &tauri::AppHandle) -> Option<PathBuf> {
@@ -67,6 +73,18 @@ fn load_settings(app: &tauri::AppHandle) -> Settings {
         .unwrap_or_default()
 }
 
+/// Loads the settings, lets `f` change them and writes them back (so one setting never wipes another).
+fn update_settings(app: &tauri::AppHandle, f: impl FnOnce(&mut Settings)) -> Result<(), String> {
+    let path = settings_path(app).ok_or("no config dir")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let mut s = load_settings(app);
+    f(&mut s);
+    let json = serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| e.to_string())
+}
+
 /// Returns the startup window mode: "remember" or "maximized".
 #[tauri::command]
 fn get_window_mode(app: tauri::AppHandle) -> String {
@@ -77,16 +95,98 @@ fn get_window_mode(app: tauri::AppHandle) -> String {
 #[tauri::command]
 fn set_window_mode(app: tauri::AppHandle, window: tauri::WebviewWindow, mode: String) -> Result<(), String> {
     let mode = if mode == "maximized" { "maximized" } else { "remember" };
-    let path = settings_path(&app).ok_or("no config dir")?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    let json = serde_json::to_string_pretty(&Settings { window_mode: mode.into() }).map_err(|e| e.to_string())?;
-    std::fs::write(path, json).map_err(|e| e.to_string())?;
+    update_settings(&app, |s| s.window_mode = mode.into())?;
     if mode == "maximized" {
         let _ = window.maximize();
     }
     Ok(())
+}
+
+/// The accent color the user picked in Windows, as "#RRGGBB" (None on other systems).
+#[tauri::command]
+fn system_accent() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+        let hk = RegKey::predef(HKEY_CURRENT_USER);
+        let read = |path: &str, name: &str| hk.open_subkey(path).ok().and_then(|k| k.get_value::<u32, _>(name).ok());
+        // the value Windows Settings shows is stored as 0xAABBGGRR
+        if let Some(v) = read("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "AccentColorMenu")
+            .or_else(|| read("Software\\Microsoft\\Windows\\DWM", "AccentColor"))
+        {
+            return Some(abgr_to_hex(v));
+        }
+        // older Windows 10 builds only have ColorizationColor (0xAARRGGBB)
+        return read("Software\\Microsoft\\Windows\\DWM", "ColorizationColor").map(|v| format!("#{:02X}{:02X}{:02X}", (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF));
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Converts the registry value 0xAABBGGRR into "#RRGGBB".
+#[cfg_attr(not(windows), allow(dead_code))]
+fn abgr_to_hex(v: u32) -> String {
+    format!("#{:02X}{:02X}{:02X}", v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF)
+}
+
+/// Window geometry kept in memory while the app runs and written to settings.json shortly after it changes.
+struct Geometry {
+    state: Mutex<WinState>,
+    dirty: AtomicBool,
+}
+
+/// Remembers the window's normal bounds and maximized flag. Minimized and full-screen states are ignored.
+fn track_window(window: &tauri::Window) {
+    let Some(g) = window.app_handle().try_state::<Geometry>() else { return };
+    if window.is_minimized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return;
+    }
+    let maximized = window.is_maximized().unwrap_or(false);
+    let mut st = g.state.lock().unwrap();
+    st.maximized = maximized;
+    if !maximized {
+        if let (Ok(p), Ok(s)) = (window.outer_position(), window.inner_size()) {
+            if s.width >= 200 && s.height >= 150 {
+                st.rect = Some(Rect { x: p.x, y: p.y, w: s.width, h: s.height });
+                st.scale = window.scale_factor().unwrap_or(1.0);
+            }
+        }
+    }
+    g.dirty.store(true, Ordering::Relaxed);
+}
+
+fn save_geometry(app: &tauri::AppHandle) {
+    if let Some(g) = app.try_state::<Geometry>() {
+        if g.dirty.swap(false, Ordering::Relaxed) {
+            let st = *g.state.lock().unwrap();
+            let _ = update_settings(app, |s| s.window = st);
+        }
+    }
+}
+
+/// Puts the window where it was (or maximizes it) before it is shown.
+fn restore_window(w: &tauri::WebviewWindow, s: &Settings) {
+    let areas: Vec<Rect> = w
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(|m| {
+            let a = m.work_area();
+            Rect { x: a.position.x, y: a.position.y, w: a.size.width, h: a.size.height }
+        })
+        .collect();
+    let scale = w.scale_factor().unwrap_or(1.0);
+    if let Some(r) = winstate::fit(&s.window, scale, &areas, (480, 420)) {
+        let _ = w.set_size(tauri::PhysicalSize::new(r.w, r.h));
+        let _ = w.set_position(tauri::PhysicalPosition::new(r.x, r.y));
+    } else {
+        let _ = w.center();
+    }
+    if s.window_mode == "maximized" || s.window.maximized {
+        let _ = w.maximize();
+    }
 }
 
 /// The window starts hidden; the page calls this after its first paint so there is no white flash.
@@ -540,20 +640,20 @@ pub fn run() {
                 let _ = app.emit("open-path", p);
             }
         }))
-        // Remembers the window size, position and maximized state between launches.
-        .plugin(
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
-                .build(),
-        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            let settings = load_settings(app.handle());
+            app.manage(Geometry { state: Mutex::new(settings.window), dirty: AtomicBool::new(false) });
+            // write the window geometry to disk a moment after it changes (also on close, see below)
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_millis(1500));
+                save_geometry(&handle);
+            });
             if let Some(w) = app.get_webview_window("main") {
-                // The window is created hidden. Saved size and position are already restored by the window state plugin.
-                if load_settings(app.handle()).window_mode == "maximized" {
-                    let _ = w.maximize();
-                }
+                // The window is created hidden: place it first, the page shows it after its first paint.
+                restore_window(&w, &settings);
                 // Safety net: if the page never asks to be shown, show it anyway.
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_millis(3000));
@@ -568,11 +668,36 @@ pub fn run() {
             }
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+            match event {
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) => track_window(window),
+                tauri::WindowEvent::CloseRequested { .. } => {
+                    track_window(window);
+                    save_geometry(window.app_handle());
+                }
+                _ => {}
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             thumb, library, open_target, startup_path, stat_paths, exif_info, write_image, pick_save_path, rotate_file,
             delete_file, restore_file, transfer_files, rename_file, find_duplicates, set_wallpaper, 
-            get_window_mode, set_window_mode, show_window
+            get_window_mode, set_window_mode, show_window, system_accent
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fluent Photos");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::abgr_to_hex;
+
+    #[test]
+    fn registry_accent_is_converted_to_rgb() {
+        // Windows blue #0078D4 is stored as 0xFFD47800
+        assert_eq!(abgr_to_hex(0xFFD4_7800), "#0078D4");
+        assert_eq!(abgr_to_hex(0x0000_00FF), "#FF0000");
+    }
 }

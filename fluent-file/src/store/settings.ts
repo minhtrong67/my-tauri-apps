@@ -13,6 +13,8 @@ export interface Settings {
   theme: 'light' | 'dark' | 'system';
   seed: string;
   font: string;
+  /** window effect behind the app */
+  windowFx: 'mica' | 'acrylic' | 'acrylicAlt' | 'liquid' | 'frosted' | 'glass';
   /** app icon set: solid / outline (Fluent) or thin outline (Lucide); colourful sidebar icons */
   iconStyle: 'filled' | 'regular' | 'lucide';
   colorIcons: boolean;
@@ -39,6 +41,10 @@ export interface Settings {
   menu: Record<string, boolean>;
   /** the user's own random-rename styles (the built-in ones live in lib/randomRename.ts) */
   randomStyles: { id: string; label: string; pattern: string }[];
+  /** programs the user added to the "Open with" menu */
+  openApps: { id: string; name: string; exe: string }[];
+  /** detected programs the user switched off in the "Open with" menu */
+  appsHidden: string[];
   customMenu: { id: string; label: string; program: string; args: string; scope: 'file' | 'folder' | 'any' | 'bg' }[];
   density: 'comfortable' | 'compact';
   /** the language in use; with langMode 'system' it follows the Windows display language */
@@ -84,7 +90,7 @@ export function systemLang(): 'en' | 'vi' {
 export const resolveLang = (mode: 'system' | 'en' | 'vi'): 'en' | 'vi' => (mode === 'system' ? systemLang() : mode);
 
 export const DEFAULTS: Settings = {
-  theme: 'system', seed: DEFAULT_SEED, font: 'system', iconStyle: 'filled', colorIcons: true, unpinned: [], dateFmt: 'auto', dateCustom: 'dd/MM/yyyy HH:mm', timeFmt: 'auto', showSeconds: false, autoFitCols: false, sidebarW: 240, quickOrder: [], uiFont: 14, listFont: 14, startTab: 'home', startPath: '', folderSizes: true, menu: {}, customMenu: [], randomStyles: [], density: 'comfortable',
+  theme: 'system', seed: DEFAULT_SEED, font: 'system', windowFx: 'mica', iconStyle: 'filled', colorIcons: true, unpinned: [], dateFmt: 'auto', dateCustom: 'dd/MM/yyyy HH:mm', timeFmt: 'auto', showSeconds: false, autoFitCols: false, sidebarW: 240, quickOrder: [], uiFont: 14, listFont: 14, startTab: 'home', startPath: '', folderSizes: true, menu: {}, customMenu: [], openApps: [], appsHidden: [], randomStyles: [], density: 'comfortable',
   lang: systemLang(), langMode: 'system',
   view: 'details', sortKey: 'name', sortDir: 'asc', groupBy: 'none',
   showHidden: false, showExt: true, showChecks: false, showNav: true, showDetails: false, autoExpandTree: false,
@@ -105,7 +111,11 @@ function load(): Settings {
     if (raw.uiFont === undefined && raw.fontSize) s.uiFont = ({ sm: 13, md: 14, lg: 15.5 } as Record<string, number>)[raw.fontSize as string] ?? 14;
     s.uiFont = Math.max(11, Math.min(20, Number(s.uiFont) || 14)); s.listFont = Math.max(11, Math.min(22, Number(s.listFont) || 14));
     s.menu = { ...(raw.menu || {}) };
+    if (!['system', 'arial', 'tahoma', 'verdana', 'calibri', 'trebuchet', 'bahnschrift', 'georgia', 'inter', 'roboto'].includes(s.font)) s.font = 'system'; // fonts that were removed fall back to the system font
+    if (!['mica', 'acrylic', 'acrylicAlt', 'liquid', 'frosted', 'glass'].includes(s.windowFx)) s.windowFx = 'mica';
     if (!Array.isArray(s.customMenu)) s.customMenu = [];
+    if (!Array.isArray(s.openApps)) s.openApps = [];
+    if (!Array.isArray(s.appsHidden)) s.appsHidden = [];
     if (!Array.isArray(s.randomStyles)) s.randomStyles = [];
     if (!Array.isArray(s.unpinned)) s.unpinned = [];
     if (!Array.isArray(s.quickOrder)) s.quickOrder = [];

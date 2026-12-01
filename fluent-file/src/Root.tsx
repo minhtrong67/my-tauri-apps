@@ -55,20 +55,22 @@ function SidebarGrip({ onResizing }: { onResizing: (v: boolean) => void }) {
   );
 }
 
-/** what follows the pointer while dragging: one small card (icon, name, count) and where it will land */
+/** what follows the pointer while dragging (like Explorer): a see-through icon, stacked for several items, a blue count badge and a "Move to" tip */
 function DragGhost({ d }: { d: { paths: string[]; x: number; y: number; copy: boolean; target?: string } }) {
   const t = useT(); const n = d.paths.length; const first = d.paths[0];
   const st = useExplorer.getState();
   const entry = [st.panes.a, st.panes.b].flatMap((p) => p?.entries ?? []).find((e) => samePath(e.path, first));
   const name = baseName(first); const to = d.target ? baseName(d.target) || d.target : '';
+  const icon = <FileIcon entry={{ name, isDir: !!entry?.isDir, path: first }} size={48} />;
   return (
     <div className="drag-ghost" style={{ left: d.x, top: d.y }}>
-      <FileIcon entry={{ name, isDir: !!entry?.isDir, path: first }} size={24} />
-      <div className="min-w-0">
-        <div className="max-w-48 truncate font-medium leading-tight">{n === 1 ? name : t('drag.items', { n })}</div>
-        <div className="max-w-48 truncate text-xs leading-tight text-on-surface-variant">{d.copy ? t('drag.copyTo', { target: to }) : t('drag.moveTo', { target: to })}</div>
+      <div className="relative size-12">
+        {n > 2 && <div className="absolute left-3 -top-1 opacity-50">{icon}</div>}
+        {n > 1 && <div className="absolute left-1.5 top-0.5 opacity-60">{icon}</div>}
+        <div className="absolute left-0 top-2 opacity-70">{icon}</div>
+        {n > 1 && <span className="absolute left-1/2 top-9 grid h-5 min-w-6 -translate-x-1/2 place-items-center rounded bg-[#0067c0] px-1 text-xs font-semibold text-white ring-2 ring-white">{n}</span>}
       </div>
-      {n > 1 && <span className="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[0.6875rem] font-semibold text-on-primary ring-2 ring-[var(--surface-container-high)]">{n}</span>}
+      {to && <div className="drag-tip">{d.copy ? t('drag.copyTo', { target: to }) : t('drag.moveTo', { target: to })}</div>}
     </div>
   );
 }

@@ -20,18 +20,18 @@ export const DEFAULT_SEED = '#0078D4';
 export const LIGHT_SWATCH = new Set(['#ffb900', '#ff8c00', '#00b7c3', '#00b294', '#8e8cd8']);
 
 export interface FontDef { id: string; label: string | null; stack: string }
-/** The default is the operating-system UI font (Segoe UI Variable on Windows 11); the others are fonts installed with the OS. */
+/** The default is the operating-system UI font (Segoe UI Variable on Windows 11); the others are readable fonts (Windows ones, plus Inter and Roboto which are bundled with the app); all cover Vietnamese. At most 10 in total. */
 export const FONTS: FontDef[] = [
   { id: 'system', label: null, stack: 'system-ui, "Segoe UI Variable Text", "Segoe UI", -apple-system, "Helvetica Neue", Arial, "Noto Sans", sans-serif' },
-  { id: 'segoe', label: 'Segoe UI', stack: '"Segoe UI", system-ui, sans-serif' },
   { id: 'arial', label: 'Arial', stack: 'Arial, "Helvetica Neue", Helvetica, sans-serif' },
-  { id: 'verdana', label: 'Verdana', stack: 'Verdana, Geneva, sans-serif' },
   { id: 'tahoma', label: 'Tahoma', stack: 'Tahoma, Geneva, sans-serif' },
-  { id: 'trebuchet', label: 'Trebuchet MS', stack: '"Trebuchet MS", "Segoe UI", sans-serif' },
-  { id: 'calibri', label: 'Calibri', stack: 'Calibri, "Segoe UI", sans-serif' },
+  { id: 'verdana', label: 'Verdana', stack: 'Verdana, Geneva, sans-serif' },
+  { id: 'calibri', label: 'Calibri', stack: 'Calibri, Carlito, system-ui, sans-serif' },
+  { id: 'trebuchet', label: 'Trebuchet MS', stack: '"Trebuchet MS", system-ui, sans-serif' },
+  { id: 'bahnschrift', label: 'Bahnschrift', stack: 'Bahnschrift, "Segoe UI", system-ui, sans-serif' },
   { id: 'georgia', label: 'Georgia', stack: 'Georgia, "Times New Roman", serif' },
-  { id: 'times', label: 'Times New Roman', stack: '"Times New Roman", Times, serif' },
-  { id: 'consolas', label: 'Consolas', stack: 'Consolas, "Cascadia Mono", "SF Mono", monospace' }
+  { id: 'inter', label: 'Inter', stack: '"Inter Variable", Inter, system-ui, sans-serif' },
+  { id: 'roboto', label: 'Roboto', stack: '"Roboto Variable", Roboto, system-ui, sans-serif' }
 ];
 export const fontById = (id: string) => FONTS.find((f) => f.id === id) || FONTS[0];
 

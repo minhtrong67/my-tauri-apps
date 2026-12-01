@@ -11,16 +11,16 @@ import { useSettings } from '../store/settings';
 
 /** App icons. The set follows Settings > Appearance > Icon style: solid / outline (Fluent System Icons) or thin outline (Lucide).
  *  Names are lucide-style; size / className / style work as before (strokeWidth only applies to Lucide). */
-export interface IconProps { size?: number | string; strokeWidth?: number; className?: string; style?: CSSProperties; fill?: string; color?: string; 'aria-hidden'?: boolean; title?: string }
+export interface IconProps { size?: number | string; strokeWidth?: number; className?: string; style?: CSSProperties; fill?: string; color?: string; 'aria-hidden'?: boolean; title?: string; /** always the filled glyph, whatever the icon style setting is */ solid?: boolean }
 export type IconType = ComponentType<IconProps>;
 export type LucideIcon = IconType;
 type Raw = ComponentType<{ className?: string; style?: CSSProperties; 'aria-hidden'?: boolean }>;
 type LuRaw = ComponentType<{ size?: number | string; strokeWidth?: number; className?: string; style?: CSSProperties; color?: string; 'aria-hidden'?: boolean }>;
 function make(F: Raw, R: Raw, Lu: LuRaw): IconType {
-  return function Icon({ size, strokeWidth, fill: _f, color, className, style, ...rest }: IconProps) {
+  return function Icon({ size, strokeWidth, fill: _f, color, className, style, solid, ...rest }: IconProps) {
     const kind = useSettings((s) => s.iconStyle);
-    if (kind === 'lucide') return <Lu size={size ?? 24} strokeWidth={strokeWidth ?? 1.75} className={className} style={style} color={color} aria-hidden {...rest} />;
-    const C = kind === 'regular' ? R : F;
+    if (kind === 'lucide' && !solid) return <Lu size={size ?? 24} strokeWidth={strokeWidth ?? 1.75} className={className} style={style} color={color} aria-hidden {...rest} />;
+    const C = kind === 'regular' && !solid ? R : F;
     const st = size !== undefined || color ? { ...(size !== undefined ? { width: size, height: size } : null), ...(color ? { color } : null), ...style } : style;
     return <C className={className} style={st} aria-hidden {...rest} />;
   };

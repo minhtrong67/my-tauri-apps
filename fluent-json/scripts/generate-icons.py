@@ -2,12 +2,13 @@
 """Generate every icon used by Fluent JSON in the Microsoft Fluent / Windows 11 style:
 a layered paper sheet with a folded corner, a soft blue gradient, a glass highlight and a bold { : } glyph.
 
-Outputs: app icon (PNG/ICO/ICNS, all desktop sizes), installer + uninstaller icons, and the NSIS banners.
+Outputs: app icon (PNG / ICO 16-256 px / ICNS), installer + uninstaller icons (ICO) and the NSIS banners.
+Sizes up to 48 px use a simplified, bolder artwork so the logo stays crisp in the taskbar, title bar, Explorer and Start menu.
 
 Requires Pillow:  pip install pillow
 Run:              python scripts/generate-icons.py
 """
-import math, os
+import io, math, os, struct
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -82,43 +83,47 @@ def stroke(draw, pts, width, fill):
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         draw.line([x0 * k, y0 * k, x1 * k, y1 * k], fill=fill, width=int(width * k))
 
-def glyph(color, cx=470, cy=600):
+def glyph(color, cx=470, cy=600, simple=False):
     layer = Image.new('RGBA', (W, W), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    gap = 120
+    gap, h, bw, sw, dr, dd = (118, 430, 118, 92, 40, 66) if simple else (120, 330, 100, 56, 28, 52)
     for mirror, off in ((False, -gap), (True, gap)):
-        stroke(d, brace_points(cx + off + (-40 if not mirror else 40), cy, 330, 100, mirror), 56, color)
-    for dy in (-52, 52):
-        r = 28 * SS
+        stroke(d, brace_points(cx + off + (-40 if not mirror else 40), cy, h, bw, mirror), sw, color)
+    for dy in (-dd, dd):
+        r = dr * SS
         d.ellipse([cx * SS - r, (cy + dy) * SS - r, cx * SS + r, (cy + dy) * SS + r], fill=color)
     return layer
 
-def tile(stops):
+def tile(stops, simple=False):
+    """simple=True is the hand-tuned variant for 16-48 px: no back sheet or shadows, bigger sheet, bolder glyph."""
     img = Image.new('RGBA', (W, W), (0, 0, 0, 0))
-    # back sheet: translucent "glass" layer (Mica / Acrylic reference)
-    back_box = (136, 150, 700, 860)
-    bm = sheet_mask(back_box, 76, 120)
-    back = Image.new('RGBA', (W, W), (255, 255, 255, 0))
-    g = vgrad(None, ((255, 255, 255), (214, 238, 255), (170, 214, 250)), .1)
-    back = Image.composite(g, back, bm)
-    back.putalpha(bm.point(lambda v: int(v * .78)))
-    img = Image.alpha_composite(img, shadow_of(bm, 18, 14, .22))
-    img = Image.alpha_composite(img, back)
+    if not simple:
+        # back sheet: translucent "glass" layer (Mica / Acrylic reference)
+        back_box = (136, 150, 700, 860)
+        bm = sheet_mask(back_box, 76, 120)
+        back = Image.new('RGBA', (W, W), (255, 255, 255, 0))
+        g = vgrad(None, ((255, 255, 255), (214, 238, 255), (170, 214, 250)), .1)
+        back = Image.composite(g, back, bm)
+        back.putalpha(bm.point(lambda v: int(v * .78)))
+        img = Image.alpha_composite(img, shadow_of(bm, 18, 14, .22))
+        img = Image.alpha_composite(img, back)
     # front sheet
-    box = (236, 112, 884, 912)
-    fm = sheet_mask(box, 84, 170)
-    img = Image.alpha_composite(img, shadow_of(fm, 30, 34, .5))
+    box = (150, 48, 874, 976) if simple else (236, 112, 884, 912)
+    fm = sheet_mask(box, 96 if simple else 84, 200 if simple else 170)
+    if not simple:
+        img = Image.alpha_composite(img, shadow_of(fm, 30, 34, .5))
     body = Image.composite(vgrad(box, stops, .45), Image.new('RGBA', (W, W), (0, 0, 0, 0)), fm)
     img = Image.alpha_composite(img, body)
     # folded corner
-    x1, y0, fold = box[2], box[1], 170
+    x1, y0, fold = box[2], box[1], 200 if simple else 170
     fold_poly = [((x1 - fold) * SS, y0 * SS), ((x1 - fold) * SS, (y0 + fold - 34) * SS), ((x1 - fold + 34) * SS, (y0 + fold) * SS), (x1 * SS, (y0 + fold) * SS)]
     fm2 = Image.new('L', (W, W), 0)
     ImageDraw.Draw(fm2).polygon(fold_poly, fill=255)
-    fm2 = ImageChops.multiply(fm2.filter(ImageFilter.GaussianBlur(3 * SS)), rrect_mask(box, 84))
+    fm2 = ImageChops.multiply(fm2.filter(ImageFilter.GaussianBlur(3 * SS)), rrect_mask(box, 96 if simple else 84))
     fm2 = fm2.point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.GaussianBlur(1.2 * SS))
     fold_img = Image.composite(vgrad(box, ((190, 232, 255), (110, 190, 245), (60, 150, 225)), .6), Image.new('RGBA', (W, W), (0, 0, 0, 0)), fm2)
-    img = Image.alpha_composite(img, shadow_of(fm2, 8, 6, .35))
+    if not simple:
+        img = Image.alpha_composite(img, shadow_of(fm2, 8, 6, .35))
     img = Image.alpha_composite(img, fold_img)
     # glass highlight along the top-left edge
     edge = ImageChops.subtract(fm, fm.filter(ImageFilter.MinFilter(9 * SS + 1)).filter(ImageFilter.GaussianBlur(1)))
@@ -133,10 +138,11 @@ def tile(stops):
     glow.putalpha(ImageChops.multiply(gm.filter(ImageFilter.GaussianBlur(60 * SS)), fm))
     img = Image.alpha_composite(img, glow)
     # glyph with a soft shadow
-    gl = glyph((255, 255, 255, 255), cx=572, cy=620)
-    sh = gl.filter(ImageFilter.GaussianBlur(10 * SS))
-    sh = Image.merge('RGBA', (sh.split()[0].point(lambda v: 0), sh.split()[1].point(lambda v: 30), sh.split()[2].point(lambda v: 70), sh.split()[3].point(lambda v: int(v * .4))))
-    img = Image.alpha_composite(img, ImageChops.offset(sh, 0, 10 * SS))
+    gl = glyph((255, 255, 255, 255), cx=520 if simple else 572, cy=560 if simple else 620, simple=simple)
+    if not simple:
+        sh = gl.filter(ImageFilter.GaussianBlur(10 * SS))
+        sh = Image.merge('RGBA', (sh.split()[0].point(lambda v: 0), sh.split()[1].point(lambda v: 30), sh.split()[2].point(lambda v: 70), sh.split()[3].point(lambda v: int(v * .4))))
+        img = Image.alpha_composite(img, ImageChops.offset(sh, 0, 10 * SS))
     img = Image.alpha_composite(img, gl)
     return img.resize((S, S), Image.LANCZOS)
 
@@ -162,26 +168,42 @@ def badge(img, kind):
         line((c[0] - 74, c[1] - 74), (c[0] + 74, c[1] + 74)); line((c[0] + 74, c[1] - 74), (c[0] - 74, c[1] + 74))
     return big.resize((S, S), Image.LANCZOS)
 
-app = tile(BLUE)
-installer = badge(tile(BLUE), 'download')
-uninstaller = badge(tile(GREY), 'remove')
+app = tile(BLUE); app_s = tile(BLUE, True)
+installer = badge(tile(BLUE), 'download'); installer_s = badge(tile(BLUE, True), 'download')
+uninstaller = badge(tile(GREY), 'remove'); uninstaller_s = badge(tile(GREY, True), 'remove')
 
 def save_png(img, name, size, folder=OUT):
     img.resize((size, size), Image.LANCZOS).save(os.path.join(folder, name))
 
-for name, size in [('32x32.png', 32), ('128x128.png', 128), ('128x128@2x.png', 256), ('icon.png', 512),
-                   ('Square30x30Logo.png', 30), ('Square44x44Logo.png', 44), ('Square71x71Logo.png', 71), ('Square89x89Logo.png', 89),
-                   ('Square107x107Logo.png', 107), ('Square142x142Logo.png', 142), ('Square150x150Logo.png', 150),
-                   ('Square284x284Logo.png', 284), ('Square310x310Logo.png', 310), ('StoreLogo.png', 50)]:
+# PNGs: the 32 px icon uses the simplified artwork, everything larger uses the full one.
+save_png(app_s, '32x32.png', 32)
+for name, size in [('128x128.png', 128), ('128x128@2x.png', 256), ('icon.png', 512)]:
     save_png(app, name, size)
 save_png(app, 'icon.png', 512, PUB)
 
-ICO = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
-app.save(os.path.join(OUT, 'icon.ico'), sizes=ICO)
-installer.save(os.path.join(OUT, 'installer.ico'), sizes=ICO)
-uninstaller.save(os.path.join(OUT, 'uninstaller.ico'), sizes=ICO)
+def write_ico(path, full, small, sizes=(16, 20, 24, 32, 40, 48, 64, 128, 256)):
+    """Multi-size ICO: classic 32-bit BMP entries up to 48 px (maximum compatibility, incl. NSIS), PNG entries from 64 px."""
+    blobs = []
+    for sz in sizes:
+        im = (small if sz <= 48 else full).resize((sz, sz), Image.LANCZOS).convert('RGBA')
+        if sz >= 64:
+            buf = io.BytesIO(); im.save(buf, 'PNG'); blobs.append((sz, buf.getvalue())); continue
+        px = im.load(); rows = []
+        for y in range(sz - 1, -1, -1):
+            rows.append(b''.join(struct.pack('BBBB', px[x, y][2], px[x, y][1], px[x, y][0], px[x, y][3]) for x in range(sz)))
+        mask = b'\x00' * (((sz + 31) // 32) * 4 * sz)
+        hdr = struct.pack('<IiiHHIIiiII', 40, sz, sz * 2, 1, 32, 0, len(b''.join(rows)) + len(mask), 0, 0, 0, 0)
+        blobs.append((sz, hdr + b''.join(rows) + mask))
+    head = struct.pack('<HHH', 0, 1, len(blobs)); off = 6 + 16 * len(blobs); table = b''
+    for sz, b in blobs:
+        table += struct.pack('<BBBBHHII', sz % 256, sz % 256, 0, 0, 1, 32, len(b), off); off += len(b)
+    with open(path, 'wb') as f:
+        f.write(head + table + b''.join(b for _, b in blobs))
+
+write_ico(os.path.join(OUT, 'icon.ico'), app, app_s)
+write_ico(os.path.join(OUT, 'installer.ico'), installer, installer_s)
+write_ico(os.path.join(OUT, 'uninstaller.ico'), uninstaller, uninstaller_s)
 app.save(os.path.join(OUT, 'icon.icns'))
-save_png(installer, 'installer.png', 512); save_png(uninstaller, 'uninstaller.png', 512)
 
 # ---- NSIS banners (24-bit BMP, exact sizes required by the installer) ----
 def font(size):

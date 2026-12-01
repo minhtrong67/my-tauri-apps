@@ -2,16 +2,17 @@ import type { LangSetting } from './i18n';
 import { bus } from './bus';
 
 export interface WindowState { w: number; h: number; x?: number; y?: number; maximized?: boolean }
-export type Material = 'mica' | 'acrylic' | 'mica-alt';
+export type Material = 'mica' | 'mica-alt' | 'acrylic' | 'frosted' | 'liquid';
 export interface Settings {
   theme: 'light' | 'dark' | 'system';
+  /** Manual accent colour (used when `systemAccent` is off). */
   color: string;
+  /** Follow the accent colour of the operating system (on by default). */
   systemAccent: boolean;
   material: Material;
   navOpen: boolean;
   fontSize: 'small' | 'medium' | 'large';
   codeFont: 'default' | 'jetbrains-mono' | 'fira-code' | 'cascadia-code' | 'source-code-pro' | 'roboto-mono' | 'ibm-plex-mono' | 'consolas';
-  font: 'system' | 'segoe-ui' | 'inter' | 'roboto' | 'be-vietnam-pro' | 'arial';
   lang: LangSetting;
   windowMode: 'remember' | 'maximized';
   window?: WindowState;
@@ -25,20 +26,23 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  theme: 'system', color: '#0078D4', systemAccent: true, material: 'mica', navOpen: false, codeFont: 'default', fontSize: 'medium', font: 'system', lang: 'auto', windowMode: 'remember',
+  theme: 'system', color: '#0078D4', systemAccent: true, material: 'mica', navOpen: false, codeFont: 'default', fontSize: 'medium', lang: 'system', windowMode: 'remember',
   indent: 2, wrap: false, restore: true, motion: true, viewMode: 'split', splitRatio: 0.55, treeSync: true,
 };
 
 const KEY = 'fluent-json:settings';
 
 export const CODE_FONT_IDS = ['default', 'jetbrains-mono', 'fira-code', 'cascadia-code', 'source-code-pro', 'roboto-mono', 'ibm-plex-mono', 'consolas'];
-const FONT_IDS = ['system', 'segoe-ui', 'inter', 'roboto', 'be-vietnam-pro', 'arial'];
-export const MATERIALS: Material[] = ['mica', 'mica-alt', 'acrylic'];
+export const MATERIALS: Material[] = ['mica', 'mica-alt', 'acrylic', 'frosted', 'liquid'];
 
 function load(): Settings {
   try {
-    const s: Settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
-    if (!FONT_IDS.includes(s.font)) s.font = 'system'; // fonts removed in v1.1 fall back to the system font
+    const raw = JSON.parse(localStorage.getItem(KEY) || '{}') as Record<string, unknown>;
+    delete raw.font; // the UI always uses the system font now
+    if (raw.lang === 'auto') raw.lang = 'system';
+    const s: Settings = { ...DEFAULTS, ...raw };
+    if (!['system', 'en', 'vi'].includes(s.lang)) s.lang = 'system';
+    if (!['light', 'dark', 'system'].includes(s.theme)) s.theme = 'system';
     if (!/^#[0-9a-f]{6}$/i.test(s.color)) s.color = DEFAULTS.color;
     if (!CODE_FONT_IDS.includes(s.codeFont)) s.codeFont = 'default';
     if (!MATERIALS.includes(s.material)) s.material = 'mica';
@@ -48,10 +52,11 @@ function load(): Settings {
 
 export const settings: Settings = load();
 
-export function update(patch: Partial<Settings>) {
+/** Persist a patch. `silent` skips the change event (used for window geometry, which no control shows). */
+export function update(patch: Partial<Settings>, silent = false) {
   Object.assign(settings, patch);
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage full */ }
-  bus.emit('settings', Object.keys(patch));
+  if (!silent) bus.emit('settings', Object.keys(patch));
 }
 
 export function resetSettings() {
@@ -62,11 +67,8 @@ export function resetSettings() {
   bus.emit('settings', Object.keys(DEFAULTS));
 }
 
-/** Windows accent colours. */
-export const PALETTE: { name: string; hex: string }[] = [
-  { name: 'Gold', hex: '#FFB900' }, { name: 'Orange', hex: '#F7630C' }, { name: 'Rust', hex: '#DA3B01' }, { name: 'Brick', hex: '#D13438' },
-  { name: 'Red', hex: '#E81123' }, { name: 'Rose', hex: '#EA005E' }, { name: 'Plum', hex: '#E3008C' }, { name: 'Orchid', hex: '#B146C2' },
-  { name: 'Violet', hex: '#8764B8' }, { name: 'Iris', hex: '#744DA9' }, { name: 'Indigo', hex: '#6B69D6' }, { name: 'Blue', hex: '#0078D4' },
-  { name: 'Cobalt', hex: '#0063B1' }, { name: 'Sky', hex: '#00B7C3' }, { name: 'Teal', hex: '#038387' }, { name: 'Mint', hex: '#00B294' },
-  { name: 'Green', hex: '#107C10' }, { name: 'Olive', hex: '#498205' }, { name: 'Steel', hex: '#69797E' }, { name: 'Stone', hex: '#7A7574' },
+/** Manual accent colours: 15 swatches in two balanced rows (8 + 7) plus the custom picker as the 16th cell. */
+export const PALETTE: string[] = [
+  '#0078D4', '#0063B1', '#00B7C3', '#038387', '#00B294', '#107C10', '#498205', '#FFB900',
+  '#F7630C', '#DA3B01', '#E81123', '#EA005E', '#E3008C', '#8764B8', '#6B69D6',
 ];

@@ -1,5 +1,5 @@
 import { Effect, getCurrentWindow } from "@tauri-apps/api/window";
-import { isTauri } from "./tauri";
+import { api, isTauri } from "./tauri";
 import type { FontSize, Material, ThemeMode } from "./types";
 
 /** Windows accent colours (the same palette Windows 11 offers). The first one is the default. */
@@ -18,7 +18,6 @@ export const ACCENTS: { id: string; hex: string; vi: string; en: string }[] = [
   { id: "rust", hex: "#DA3B01", vi: "Đỏ gạch", en: "Rust" },
   { id: "orange", hex: "#F7630C", vi: "Cam", en: "Orange" },
   { id: "gold", hex: "#FF8C00", vi: "Vàng đậm", en: "Gold" },
-  { id: "steel", hex: "#68768A", vi: "Xám thép", en: "Steel" },
 ];
 
 export const prefersDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -91,10 +90,36 @@ export async function applyMaterial(mode: ThemeMode, material: Material, dark: b
   }
 }
 
-export function applyTheme(mode: ThemeMode, accent: string, fontSize: FontSize, fontStack: string) {
+const FALLBACK_ACCENT = "#0078D4";
+let systemAccent: string | null = null;
+
+/** Reads the accent color the user chose in Windows (null when it cannot be read). */
+export async function refreshSystemAccent(): Promise<boolean> {
+  let c: string | null = null;
+  try { c = isTauri ? await api.systemAccent() : null; } catch { /* use the CSS fallback */ }
+  if (!c) c = cssAccent();
+  if (c && c.toLowerCase() !== systemAccent?.toLowerCase()) { systemAccent = c; return true; }
+  return false;
+}
+/** Browsers expose the system accent as the CSS keyword AccentColor. */
+function cssAccent(): string | null {
+  try {
+    const el = document.createElement("div");
+    el.style.color = "AccentColor";
+    document.body.appendChild(el);
+    const m = getComputedStyle(el).color.match(/\d+/g);
+    el.remove();
+    if (!m || m.length < 3) return null;
+    return "#" + m.slice(0, 3).map((x) => (+x).toString(16).padStart(2, "0")).join("");
+  } catch { return null; }
+}
+/** "auto" follows the device, anything else is a #RRGGBB value. */
+export const resolveAccent = (accent: string) => (accent === "auto" ? systemAccent ?? FALLBACK_ACCENT : accent);
+
+export function applyTheme(mode: ThemeMode, accent: string, fontSize: FontSize) {
   const dark = isDarkMode(mode);
   const root = document.documentElement;
-  const a = accentShades(accent, dark);
+  const a = accentShades(resolveAccent(accent), dark);
   root.style.setProperty("--c-accent", a.fill);
   root.style.setProperty("--c-accent-hover", a.hover);
   root.style.setProperty("--c-accent-press", a.press);
@@ -103,18 +128,5 @@ export function applyTheme(mode: ThemeMode, accent: string, fontSize: FontSize, 
   root.style.colorScheme = dark ? "dark" : "light";
   root.classList.toggle("dark", dark);
   root.style.fontSize = { sm: "14px", md: "16px", lg: "18px" }[fontSize];
-  root.style.setProperty("--app-font", fontStack);
   return dark;
 }
-
-/** The first entry is the default and follows the operating system's own UI font. */
-export const FONTS: { id: string; label: string; stack: string }[] = [
-  { id: "system", label: "System UI", stack: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
-  { id: "segoe", label: "Segoe UI Variable", stack: '"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif' },
-  { id: "roboto", label: "Roboto", stack: 'Roboto, system-ui, "Segoe UI", sans-serif' },
-  { id: "inter", label: "Inter", stack: 'Inter, system-ui, "Segoe UI", sans-serif' },
-  { id: "open-sans", label: "Open Sans", stack: '"Open Sans", system-ui, "Segoe UI", sans-serif' },
-  { id: "nunito", label: "Nunito", stack: 'Nunito, system-ui, "Segoe UI", sans-serif' },
-  { id: "noto-sans", label: "Noto Sans", stack: '"Noto Sans", system-ui, "Segoe UI", sans-serif' },
-  { id: "be-vietnam", label: "Be Vietnam Pro", stack: '"Be Vietnam Pro", system-ui, "Segoe UI", sans-serif' },
-];

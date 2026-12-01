@@ -11,6 +11,8 @@ export interface MenuItem {
   sep?: boolean; items?: MenuItem[]; run?: () => void; swatch?: string;
   /** colour of the icon (so entries are easier to tell apart) */
   tint?: string;
+  /** real program icon (url); replaces `icon` */
+  img?: string;
   /** a row of icon-only quick actions (cut / copy / rename / delete) */
   row?: MenuItem[];
 }

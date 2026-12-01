@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./fonts/fonts.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -123,29 +122,58 @@
 }
 
 /* ---------- Window materials ----------
-   mica / mica-alt / acrylic are drawn by Windows behind the (transparent) web view; the interface only adds
-   Fluent's semi-transparent layers on top. "acrylic-alt" is a calmer, thicker acrylic with an extra tint. */
-:root[data-material="mica"], :root[data-material="mica-alt"], :root[data-material="acrylic"], :root[data-material="acrylic-alt"] { --app-bg: transparent; }
+   mica, mica-alt, acrylic, acrylic-alt, frosted and liquid all draw on a transparent window; Windows paints the backdrop
+   (Mica, Mica Alt or Acrylic) and the interface adds its own layers. Each one has its own signature:
+     mica         flat content sheet attached to the window, calm and neutral
+     mica-alt     darker navigation strip + a more solid sheet ("tabbed" look)
+     acrylic      see-through layers with a fine grain and a lit edge
+     acrylic-alt  thick, smooth acrylic: heavier tint, no grain, hairline-separated panes
+     frosted      milky glass: grain, floating rounded panel with a soft shadow
+     liquid       clear glossy glass: capsule controls, bright rims, large radii            */
+:root[data-material="mica"], :root[data-material="mica-alt"], :root[data-material="acrylic"], :root[data-material="acrylic-alt"], :root[data-material="frosted"], :root[data-material="liquid"] { --app-bg: transparent; }
+:root {
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");
+  --noise-soft: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E");
+  --c-nav: transparent;
+}
+
+/* Mica: neutral and flat. The content sheet is attached to the window with a rounded top-left corner. */
 :root[data-material="mica"] { --c-layer: rgb(255 255 255 / 0.5); }
 :root.dark[data-material="mica"] { --c-layer: rgb(58 58 58 / 0.3); }
-:root[data-material="mica-alt"] { --c-layer: rgb(255 255 255 / 0.62); }
-:root.dark[data-material="mica-alt"] { --c-layer: rgb(58 58 58 / 0.42); }
-:root[data-material="acrylic"] { --c-layer: rgb(255 255 255 / 0.42); }
-:root.dark[data-material="acrylic"] { --c-layer: rgb(255 255 255 / 0.045); }
-:root[data-material="acrylic-alt"] { --app-bg: rgb(243 243 243 / 0.62); --c-layer: rgb(255 255 255 / 0.5); }
-:root.dark[data-material="acrylic-alt"] { --app-bg: rgb(32 32 32 / 0.66); --c-layer: rgb(255 255 255 / 0.05); }
+
+/* Mica Alt: the navigation strip is tinted darker and the sheet is more solid, so the two read as separate planes. */
+:root[data-material="mica-alt"] { --c-layer: rgb(255 255 255 / 0.78); --c-nav: rgb(0 0 0 / 0.045); }
+:root.dark[data-material="mica-alt"] { --c-layer: rgb(52 52 52 / 0.62); --c-nav: rgb(0 0 0 / 0.26); }
+:root[data-material="mica-alt"] [data-layer] { box-shadow: 0 0 0 1px var(--c-stroke), 0 2px 10px rgb(0 0 0 / 0.06); }
+
+/* Acrylic: see-through layers with grain; the layer has a lit edge like a glass pane. */
+:root[data-material="acrylic"] { --c-layer: rgb(255 255 255 / 0.3); --c-card: rgb(255 255 255 / 0.45); }
+:root.dark[data-material="acrylic"] { --c-layer: rgb(255 255 255 / 0.04); --c-card: rgb(255 255 255 / 0.07); }
+:root[data-material="acrylic"] body { background-image: var(--noise-soft); }
+:root[data-material="acrylic"] [data-layer] { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.5); border-color: rgb(255 255 255 / 0.35); }
+:root.dark[data-material="acrylic"] [data-layer] { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.1); border-color: rgb(255 255 255 / 0.08); }
+
+/* Acrylic Alt: thicker and calmer. Heavier tint, no grain, panes separated by a hairline. */
+:root[data-material="acrylic-alt"] { --app-bg: rgb(243 243 243 / 0.66); --c-layer: rgb(255 255 255 / 0.55); }
+:root.dark[data-material="acrylic-alt"] { --app-bg: rgb(32 32 32 / 0.7); --c-layer: rgb(255 255 255 / 0.05); }
+:root[data-material="acrylic-alt"] [data-nav] { border-right: 1px solid var(--c-stroke); }
+:root[data-material="acrylic-alt"] [data-layer] { border-left-width: 0; border-radius: 0; }
+
 /* the picture area follows the material instead of being a black box: tinted, never see-through to the desktop */
 :root[data-material="mica"], :root[data-material="mica-alt"] { --c-stage: rgb(0 0 0 / 0.05); }
 :root.dark[data-material="mica"], :root.dark[data-material="mica-alt"] { --c-stage: rgb(0 0 0 / 0.3); }
 :root[data-material="acrylic"], :root[data-material="acrylic-alt"], :root[data-material="frosted"], :root[data-material="liquid"] { --c-stage: rgb(0 0 0 / 0.08); }
 :root.dark[data-material="acrylic"], :root.dark[data-material="acrylic-alt"], :root.dark[data-material="frosted"], :root.dark[data-material="liquid"] { --c-stage: rgb(0 0 0 / 0.38); }
+[data-nav] { background: var(--c-nav); }
 
-/* Frosted glass: heavy milky tint with fine grain on top of the system acrylic */
+/* Frosted glass: milky tint with grain on top of the system acrylic; the content is a floating rounded panel. */
 :root[data-material="frosted"] { --app-bg: rgb(246 247 251 / 0.52); --c-layer: rgb(255 255 255 / 0.42); --c-card: rgb(255 255 255 / 0.58); --c-control: rgb(255 255 255 / 0.65); --c-control-hover: rgb(255 255 255 / 0.85); --c-flyout: rgb(250 251 254 / 0.95); --c-dialog: rgb(249 250 253 / 0.95); --c-seg-on: #fff; }
 :root.dark[data-material="frosted"] { --app-bg: rgb(24 25 32 / 0.55); --c-layer: rgb(255 255 255 / 0.05); --c-card: rgb(255 255 255 / 0.07); --c-control: rgb(255 255 255 / 0.09); --c-control-hover: rgb(255 255 255 / 0.13); --c-flyout: rgb(38 39 48 / 0.96); --c-dialog: rgb(34 35 44 / 0.95); --c-seg-on: rgb(255 255 255 / 0.2); }
-:root[data-material="frosted"] body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E"); }
-:root[data-material="frosted"] [data-layer] { border-radius: 12px; margin: 0 8px 8px 0; border: 1px solid rgb(255 255 255 / 0.45); box-shadow: 0 2px 12px rgb(0 0 0 / 0.06); }
-:root.dark[data-material="frosted"] [data-layer] { border-color: rgb(255 255 255 / 0.1); }
+:root[data-material="frosted"] body { background-image: var(--noise); }
+:root[data-material="frosted"] [data-layer] { border-radius: 16px; margin: 0 8px 8px 0; border: 1px solid rgb(255 255 255 / 0.5); box-shadow: 0 6px 24px rgb(0 0 0 / 0.08); }
+:root.dark[data-material="frosted"] [data-layer] { border-color: rgb(255 255 255 / 0.1); box-shadow: 0 6px 24px rgb(0 0 0 / 0.3); }
+:root[data-material="frosted"] .nav-item { border-radius: 10px; }
+:root[data-material="frosted"] [role="dialog"] { border-radius: 14px; }
 
 /* Liquid glass: clear, bright, rounded; light rims and soft sheen; capsule controls */
 :root[data-material="liquid"] { --app-bg: transparent; --c-layer: rgb(255 255 255 / 0.3); --c-card: rgb(255 255 255 / 0.4); --c-control: rgb(255 255 255 / 0.5); --c-control-hover: rgb(255 255 255 / 0.7); --c-dialog: rgb(250 252 255 / 0.93); --c-flyout: rgb(250 252 255 / 0.9); }

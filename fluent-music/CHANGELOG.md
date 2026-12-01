@@ -8,6 +8,10 @@ All notable changes to Fluent Music. The format follows [Keep a Changelog](https
 - **Statistics** redesigned: donut charts (top artists, time of day), cleaner bar charts, and a Day / Week / Month / Year filter with a comparison to the previous period.
 - **Export PNG report**: saves your listening summary as a ready-to-share image.
 
+### Improved
+- **Loading skeletons** for song, album and artist lists (also while the first scan is running) instead of a blank or empty page.
+- Smoother animations: lighter page transition, no replaying card animations while scrolling, and long lists re-render less while scrolling.
+
 ### Removed
 - The font picker; the app now always uses the system font.
 - Source code and GitHub profile links from *About* (author and AI credits remain).

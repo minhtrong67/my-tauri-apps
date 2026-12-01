@@ -2,7 +2,7 @@ import { invoke as tauriInvoke, convertFileSrc as tauriConvert } from '@tauri-ap
 import { listen as tauriListen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import type { DupGroup, Drive, Entry, Place, Props, SearchOpts, SizeItem, Tools } from './types';
+import type { AppInfo, BinItem, DupGroup, Drive, Entry, Place, Props, SearchOpts, SizeItem, Tools } from './types';
 import { mockInvoke } from './mock';
 
 export const IS_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -51,6 +51,13 @@ export const api = {
   setWallpaper: (path: string) => call<void>('set_wallpaper', { path }),
   watchDir: (id: string, path: string) => call<void>('watch_dir', { id, path }),
   getThumbnail: (path: string, size: number, kind: 'thumb' | 'icon' = 'thumb') => call<string>('get_thumbnail', { path, size, kind }),
+  recycleList: async () => (await call<BinItem[]>('recycle_list')) ?? [],
+  recycleRestore: (ids: string[]) => call<number>('recycle_restore', { ids }),
+  recyclePurge: (ids: string[]) => call<number>('recycle_purge', { ids }),
+  defaultFmStatus: async () => !!(await call<boolean>('default_fm_status')),
+  defaultFmSet: (enable: boolean) => call<void>('default_fm_set', { enable }),
+  detectApps: async (custom: string[]) => (await call<{ known: AppInfo[]; exists: boolean[] }>('detect_apps', { custom })) ?? { known: [], exists: [] },
+  pickExe: () => call<string | null>('pick_exe'),
   fileDataUrl: (path: string) => call<string>('file_data_url', { path }),
   dirSizes: (paths: string[], slot: number, token: number) => call<void>('dir_sizes', { paths, slot, token }),
   runSystem: (kind: string) => call<void>('run_system', { kind }),

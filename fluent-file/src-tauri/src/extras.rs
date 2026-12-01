@@ -874,3 +874,261 @@ fn restore_impl(paths: Vec<String>) -> Result<usize, String> {
 fn restore_impl(_paths: Vec<String>) -> Result<usize, String> {
     Err("unsupported".into())
 }
+
+
+/* ----------------------------------------------------- Recycle Bin manager */
+
+#[derive(serde::Serialize)]
+pub struct BinItem {
+    id: String,
+    name: String,
+    /// folder the item was deleted from
+    parent: String,
+    deleted: i64,
+    size: Option<u64>,
+    is_dir: bool,
+}
+
+#[cfg(windows)]
+fn bin_pick(ids: &[String]) -> Result<Vec<trash::TrashItem>, String> {
+    let want: std::collections::HashSet<&str> = ids.iter().map(|s| s.as_str()).collect();
+    let all = trash::os_limited::list().map_err(|e| e.to_string())?;
+    Ok(all.into_iter().filter(|it| want.contains(it.id.to_string_lossy().as_ref())).collect())
+}
+
+/// Everything in the Recycle Bin, newest first.
+#[tauri::command]
+pub async fn recycle_list() -> Result<Vec<BinItem>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(windows)]
+        {
+            let mut items = trash::os_limited::list().map_err(|e| e.to_string())?;
+            items.sort_by(|a, b| b.time_deleted.cmp(&a.time_deleted));
+            let out = items
+                .iter()
+                .enumerate()
+                .map(|(i, it)| {
+                    // sizes cost one shell call each, so very large bins only show them for the newest items
+                    let md = if i < 1500 { trash::os_limited::metadata(it).ok() } else { None };
+                    let (size, is_dir) = match md.map(|m| m.size) {
+                        Some(trash::TrashItemSize::Bytes(b)) => (Some(b), false),
+                        Some(trash::TrashItemSize::Entries(_)) => (None, true),
+                        None => (None, false),
+                    };
+                    BinItem {
+                        id: it.id.to_string_lossy().into_owned(),
+                        name: it.name.to_string_lossy().into_owned(),
+                        parent: it.original_parent.to_string_lossy().into_owned(),
+                        deleted: it.time_deleted,
+                        size,
+                        is_dir,
+                    }
+                })
+                .collect();
+            Ok(out)
+        }
+        #[cfg(not(windows))]
+        {
+            Err::<Vec<BinItem>, String>("unsupported".into())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Puts the given items back where they came from.
+#[tauri::command]
+pub async fn recycle_restore(ids: Vec<String>) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        {
+            let picked = bin_pick(&ids)?;
+            let n = picked.len();
+            trash::os_limited::restore_all(picked).map_err(|e| e.to_string())?;
+            Ok(n)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = ids;
+            Err::<usize, String>("unsupported".into())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Deletes the given items for good (`ids` empty = empty the whole bin).
+#[tauri::command]
+pub async fn recycle_purge(ids: Vec<String>) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        {
+            let picked = if ids.is_empty() { trash::os_limited::list().map_err(|e| e.to_string())? } else { bin_pick(&ids)? };
+            let n = picked.len();
+            if n > 0 {
+                trash::os_limited::purge_all(picked).map_err(|e| e.to_string())?;
+            }
+            Ok(n)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = ids;
+            Err::<usize, String>("unsupported".into())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/* ----------------------------------------------------- default file manager (per user, no admin rights) */
+
+#[cfg(windows)]
+const FM_ROOTS: [&str; 2] = [r"HKCU\Software\Classes\Directory\shell", r"HKCU\Software\Classes\Drive\shell"];
+
+#[cfg(windows)]
+fn reg(args: &[&str]) -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    let o = std::process::Command::new("reg").args(args).creation_flags(0x0800_0000).output().map_err(|e| e.to_string())?;
+    if o.status.success() {
+        Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&o.stderr).trim().to_string())
+    }
+}
+
+/// True when opening a folder or drive in Windows launches this app.
+#[tauri::command]
+pub fn default_fm_status() -> bool {
+    #[cfg(windows)]
+    {
+        let Ok(exe) = std::env::current_exe() else { return false };
+        let exe = exe.to_string_lossy().to_lowercase();
+        FM_ROOTS.iter().all(|r| {
+            reg(&["query", &format!(r"{r}\open\command"), "/ve"]).map(|o| o.to_lowercase().contains(&exe)).unwrap_or(false)
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// Makes this app the program that opens folders and drives (`enable`), or gives that back to Windows Explorer.
+#[tauri::command]
+pub async fn default_fm_set(enable: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        {
+            if enable {
+                let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+                let cmd = format!("\"{}\" \"%1\"", exe.display());
+                for r in FM_ROOTS {
+                    let key = format!(r"{r}\open\command");
+                    reg(&["add", &key, "/ve", "/t", "REG_SZ", "/d", &cmd, "/f"])?;
+                    // an empty DelegateExecute makes Windows run the command above instead of Explorer's own handler
+                    reg(&["add", &key, "/v", "DelegateExecute", "/t", "REG_SZ", "/d", "", "/f"])?;
+                    reg(&["add", r, "/ve", "/t", "REG_SZ", "/d", "open", "/f"])?;
+                }
+            } else {
+                for r in FM_ROOTS {
+                    let _ = reg(&["delete", &format!(r"{r}\open"), "/f"]); // already gone is fine
+                    let _ = reg(&["delete", r, "/ve", "/f"]);
+                }
+            }
+            Ok(())
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = enable;
+            Err::<(), String>("unsupported".into())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+
+/* ----------------------------------------------------- installed apps for the "Open with" / TortoiseSVN menu entries */
+
+#[derive(serde::Serialize)]
+pub struct AppInfo {
+    id: String,
+    name: String,
+    exe: String,
+    /// editor (opens files and folders), file-editor (files only), archiver, system (only used for its icon)
+    role: String,
+}
+
+#[derive(serde::Serialize)]
+pub struct AppsOut {
+    known: Vec<AppInfo>,
+    /// for each path in the request: does the program still exist?
+    exists: Vec<bool>,
+}
+
+#[cfg(windows)]
+fn app_catalog() -> Vec<(&'static str, &'static str, &'static str, Vec<String>)> {
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let (local, pf, pf86) = (env("LOCALAPPDATA"), env("ProgramFiles"), env("ProgramFiles(x86)"));
+    let mut vs = Vec::new();
+    for year in ["2022", "2019", "18"] {
+        for ed in ["Community", "Professional", "Enterprise", "Preview"] {
+            vs.push(format!(r"{pf}\Microsoft Visual Studio\{year}\{ed}\Common7\IDE\devenv.exe"));
+        }
+    }
+    vec![
+        ("terminal", "Windows Terminal", "system", vec![format!(r"{local}\Microsoft\WindowsApps\wt.exe")]),
+        ("code", "Visual Studio Code", "editor", vec![format!(r"{local}\Programs\Microsoft VS Code\Code.exe"), format!(r"{pf}\Microsoft VS Code\Code.exe")]),
+        ("cursor", "Cursor", "editor", vec![format!(r"{local}\Programs\cursor\Cursor.exe"), format!(r"{local}\Programs\Cursor\Cursor.exe")]),
+        ("zed", "Zed", "editor", vec![format!(r"{local}\Programs\Zed\Zed.exe"), format!(r"{local}\Zed\Zed.exe"), format!(r"{pf}\Zed\Zed.exe")]),
+        ("studio", "Android Studio", "editor", vec![format!(r"{pf}\Android\Android Studio\bin\studio64.exe"), format!(r"{local}\Programs\Android Studio\bin\studio64.exe")]),
+        ("vs", "Visual Studio", "file-editor", vs),
+        ("sublime", "Sublime Text", "editor", vec![format!(r"{pf}\Sublime Text\sublime_text.exe"), format!(r"{pf}\Sublime Text 3\sublime_text.exe")]),
+        ("npp", "Notepad++", "file-editor", vec![format!(r"{pf}\Notepad++\notepad++.exe"), format!(r"{pf86}\Notepad++\notepad++.exe")]),
+    ]
+}
+
+/// Which of the known programs are installed (first existing path wins), and whether the user's own programs still exist.
+/// Called when the app starts and whenever the window gets focus, so a program that was uninstalled drops out of the menus.
+#[tauri::command]
+pub async fn detect_apps(custom: Vec<String>) -> AppsOut {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut known = Vec::new();
+        #[cfg(windows)]
+        {
+            for (id, name, role, paths) in app_catalog() {
+                if let Some(p) = paths.into_iter().find(|p| std::path::Path::new(p).is_file()) {
+                    known.push(AppInfo { id: id.into(), name: name.into(), exe: p, role: role.into() });
+                }
+            }
+            if let Some(p) = find_winrar() {
+                known.push(AppInfo { id: "winrar".into(), name: "WinRAR".into(), exe: p.to_string_lossy().into_owned(), role: "archiver".into() });
+            }
+            if let Some(p) = find_7z() {
+                known.push(AppInfo { id: "7zip".into(), name: "7-Zip".into(), exe: p.to_string_lossy().into_owned(), role: "archiver".into() });
+            }
+        }
+        let exists = custom.iter().map(|p| std::path::Path::new(p).is_file()).collect();
+        AppsOut { known, exists }
+    })
+    .await
+    .unwrap_or(AppsOut { known: vec![], exists: vec![] })
+}
+
+/// Lets the user pick a program (.exe) with the system file dialog.
+#[tauri::command]
+pub async fn pick_exe() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(windows)]
+        {
+            rfd::FileDialog::new().add_filter("Programs", &["exe", "bat", "cmd"]).pick_file().map(|p| p.to_string_lossy().into_owned())
+        }
+        #[cfg(not(windows))]
+        {
+            None::<String>
+        }
+    })
+    .await
+    .ok()
+    .flatten()
+}

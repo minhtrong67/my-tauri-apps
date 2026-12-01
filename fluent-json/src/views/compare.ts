@@ -63,7 +63,7 @@ function render() {
   el.querySelector('#cmp-open-l')!.textContent = t('cmp.openFile');
   el.querySelector('#cmp-ignore-l')!.textContent = t('cmp.ignoreOrder');
   const cur = active();
-  const others = docs.filter((d) => d.id !== cur.id);
+  const others = docs.filter((d) => d.id !== cur.id && !d.placeholder);
   if (!others.find((d) => d.id === otherId)) otherId = others[0]?.id ?? '';
   sel.set(others.map((d) => ({ value: d.id, label: displayName(d) })), otherId, !others.length);
   if (!others.length) { body.innerHTML = `<div class="card"><div class="empty">${icon('compare')}<strong>${esc(t('cmp.noOther'))}</strong></div></div>`; return; }

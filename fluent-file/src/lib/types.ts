@@ -7,6 +7,8 @@ export interface Entry {
   created: number | null;
   hidden: boolean;
   readonly: boolean;
+  /** Recycle Bin items: the folder the item was deleted from */
+  origin?: string;
 }
 export interface Place { id: string; path: string }
 export interface Drive { name: string; path: string; total: number; free: number; fs: string }
@@ -26,3 +28,9 @@ export type ViewMode = 'details' | 'large' | 'grid' | 'small';
 export type SortKey = 'name' | 'modified' | 'created' | 'type' | 'size';
 export type GroupBy = 'none' | 'name' | 'type' | 'modified' | 'size';
 export type TagId = 'star' | 'red' | 'orange' | 'green' | 'blue' | 'purple';
+
+/** One item in the Recycle Bin */
+export interface BinItem { id: string; name: string; parent: string; deleted: number; size: number | null; isDir: boolean }
+
+/** A program found on this PC (or added by the user) that can appear in the "Open with" menus */
+export interface AppInfo { id: string; name: string; exe: string; role: 'editor' | 'file-editor' | 'svn' | 'archiver' | string }

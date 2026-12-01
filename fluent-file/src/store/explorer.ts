@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { AlertTriangle, Copy as CopyIcon, Trash2, X, Check, Replace, SkipForward } from '../lib/icons';
 import { api } from '../lib/api';
 import type { Drive, Entry, Kind, PaneId, Place, TagId, Tools } from '../lib/types';
-import { baseName, crumbsOf, HOME, isVirtual, parentOf, pk, samePath, stripExt } from '../lib/paths';
+import { baseName, BIN_PREFIX, crumbsOf, HOME, isVirtual, parentOf, pk, RECYCLE, samePath, stripExt } from '../lib/paths';
 import { computeView, layoutOf, type ViewOpts, type ViewResult } from '../lib/view';
 import { coll } from '../lib/format';
 import { isArchive } from '../lib/fileTypes';
@@ -98,7 +98,7 @@ export const selectedEntries = (id: PaneId): Entry[] => {
 /* ----------------------------------------------------------- settings glue */
 export function setLayout(path: string | null, patchL: Partial<Layout>) {
   const s = getSettings();
-  if (s.rememberLayouts && path && !isVirtual(path)) {
+  if (s.rememberLayouts && path && (!isVirtual(path) || path === RECYCLE)) {
     const k = pk(path);
     const layouts = { ...s.layouts, [k]: { ...(s.layouts[k] || {}), ...patchL } };
     const keys = Object.keys(layouts);
@@ -193,6 +193,40 @@ export async function revealInTree(path: string) {
 
 let nextDir: 1 | -1 = 1; // direction of the page transition for the next navigation (-1 = going back / up)
 export interface NavOpts { push?: boolean; silent?: boolean; select?: string[] | null }
+/** Recycle Bin items as list entries (path = BIN_PREFIX + id, `origin` = folder it was deleted from, `modified` = when) */
+async function loadRecycle(): Promise<Entry[]> {
+  const items = await api.recycleList();
+  return items.map((i) => ({ name: i.name, path: BIN_PREFIX + i.id, isDir: i.isDir, size: i.size ?? 0, modified: i.deleted * 1000, created: null, hidden: false, readonly: false, origin: i.parent }));
+}
+export const isBinEntry = (e: Entry) => e.path.startsWith(BIN_PREFIX);
+const binIds = (list: Entry[]) => list.filter(isBinEntry).map((e) => e.path.slice(BIN_PREFIX.length));
+
+/** puts the selected Recycle Bin items back where they were deleted from */
+export async function restoreSelection(id: PaneId) {
+  const ids = binIds(selectedEntries(id)); if (!ids.length) return;
+  setLoading(true);
+  try { const n = await api.recycleRestore(ids); toast(t('bin.restored', { n }), 'success'); } catch (e) { toast(errText(e), 'error'); }
+  finally { setLoading(false); refreshAll(); }
+}
+/** deletes the selected Recycle Bin items for good */
+export async function purgeSelection(id: PaneId) {
+  const sel = selectedEntries(id).filter(isBinEntry); if (!sel.length) return;
+  const ok = await confirmDialog({ title: t('confirm.permTitle'), tone: 'danger', icon: Trash2, confirmIcon: Trash2, confirmLabel: t('cmd.deletePerm'),
+    message: sel.length === 1 ? t('confirm.permOne', { name: sel[0].name }) : t('confirm.permMany', { n: sel.length }) });
+  if (!ok) return;
+  setLoading(true);
+  try { const n = await api.recyclePurge(binIds(sel)); toast(t('bin.deleted', { n }), 'success'); } catch (e) { toast(errText(e), 'error'); }
+  finally { setLoading(false); refreshAll(); }
+}
+export async function emptyRecycle(id: PaneId) {
+  const n = pane(id).entries.length; if (!n) return;
+  const ok = await confirmDialog({ title: t('bin.empty'), tone: 'danger', icon: Trash2, confirmIcon: Trash2, confirmLabel: t('bin.empty'), message: t('bin.emptyAsk', { n }) });
+  if (!ok) return;
+  setLoading(true);
+  try { const k = await api.recyclePurge([]); toast(t('bin.deleted', { n: k }), 'success'); } catch (e) { toast(errText(e), 'error'); }
+  finally { setLoading(false); refreshAll(); }
+}
+
 export async function navigate(id: PaneId, path: string, { push = true, silent = false, select = null }: NavOpts = {}): Promise<boolean> {
   const token = pane(id).token + 1;
   const dir = nextDir; nextDir = 1;
@@ -200,7 +234,9 @@ export async function navigate(id: PaneId, path: string, { push = true, silent =
   if (!silent) setLoading(true);
   try {
     let entries: Entry[] = [];
-    if (isVirtual(path)) await loadDrives(); else entries = await api.listDir(path);
+    if (path === RECYCLE && !getSettings().layouts[pk(RECYCLE)]) setLayout(RECYCLE, { sortKey: 'modified', sortDir: 'desc' });
+    if (path === RECYCLE) entries = await loadRecycle();
+    else if (isVirtual(path)) await loadDrives(); else entries = await api.listDir(path);
     if (pane(id).token !== token) return false;
     const cur = pane(id);
     const changed = cur.path !== path;
@@ -379,6 +415,7 @@ export async function openEntry(e: Entry | undefined, id: PaneId) {
   try { await api.openItem(e.path); addRecent(e.path); } catch (err) { toast(errText(err), 'error'); }
 }
 export function openSelection(id: PaneId) {
+  if (pane(id).path === RECYCLE) { void restoreSelection(id); return; } // Enter in the Recycle Bin restores
   const sel = selectedEntries(id);
   if (sel.length === 1) void openEntry(sel[0], id); else sel.filter((e) => !e.isDir).forEach((e) => void openEntry(e, id));
 }
@@ -389,10 +426,12 @@ export async function openRecent(path: string) {
 export const openNewWindow = (path: string | null) => api.newWindow(path).catch((err) => toast(errText(err), 'error'));
 export const revealItem = (path: string) => api.revealItem(path).catch((err) => toast(errText(err), 'error'));
 export const openWith = (tool: string, path: string) => api.openWith(tool, path).catch((err) => toast(errText(err), 'error'));
-export const openRecycle = () => api.openItem('shell:RecycleBinFolder').catch((err) => toast(errText(err), 'error'));
+/** the app's own Recycle Bin manager (not Explorer's) */
+export const openRecycle = () => navigate(st().activePane, RECYCLE);
 export async function setWallpaper(path: string) { try { await api.setWallpaper(path); toast(t('msg.wallpaper'), 'success'); } catch (err) { toast(errText(err), 'error'); } }
 
 export function copyToClipboard(id: PaneId, cut: boolean) {
+  if (pane(id).path === RECYCLE) return;
   const paths = [...pane(id).selected];
   if (!paths.length) return;
   S.setState({ clip: { paths, cut } });
@@ -490,6 +529,7 @@ export async function copyToOtherPane(id: PaneId, mv: boolean) {
 }
 
 export async function deleteSelection(id: PaneId, permanent: boolean) {
+  if (pane(id).path === RECYCLE) return purgeSelection(id); // Delete in the Recycle Bin deletes for good
   const sel = selectedEntries(id);
   if (!sel.length) return;
   // moving to the Recycle Bin is undoable (Ctrl+Z), so it never asks; only a permanent delete does
@@ -555,6 +595,7 @@ export async function randomRename(id: PaneId, pattern: string) {
   toast(t('msg.randomDone', { n: done.length }), 'success');
 }
 export async function renameSelection(id: PaneId) {
+  if (pane(id).path === RECYCLE) return;
   const sel = selectedEntries(id);
   if (sel.length === 1) { beginRename(id, sel[0].path); return; }
   if (sel.length < 2) return;
@@ -615,12 +656,13 @@ export async function compressSelection(id: PaneId, kind: 'zip' | 'rar') {
 
 export function showProperties(id: PaneId, only?: Entry[]) {
   const p = pane(id);
+  if (p.path === RECYCLE) return;
   const sel = only || selectedEntries(id);
   if (sel.length) { openModal('props', { targets: sel }); return; }
   if (p.path && !isVirtual(p.path)) openModal('props', { targets: [{ name: baseName(p.path), path: p.path, isDir: true, size: 0, modified: null, created: null, hidden: false, readonly: false } as Entry] });
 }
 export function showDriveProperties(d: Drive) { openModal('props', { drive: d }); }
-export const previewEntry = (e: Entry | undefined) => { if (e && !e.isDir) openModal('lightbox', e); };
+export const previewEntry = (e: Entry | undefined) => { if (e && !e.isDir && !e.path.startsWith(BIN_PREFIX)) openModal('lightbox', e); };
 
 /* ------------------------------------------------------- sidebar + helpers */
 export const setActivePane = (id: PaneId) => { if (st().activePane !== id) S.setState({ activePane: id }); };

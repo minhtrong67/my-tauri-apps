@@ -1,7 +1,12 @@
 export const HOME = '@home';
 export const isWin = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform);
-/** Home page (virtual) or This PC ('') */
-export const isVirtual = (p: string | null) => p === '' || p === HOME;
+/** the app's own Recycle Bin view (a virtual place whose items are not real paths) */
+export const RECYCLE = '::recycle';
+/** prefix of the path of an item inside the Recycle Bin view */
+export const BIN_PREFIX = '::bin::';
+/** Home page (virtual), This PC ('') or the Recycle Bin */
+export const isVirtual = (p: string | null) => p === '' || p === HOME || p === RECYCLE;
+export const isRecycle = (p: string | null) => p === RECYCLE;
 export const pk = (p: string) => (isWin ? p.toLowerCase() : p);
 export const samePath = (a: string, b: string) => (isWin ? a.toLowerCase() === b.toLowerCase() : a === b);
 export const sepOf = (p: string) => (p.includes('\\') || /^[A-Za-z]:/.test(p) ? '\\' : '/');
@@ -10,7 +15,7 @@ export const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ||
 
 /** Parent folder; '' means "This PC", null means there is none. */
 export function parentOf(p: string | null): string | null {
-  if (!p || p === HOME) return null;
+  if (!p || p === HOME || p === RECYCLE) return null;
   const trimmed = p.length > 3 ? p.replace(/[\\/]+$/, '') : p;
   if (/^[A-Za-z]:[\\/]?$/.test(trimmed) || trimmed === '/') return '';
   const i = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
@@ -22,7 +27,7 @@ export function parentOf(p: string | null): string | null {
 
 export interface Crumb { label: string; path: string }
 export function crumbsOf(p: string | null, driveName?: (path: string) => string | undefined): Crumb[] {
-  if (!p || p === HOME) return [];
+  if (!p || p === HOME || p === RECYCLE) return [];
   const m = p.match(/^([A-Za-z]:)[\\/]?(.*)$/);
   const out: Crumb[] = [];
   if (m) {

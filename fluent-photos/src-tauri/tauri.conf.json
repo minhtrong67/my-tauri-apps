@@ -77,7 +77,12 @@
         "installerIcon": "installer/setup.ico",
         "uninstallerIcon": "installer/uninstall.ico",
         "headerImage": "installer/header.bmp",
-        "sidebarImage": "installer/sidebar.bmp"
+        "sidebarImage": "installer/sidebar.bmp",
+        "languages": [
+          "English",
+          "Vietnamese"
+        ],
+        "displayLanguageSelector": false
       }
     }
   }

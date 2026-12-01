@@ -11,17 +11,19 @@ export function h(html: string): HTMLElement {
   return tpl.content.firstElementChild as HTMLElement;
 }
 
-/* ───────────── snackbar ───────────── */
+/* ───────────── snackbar ─────────────
+   Used sparingly: errors and warnings that need attention, plus short confirmations where nothing else on screen changes (e.g. Copied). */
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
-const MAX_TOASTS = 3;
+const MAX_TOASTS = 2;
+const LIFE: Record<ToastKind, number> = { success: 1600, info: 1800, warning: 3200, error: 4200 };
 export function toast(msg: string, kind: ToastKind = 'info') {
   let host = document.getElementById('toasts');
   if (!host) { host = document.createElement('div'); host.id = 'toasts'; host.setAttribute('role', 'status'); host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }
   const ic: IconName = kind === 'error' ? 'error' : kind === 'success' ? 'ok' : kind === 'warning' ? 'warn' : 'info';
-  const ms = kind === 'error' ? 5200 : 2800;
-  // Collapse an identical toast that is already on screen instead of stacking duplicates.
-  for (const old of Array.from(host.children) as HTMLElement[]) if (old.dataset.msg === msg && old.dataset.kind === kind) old.remove();
-  const el = h(`<div class="snackbar ${kind}" data-msg="${esc(msg)}" data-kind="${kind}" style="--life:${ms}ms">${icon(ic)}<span class="sb-msg">${esc(msg)}</span><button class="sb-x" aria-label="×">${icon('close')}</button><i class="sb-bar"></i></div>`);
+  // Replace an identical toast instead of stacking duplicates.
+  for (const old of Array.from(host.children) as HTMLElement[]) if (old.dataset.msg === msg) old.remove();
+  const closable = kind === 'error' || kind === 'warning';
+  const el = h(`<div class="snackbar ${kind}" data-msg="${esc(msg)}">${icon(ic)}<span class="sb-msg">${esc(msg)}</span>${closable ? `<button class="sb-x" aria-label="×">${icon('close')}</button>` : ''}</div>`);
   host.appendChild(el);
   while (host.children.length > MAX_TOASTS) (host.firstElementChild as HTMLElement).remove();
   let timer = 0;
@@ -29,13 +31,13 @@ export function toast(msg: string, kind: ToastKind = 'info') {
     clearTimeout(timer);
     if (el.classList.contains('out')) return;
     el.classList.add('out');
-    setTimeout(() => el.remove(), document.documentElement.dataset.motion === 'off' ? 0 : 260);
+    setTimeout(() => el.remove(), document.documentElement.dataset.motion === 'off' ? 0 : 200);
   };
-  const arm = (t: number) => { clearTimeout(timer); timer = window.setTimeout(dismiss, t); };
-  arm(ms);
-  el.addEventListener('pointerenter', () => { clearTimeout(timer); el.classList.add('hold'); });
-  el.addEventListener('pointerleave', () => { el.classList.remove('hold'); arm(1400); });
-  el.querySelector('.sb-x')!.addEventListener('click', dismiss);
+  const arm = (ms: number) => { clearTimeout(timer); timer = window.setTimeout(dismiss, ms); };
+  arm(LIFE[kind]);
+  el.addEventListener('pointerenter', () => clearTimeout(timer));
+  el.addEventListener('pointerleave', () => arm(900));
+  el.querySelector('.sb-x')?.addEventListener('click', dismiss);
 }
 
 /* ───────────── dialog ───────────── */

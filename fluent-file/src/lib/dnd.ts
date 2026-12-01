@@ -25,10 +25,10 @@ export function beginDrag(startEvent: PointerEvent | React.PointerEvent, paths: 
       started = true; active = true; onStart?.(paths);
     }
     if (onLeave && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth - 1 || e.clientY >= window.innerHeight - 1)) { end(null, true); onLeave(paths); return; }
-    // the ghost and the grabbing cursor only appear over a place the files can actually be dropped (like Explorer)
+    // the ghost follows the pointer from the first pixel of the drag; the "Move to ..." tip appears only over a valid folder
     const t = targetAt(e.clientX, e.clientY, null);
-    mark(t); document.body.style.cursor = t ? 'grabbing' : '';
-    useUI.setState({ dragging: t ? { paths, x: e.clientX, y: e.clientY, copy: e.ctrlKey || e.metaKey, target: t.dataset.dropPath } : null });
+    mark(t); document.body.style.cursor = 'grabbing';
+    useUI.setState({ dragging: { paths, x: e.clientX, y: e.clientY, copy: e.ctrlKey || e.metaKey, target: t?.dataset.dropPath } });
   };
   const end = (e: PointerEvent | null, cancel: boolean) => {
     window.removeEventListener('pointermove', move); document.documentElement.removeEventListener('mouseleave', leave); window.removeEventListener('pointerup', up, true); window.removeEventListener('keydown', key, true);

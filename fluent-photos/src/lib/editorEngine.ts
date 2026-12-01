@@ -3,7 +3,6 @@ import { uid } from "./utils";
 
 export interface Adj { brightness: number; contrast: number; saturation: number; warmth: number; tint: number; highlights: number; shadows: number; sharpness: number; vignette: number; hue: number; blur: number }
 export const ZERO_ADJ: Adj = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, tint: 0, highlights: 0, shadows: 0, sharpness: 0, vignette: 0, hue: 0, blur: 0 };
-export const ADJ_KEYS = Object.keys(ZERO_ADJ) as (keyof Adj)[];
 
 export type Pt = [number, number];
 export interface StrokeItem { id: string; type: "stroke"; pts: Pt[]; color: string; width: number; highlighter: boolean }

@@ -1,8 +1,10 @@
 import { Component, useCallback, useEffect, useState, type ReactNode, lazy, Suspense } from "react";
 import { Files, FolderHeart, Heart, Images, Settings as Gear, Image as ImageIcon, Upload, RefreshCw, PanelLeft } from "lucide-react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { app, confirmDialog, settings, setSetting, useApp, useSettings, useT, t } from "./lib/store";
-import { applyMaterial, applyTheme, FONTS, themeReady } from "./lib/theme";
+import { applyMaterial, applyTheme, refreshSystemAccent, themeReady } from "./lib/theme";
+import { resolveLang } from "./lib/i18n";
 import { api, isTauri } from "./lib/tauri";
 import { boot, openPath, setScope } from "./lib/actions";
 import { cx } from "./lib/utils";
@@ -31,19 +33,28 @@ class Boundary extends Component<{ children: ReactNode }, { err: string | null }
 }
 
 function useTheme() {
-  const theme = useSettings((s) => s.theme), accent = useSettings((s) => s.accent), size = useSettings((s) => s.fontSize), font = useSettings((s) => s.font);
+  const theme = useSettings((s) => s.theme), accent = useSettings((s) => s.accent), size = useSettings((s) => s.fontSize);
   const lang = useSettings((s) => s.lang), reduce = useSettings((s) => s.reduceMotion), material = useSettings((s) => s.material);
+  const [sysTick, setSysTick] = useState(0);
   useEffect(() => {
     const run = () => {
-      const dark = applyTheme(theme, accent, size, (FONTS.find((f) => f.id === font) ?? FONTS[0]).stack);
+      const dark = applyTheme(theme, accent, size);
       applyMaterial(theme, material, dark).then((ok) => app.set({ materialOk: ok }));
     };
     run();
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", run);
     return () => mq.removeEventListener("change", run);
-  }, [theme, accent, size, font, material]);
-  useEffect(() => { document.documentElement.lang = lang; document.documentElement.classList.toggle("reduce-motion", reduce); }, [lang, reduce]);
+  }, [theme, accent, size, material, sysTick]);
+  // "Automatic" accent: read it from Windows now, and again whenever the window regains focus (the user may have changed it)
+  useEffect(() => {
+    if (accent !== "auto") return;
+    const read = () => refreshSystemAccent().then((changed) => changed && setSysTick((n) => n + 1));
+    read();
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, [accent]);
+  useEffect(() => { document.documentElement.lang = resolveLang(lang); document.documentElement.classList.toggle("reduce-motion", reduce); }, [lang, reduce]);
 }
 
 /** Asks before leaving the editor with unsaved changes. */
@@ -90,7 +101,7 @@ function Nav() {
   );
   return (
     <>
-      <nav className="hidden md:flex flex-col shrink-0 overflow-hidden pb-2 pt-1 gap-0.5 transition-[width] duration-200 ease-fluent" style={{ width: compact ? "var(--nav-w-compact)" : "var(--nav-w)", paddingInline: 3 }} aria-label="main">
+      <nav data-nav className="hidden md:flex flex-col shrink-0 overflow-hidden pb-2 pt-1 gap-0.5 transition-[width] duration-200 ease-fluent" style={{ width: compact ? "var(--nav-w-compact)" : "var(--nav-w)", paddingInline: 3 }} aria-label="main">
         <div className="flex items-center h-10 mb-1 gap-1 pl-[5px]">
           <Tip label={tt("nav.toggle")} side="right"><button onClick={toggleNav} aria-label={tt("nav.toggle")} disabled={w < 960} className="btn btn-icon shrink-0"><PanelLeft size={18} strokeWidth={1.75} /></button></Tip>
           <img src="/icon.svg" alt="" className={cx("size-5 ml-1 shrink-0 transition-opacity duration-150", compact && "opacity-0")} draggable={false} /><span className={cx("font-semibold truncate whitespace-nowrap transition-opacity duration-150", compact && "opacity-0")}>{tt("app")}</span>
@@ -139,14 +150,23 @@ function Shell() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener("contextmenu", noCtx); un?.(); };
   }, []);
 
-  useEffect(() => { document.title = view === "gallery" || !current ? tt("app") : `${current.split(/[\\/]/).pop()} - ${tt("app")}`; }, [view, current, tt]);
+  useEffect(() => {
+    const title = view === "gallery" || !current ? tt("app") : `${current.split(/[\\/]/).pop()} - ${tt("app")}`;
+    document.title = title;
+    if (isTauri) getCurrentWindow().setTitle(title).catch(() => {}); // shown in the title bar and on the taskbar
+  }, [view, current, tt]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.ctrlKey && e.key === ",") { e.preventDefault(); app.set({ settingsOpen: true }); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
   void setSetting; void settings;
 
   return (
     <div className="h-full flex flex-col md:flex-row bg-app text-on-surface" style={{ ["--toast-bottom" as string]: view === "viewer" ? "10px" : "24px" }}>
       {view === "gallery" && <Nav />}
       <main data-layer={view === "gallery" ? "" : undefined} className={cx("flex-1 min-w-0 min-h-0 relative", view === "gallery" ? "overflow-hidden bg-layer border-t border-outline-variant md:border-l md:rounded-tl-lg" : "")}>
-        {view === "gallery" && <div key="g" className="h-full anim-fade"><Gallery /></div>}
+        <div className={view === "gallery" ? "h-full anim-fade" : "absolute inset-0 invisible pointer-events-none"} aria-hidden={view !== "gallery"}><Gallery /></div>
         {view === "viewer" && current && <div key="v" className="h-full anim-fade"><Viewer /></div>}
         {view === "editor" && current && <div key="e" className="h-full anim-fade"><Suspense fallback={null}><Editor /></Suspense></div>}
       </main>

@@ -1,12 +1,12 @@
 import { FolderIcon } from './FolderIcon';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Copy, Filter, History, FolderClosed, HardDrive, Home, LayoutGrid, List, Monitor, PanelRight, Columns2, Plus, RefreshCw, Search, X } from '../lib/icons';
+import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Copy, Filter, History, FolderClosed, HardDrive, Home, LayoutGrid, List, Monitor, PanelRight, Columns2, Plus, RefreshCw, Search, X, Trash2 } from '../lib/icons';
 import { useExplorer, moveTab, activeTab, goBack, goForward, goUp, refresh, navigate, newTab, closeTab, switchTab, setFilter, deepSearch, clearSearch, copyText, getView, setLayout, setActivePane } from '../store/explorer';
 import { useSettings } from '../store/settings';
 import { openModal, showMenu } from '../store/ui';
 import { useT } from '../lib/i18n';
 import { api } from '../lib/api';
-import { baseName, crumbsOf, HOME, isVirtual, parentOf, samePath } from '../lib/paths';
+import { baseName, crumbsOf, HOME, isVirtual, parentOf, RECYCLE, samePath } from '../lib/paths';
 import { IconButton } from './ui/Buttons';
 import { historyItems, toggleDual } from '../lib/menus';
 import { layoutOf } from '../lib/view';
@@ -19,9 +19,10 @@ import type { PaneId } from '../lib/types';
 export function TabsBar({ id }: { id: PaneId }) {
   const t = useT();
   const tabs = useExplorer((s) => s.panes[id].tabs); const active = useExplorer((s) => s.panes[id].active); const places = useExplorer((s) => s.places);
-  const title = (p: string | null) => (p === HOME ? t('place.home') : p === null || p === '' ? t('place.thispc') : baseName(p));
+  const title = (p: string | null) => (p === HOME ? t('place.home') : p === RECYCLE ? t('place.recycle') : p === null || p === '' ? t('place.thispc') : baseName(p));
   const icon = (p: string | null) => {
     if (p === HOME) return <Home className="size-4" strokeWidth={1.6} />;
+    if (p === RECYCLE) return <Trash2 className="size-4" strokeWidth={1.6} />;
     if (p === null || p === '') return <Monitor className="size-4" strokeWidth={1.6} />;
     if (parentOf(p) === '') return <HardDrive className="size-4" strokeWidth={1.6} />;
     const pl = places.find((x) => samePath(x.path, p)); const I = pl ? PLACE_ICON[pl.id] : null;
@@ -49,7 +50,7 @@ export function TabsBar({ id }: { id: PaneId }) {
       <div ref={ref} role="tablist" className="-mb-px flex min-w-0 items-end gap-1 overflow-x-auto pb-px [scrollbar-width:none]">
         {tabs.map((tb, i) => (
           <div key={tb.id} role="tab" aria-selected={i === active} title={tb.path || t('place.thispc')} onPointerDown={(e) => { startDrag(e, i); if (e.button === 0) { setActivePane(id); void switchTab(id, i); } if (e.button === 1) { e.preventDefault(); void closeTab(id, i); } }}
-            className={`group/tab relative flex h-9 min-w-[7.5rem] max-w-[24rem] shrink grow-0 basis-64 items-center gap-2 rounded-t-lg border border-b-0 px-3 transition-colors duration-100 ${tb.isNew ? 'animate-[tab-in_.2s_var(--ease-fast)]' : ''} ${dragging === i ? 'z-20 bg-surface-container-high shadow-[var(--shadow-2)]' : ''} ${i === active ? 'z-10 -mb-px border-outline-variant bg-surface text-on-surface' : 'border-transparent text-on-surface-variant hover:bg-on-surface/5'}`}>
+            className={`group/tab relative flex h-9 min-w-[11rem] max-w-[26rem] shrink grow-0 basis-[17rem] items-center gap-2 rounded-t-lg border border-b-0 px-3 transition-colors duration-100 ${tb.isNew ? 'animate-[tab-in_.2s_var(--ease-fast)]' : ''} ${dragging === i ? 'z-20 bg-surface-container-high shadow-[var(--shadow-2)]' : ''} ${i === active ? 'z-10 -mb-px border-outline-variant bg-surface text-on-surface' : 'border-transparent text-on-surface-variant hover:bg-on-surface/5'}`}>
             <span className={i === active ? 'text-primary' : ''}>{icon(tb.path)}</span>
             <span className="min-w-0 flex-1 truncate">{title(tb.path)}</span>
             {tabs.length > 1 && <button type="button" tabIndex={-1} aria-label={t('tab.close')} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); void closeTab(id, i); }} className={`ibtn sm !size-6 flex-none ${i === active ? "opacity-100" : "opacity-0 group-hover/tab:opacity-100"}`}><X className="!size-3.5" /></button>}
@@ -98,7 +99,7 @@ export function NavBar({ id }: { id: PaneId }) {
     <div className="flex flex-none items-center gap-1 border-b border-outline-variant px-2 py-1.5">
       <IconButton icon={ArrowLeft} label={t('nav.back')} kbd="Alt+←" disabled={!tab.back.length} onClick={() => void goBack(id)} onContextMenu={(e) => { e.preventDefault(); const it = historyItems(id, 'back'); if (it.length) { const r = e.currentTarget.getBoundingClientRect(); showMenu(it, r.left, r.bottom + 4, r.right); } }} />
       <IconButton icon={ArrowRight} label={t('nav.forward')} kbd="Alt+→" disabled={!tab.fwd.length} onClick={() => void goForward(id)} onContextMenu={(e) => { e.preventDefault(); const it = historyItems(id, 'fwd'); if (it.length) { const r = e.currentTarget.getBoundingClientRect(); showMenu(it, r.left, r.bottom + 4, r.right); } }} />
-      <IconButton icon={ArrowUp} label={t('nav.up')} kbd="Alt+↑" disabled={!path || path === '' || path === HOME} onClick={() => goUp(id)} />
+      <IconButton icon={ArrowUp} label={t('nav.up')} kbd="Alt+↑" disabled={!path || path === '' || path === HOME || path === RECYCLE} onClick={() => goUp(id)} />
       <IconButton icon={RefreshCw} label={t('nav.refresh')} kbd="F5" onClick={() => void refresh(id)} />
       <div className="input-box relative mx-1 min-w-0 flex-1 !pl-1" onClick={(e) => { if (!(e.target as HTMLElement).closest('button') && !editing) beginEdit(); }}>
         {editing ? (
@@ -108,7 +109,7 @@ export function NavBar({ id }: { id: PaneId }) {
         ) : (
           <div ref={crumbsRef} className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
             <button type="button" data-drop-path="" onClick={() => void navigate(id, '')} className="ibtn sm !size-6 flex-none" aria-label={t('place.thispc')}><Monitor /></button>
-            {path === HOME ? <span className="px-2">{t('place.home')}</span> : path === '' ? <span className="px-2">{t('place.thispc')}</span> :
+            {path === HOME ? <span className="px-2">{t('place.home')}</span> : path === RECYCLE ? <span className="px-2">{t('place.recycle')}</span> : path === '' ? <span className="px-2">{t('place.thispc')}</span> :
               crumbs.map((c, i) => (
                 <span key={c.path} className="flex items-center">
                   <button type="button" aria-label="Subfolders" onClick={(e) => void subMenu(e, i === 0 ? '' : crumbs[i - 1].path)} className="ibtn sm !size-6"><ChevronRight className="!size-3.5" strokeWidth={1.75} /></button>
@@ -153,7 +154,7 @@ export function StatusBar({ id }: { id: PaneId }) {
   const drive = real ? drives.filter((d) => samePath(path as string, d.path) || (path as string).toLowerCase().startsWith(d.path.toLowerCase())).sort((a, b) => b.path.length - a.path.length)[0] : undefined;
   return (
     <div className="flex h-8 flex-none items-center gap-3 border-t border-outline-variant px-3 text-xs text-on-surface-variant">
-      <span className="truncate">{search ? t('status.results', { n: n.toLocaleString() }) : real ? (n === 1 ? t('status.item') : t('status.items', { n: n.toLocaleString() })) : path === HOME ? t('status.hint') : ''}</span>
+      <span className="truncate">{search ? t('status.results', { n: n.toLocaleString() }) : real || path === RECYCLE ? (n === 1 ? t('status.item') : t('status.items', { n: n.toLocaleString() })) : path === HOME ? t('status.hint') : ''}</span>
       {count > 0 && <span className="truncate text-primary">{t('status.selected', { n: count.toLocaleString() })}{bytes ? ' · ' + fmtSize(bytes, true) : ''}</span>}
       <span className="flex-1" />
       {drive && <span className="mr-1 flex items-center gap-1.5 max-[900px]:hidden" title={drive.path}><HardDrive className="size-3.5" />{t('status.free', { free: fmtSize(drive.free, true) })}</span>}

@@ -1,3 +1,4 @@
+import { ListSkeleton, useAfterPaint } from './Skeletons';
 import type { MouseEvent, ReactNode } from 'react';
 import { tr } from '../lib/i18n';
 import { Cover } from './Cover';
@@ -40,16 +41,18 @@ function EntityRow({ e }: { e: Entity }) {
 }
 
 /** Album / nghệ sĩ / playlist dạng lưới hoặc danh sách */
-export function EntityBrowser({ items, mode, className = '', footer }: { items: Entity[]; mode: ViewMode; className?: string; footer?: ReactNode }) {
+export function EntityBrowser({ items, mode, className = '', footer, round }: { items: Entity[]; mode: ViewMode; className?: string; footer?: ReactNode; round?: boolean }) {
+  const ready = useAfterPaint(items.length > 40);
+  if (!ready) return <div className={`overflow-hidden pt-2 ${className}`}><ListSkeleton mode={mode} round={round} /></div>;
   if (mode === 'grid') {
     return (
       <VirtualGrid
-        className={className} items={items} footer={footer}
+        className={`${className} fade-swap`} items={items} footer={footer}
         renderItem={(e) => (
           <MediaCard fluid round={e.round} track={e.track} title={e.title} subtitle={e.subtitle} onOpen={e.onOpen} onPlay={e.onPlay} onContextMenu={e.onContext} fallbackIcon={<Icon name={e.icon ?? 'queue_music'} size={48} fill />} />
         )}
       />
     );
   }
-  return <VirtualList className={className} items={items} rowHeight={56} footer={footer} renderRow={(e) => <EntityRow e={e} />} />;
+  return <VirtualList className={`${className} fade-swap`} items={items} rowHeight={56} footer={footer} renderRow={(e) => <EntityRow e={e} />} />;
 }

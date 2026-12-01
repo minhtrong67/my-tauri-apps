@@ -5,6 +5,7 @@ import { VirtualGrid } from './VirtualGrid';
 import { VirtualList } from './VirtualList';
 import { openMenuAt, openMenuBelow } from './ui';
 import { trackMenu } from '../lib/menus';
+import { ListSkeleton, useAfterPaint } from './Skeletons';
 import { useStore } from '../lib/store';
 import type { Track, ViewMode } from '../lib/types';
 
@@ -28,17 +29,19 @@ export function TrackListView({
   onReorder?: (from: number, to: number) => void; hideAlbum?: boolean;
 }) {
   const dragFrom = useRef(-1);
+  const ready = useAfterPaint(tracks.length > 60);
+  if (!ready) return <div className={`overflow-hidden ${className}`}>{header}<ListSkeleton mode={mode} /></div>;
   if (mode === 'grid') {
     return (
       <VirtualGrid
-        className={className} items={tracks} header={header} footer={footer}
+        className={`${className} fade-swap`} items={tracks} header={header} footer={footer}
         renderItem={(t, i) => <TrackCard track={t} onPlay={() => onPlayAt(i)} onRemove={onRemove ? () => onRemove(i) : undefined} removeLabel={removeLabel} />}
       />
     );
   }
   return (
     <VirtualList
-      className={className} items={tracks} rowHeight={56} header={header} footer={footer}
+      className={`${className} fade-swap`} items={tracks} rowHeight={56} header={header} footer={footer}
       renderRow={(t, i) => (
         <TrackRow
           track={t} index={i} showAlbum={!hideAlbum} onPlay={() => onPlayAt(i)}

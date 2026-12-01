@@ -1,11 +1,11 @@
 import { FolderIcon } from './FolderIcon';
 import { memo, useMemo, useRef, useState } from 'react';
 import { ChevronRight, HardDrive, Home, Monitor, Trash2 } from '../lib/icons';
-import { useExplorer, navigate, toggleTree, openRecycle, setActivePane } from '../store/explorer';
+import { useExplorer, navigate, toggleTree, setActivePane } from '../store/explorer';
 import { useSettings } from '../store/settings';
 import { showMenu } from '../store/ui';
 import { useT } from '../lib/i18n';
-import { baseName, HOME, parentOf, pk, samePath } from '../lib/paths';
+import { baseName, HOME, parentOf, pk, RECYCLE, samePath } from '../lib/paths';
 import type { Drive, PaneId } from '../lib/types';
 import { PLACE_ICON, driveLabel } from './Pages';
 import { sidebarMenuItems } from '../lib/menus';
@@ -18,7 +18,7 @@ function NavItem({ icon: Icon, tint, label, path, active, onClick, drive, id, de
       {qline && <span aria-hidden className={`pointer-events-none absolute right-1 left-1 z-10 h-0.5 rounded-full bg-primary ${qline === 'before' ? '-top-[3px]' : '-bottom-[3px]'}`} />}
       {active && <span aria-hidden className="absolute top-1/2 left-0 h-4 w-[3px] -translate-y-1/2 rounded-full bg-primary" />}
       {trailing}
-      <button type="button" title={path || label} data-drop-path={path && path !== HOME ? path : undefined} onClick={onClick} onPointerDown={onQuickDown}
+      <button type="button" title={path || label} data-drop-path={path && path !== HOME && path !== RECYCLE ? path : undefined} onClick={onClick} onPointerDown={onQuickDown}
         onContextMenu={(e) => { e.preventDefault(); showMenu(sidebarMenuItems(id, path, drive), e.clientX, e.clientY); }}
         className="flex min-h-8 min-w-0 flex-1 items-center gap-3 rounded-[inherit] py-1 pr-3 pl-3 text-left">
         {folder || !Icon ? <FolderIcon path={path} size={20} /> : <Icon className={`size-[1.125rem] ${active && !tint ? 'text-primary' : ''}`} strokeWidth={1.6} style={tint ? { color: tint } : undefined} />}
@@ -101,7 +101,7 @@ export function Sidebar() {
       <NavItem id={id} icon={Monitor} tint={tc('thispc')} label={t('place.thispc')} path="" active={cur === ''} onClick={go('')} />
       {drives.map((d) => <TreeRow key={d.path} path={d.path} name={d.name} drive={d} depth={0} cur={cur} id={id} />)}
       <div className="mt-2 border-t border-outline-variant/50 pt-2">
-        <NavItem id={id} icon={Trash2} tint={tc('recycle')} label={t('place.recycle')} path="shell:RecycleBinFolder" active={false} onClick={() => void openRecycle()} />
+        <NavItem id={id} icon={Trash2} tint={tc('recycle')} label={t('place.recycle')} path={RECYCLE} active={cur === RECYCLE} onClick={go(RECYCLE)} />
       </div>
       <span hidden>{parentOf('')}</span>
     </nav>

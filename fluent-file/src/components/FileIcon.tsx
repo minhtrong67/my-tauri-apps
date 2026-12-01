@@ -105,8 +105,9 @@ function FitImage({ src, onError }: { src: string; onError: () => void }) {
 
 /** Thumbnail with graceful fallback to the file-type icon. */
 export const Thumb = memo(function Thumb({ entry, size, iconSize, big, enabled }: { entry: Entry; size: number; iconSize: number; big?: boolean; enabled: boolean }) {
-  const raster = enabled && isRaster(entry);
-  const svg = enabled && isSvg(entry) && entry.size < 4 * 1024 * 1024;
+  const inBin = entry.path.startsWith('::bin::');
+  const raster = enabled && !inBin && isRaster(entry);
+  const svg = enabled && !inBin && isSvg(entry) && entry.size < 4 * 1024 * 1024;
   const key = `${entry.path}|${entry.modified}|${size}`;
   const [src, setSrc] = useState<string | null>(() => cache.get(key) ?? null);
   const [bad, setBad] = useState(false);

@@ -56,16 +56,16 @@ export function mountConvert(host: HTMLElement) {
     if (b) { dir = b.dataset.d as typeof dir; delim = dir === 'to' ? 'auto' : ','; chrome(); sync(); convert(); }
   });
   fmtSel = new Select(el.querySelector('#cv-fmt')!, (v) => { if (dir === 'from') outFmt = v as Out; else inFmt = v as In; chrome(); convert(); });
-  el.querySelector('#cv-copy')!.addEventListener('click', async () => { if (outputEl.value) { await copyText(outputEl.value); toast(t('toast.copied'), 'success'); } else toast(t('toast.nothingToCopy')); });
+  el.querySelector('#cv-copy')!.addEventListener('click', async () => { if (outputEl.value) { await copyText(outputEl.value); toast(t('toast.copied'), 'success'); } });
   el.querySelector('#cv-save')!.addEventListener('click', async () => {
-    if (!outputEl.value) return toast(t('toast.nothingToCopy'));
+    if (!outputEl.value) return;
     const base = displayName(active()).replace(/\.[^.]+$/, '');
     const ext = dir === 'from' ? outExt : 'json';
     const p = await saveTextAs({ text: outputEl.value, name: `${base}.${ext}`, filters: [{ name: ext.toUpperCase(), extensions: [ext.split('.').pop()!] }, { name: 'All files', extensions: ['*'] }] });
-    if (p) toast(t('toast.saved', { name: p.replace(/^.*[\\/]/, '') }), 'success');
+    if (p) toast(t('toast.saved'), 'success');
   });
   el.querySelector('#cv-tab')!.addEventListener('click', () => {
-    if (!outputEl.value) return toast(t('toast.nothingToCopy'));
+    if (!outputEl.value) return;
     const base = displayName(active()).replace(/\.[^.]+$/, '');
     create(outputEl.value, { name: `${base}.${dir === 'from' ? outExt : 'json'}` });
     setView('editor');

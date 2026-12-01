@@ -219,8 +219,8 @@ async function onClick(e: Event) {
   if (!li || target.closest('.tn-more')) return;
   const act = target.closest<HTMLElement>('[data-a]')?.dataset.a;
   const path = li._path!, node = li._node!;
-  if (act === 'path') { await copyText(formatPath(path)); return void toast(t('toast.pathCopied'), 'success'); }
-  if (act === 'value') { await copyText(valueText(node)); return void toast(t('toast.valueCopied'), 'success'); }
+  if (act === 'path') { await copyText(formatPath(path)); return void toast(t('toast.copied'), 'success'); }
+  if (act === 'value') { await copyText(valueText(node)); return void toast(t('toast.copied'), 'success'); }
   if (act === 'add') return void addChild(li);
   if (act === 'edit') return edit(li);
   if (act === 'del') return remove(path);
@@ -273,7 +273,6 @@ function edit(li: HTMLElement) {
     try { node = parseJson(inp.value.trim()); if (node.type === 'object' || node.type === 'array') throw 0; }
     catch { node = fromValue(inp.value); }
     writeBack(replaceAtPath(root!, path, node));
-    toast(t('toast.edited'), 'success');
   };
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
   inp.addEventListener('blur', () => finish(true));
@@ -282,7 +281,6 @@ function edit(li: HTMLElement) {
 function remove(path: PathSeg[]) {
   if (!root) return;
   writeBack(replaceAtPath(root, path, null));
-  toast(t('toast.deleted'), 'success');
 }
 
 
@@ -309,6 +307,5 @@ async function addChild(li: HTMLElement) {
   } else next = { ...n, items: [...n.items, val] };
   expanded().add(key_(path));
   writeBack(replaceAtPath(root, path, next));
-  toast(t('tree.added'), 'success');
 }
 const key_ = key;

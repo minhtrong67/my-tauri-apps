@@ -39,11 +39,11 @@ export function VirtualList<T>({
 
   return (
     <div className={`relative min-h-0 ${className}`}>
-    <div ref={ref} className="h-full overflow-y-auto overflow-x-hidden" onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}>
+    <div ref={ref} className="h-full overflow-y-auto overflow-x-hidden" onScroll={(e) => { const t = (e.target as HTMLDivElement).scrollTop; setScrollTop((p) => (Math.abs(t - p) >= rowHeight / 2 || t === 0 ? t : p)); }}>
       {header && <div ref={headRef}>{header}</div>}
       <div style={{ height: items.length * rowHeight, position: 'relative' }}>
         {items.slice(start, end).map((it, k) => (
-          <div key={start + k} style={{ position: 'absolute', top: (start + k) * rowHeight, left: 0, right: 0, height: rowHeight }}>
+          <div key={start + k} style={{ position: 'absolute', top: (start + k) * rowHeight, left: 0, right: 0, height: rowHeight, contain: 'layout paint' }}>
             {renderRow(it, start + k)}
           </div>
         ))}

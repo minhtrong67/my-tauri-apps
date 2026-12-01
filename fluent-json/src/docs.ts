@@ -15,14 +15,26 @@ export interface Doc {
   saved: string;
   state: EditorState;
   dirty: boolean;
+  /** Hidden empty document kept while the welcome screen is shown (no tab, never saved). */
+  placeholder?: boolean;
 }
 
 export const docs: Doc[] = [];
 let activeId = '';
 let seq = 0;
-let untitledSeq = 0;
+/** Lowest "Untitled-N" number not used by an open tab, so closing a tab frees its number. */
+function nextUntitled(): number {
+  const used = new Set(docs.map((d) => d.untitled));
+  let n = 1;
+  while (used.has(n)) n++;
+  return n;
+}
 
 export const active = (): Doc => docs.find((d) => d.id === activeId) ?? docs[0];
+/** True while no real document is open: the welcome screen is shown instead of the editor. */
+export const isWelcome = () => !!active()?.placeholder;
+export const realDocs = () => docs.filter((d) => !d.placeholder);
+export const showWelcome = () => { if (!isWelcome()) create('', { placeholder: true }); };
 export const textOf = (d: Doc) => (d.id === activeId ? ed.text() : d.state.doc.toString());
 export const displayName = (d: Doc) => (d.path ? basename(d.path) : d.name ?? `${t('tab.untitled')}-${d.untitled}.json`);
 
@@ -43,9 +55,13 @@ export function onEditorChange() {
   sessionDirty();
 }
 
-export function create(text = '', opts: { path?: string | null; name?: string | null; saved?: string; activate?: boolean } = {}): Doc {
+export function create(text = '', opts: { path?: string | null; name?: string | null; saved?: string; activate?: boolean; placeholder?: boolean } = {}): Doc {
+  if (!opts.placeholder) {
+    const ph = docs.findIndex((x) => x.placeholder);
+    if (ph >= 0) { if (docs[ph].id === activeId) activeId = ''; docs.splice(ph, 1); }
+  }
   const d: Doc = {
-    id: 'd' + ++seq, name: opts.name ?? null, untitled: opts.path || opts.name ? 0 : ++untitledSeq,
+    id: 'd' + ++seq, name: opts.name ?? null, untitled: opts.path || opts.name || opts.placeholder ? 0 : nextUntitled(), placeholder: opts.placeholder,
     path: opts.path ?? null, saved: opts.saved ?? (opts.path ? text : ''), state: makeState(text), dirty: false,
   };
   d.dirty = text !== d.saved;
@@ -71,25 +87,25 @@ export function openLoaded(files: LoadedFile[]) {
   let n = 0;
   for (const f of files) {
     const dupe = f.path && docs.find((d) => d.path === f.path);
-    if (dupe) { switchTo(dupe.id); toast(t('toast.alreadyOpen'), 'warning'); continue; }
+    if (dupe) { switchTo(dupe.id); continue; }
     const cur = active();
-    if (cur && !cur.path && !cur.dirty && !textOf(cur).trim() && docs.length === 1) {
+    if (cur && !cur.placeholder && !cur.path && !cur.dirty && !textOf(cur).trim() && docs.length === 1) {
       cur.path = f.path; cur.name = f.path ? null : f.name; cur.untitled = 0; cur.saved = f.text;
       cur.state = makeState(f.text); activeId = ''; switchTo(cur.id);
     } else create(f.text, { path: f.path, name: f.path ? null : f.name, saved: f.text });
     if (f.path) pushRecent(f.path);
     n++;
   }
-  if (n) toast(t('toast.opened', { n }), 'success');
 }
 
 export async function openPaths(paths: string[]) {
   const out: LoadedFile[] = [];
-  for (const p of paths) { try { out.push(await readPath(p)); } catch { toast(t('toast.readError'), 'error'); } }
+  for (const p of paths) { try { out.push(await readPath(p)); } catch { removeRecent(p); toast(t('toast.readError'), 'error'); } }
   openLoaded(out);
 }
 
 export async function save(d: Doc = active(), forceAs = false): Promise<boolean> {
+  if (d.placeholder) return false;
   const text = textOf(d);
   try {
     const path = await saveText({ text, path: forceAs ? null : d.path, name: displayName(d) });
@@ -98,7 +114,6 @@ export async function save(d: Doc = active(), forceAs = false): Promise<boolean>
     if (isPath) { d.path = path; d.name = null; d.untitled = 0; pushRecent(path); } else if (!d.path) d.name = path;
     d.saved = text; d.dirty = false;
     bus.emit('docs');
-    toast(t('toast.saved', { name: displayName(d) }), 'success');
     sessionDirty();
     return true;
   } catch { toast(t('toast.writeError'), 'error'); return false; }
@@ -106,7 +121,7 @@ export async function save(d: Doc = active(), forceAs = false): Promise<boolean>
 
 export async function close(id: string): Promise<boolean> {
   const d = docs.find((x) => x.id === id);
-  if (!d) return true;
+  if (!d || d.placeholder) return true;
   if (d.id === activeId) d.dirty = ed.text() !== d.saved; else d.dirty = d.state.doc.toString() !== d.saved;
   if (d.dirty) {
     switchTo(d.id);
@@ -119,18 +134,19 @@ export async function close(id: string): Promise<boolean> {
   }
   const i = docs.indexOf(d);
   docs.splice(i, 1);
-  if (!docs.length) { activeId = ''; create(''); return true; }
+  if (!docs.length) { activeId = ''; showWelcome(); sessionDirty(); return true; }
   if (d.id === activeId) { activeId = ''; switchTo(docs[Math.min(i, docs.length - 1)].id); } else bus.emit('docs');
   sessionDirty();
   return true;
 }
 
-export const unsavedCount = () => docs.filter((d) => (d.id === activeId ? ed.text() !== d.saved : d.state.doc.toString() !== d.saved)).length;
+export const unsavedCount = () => realDocs().filter((d) => (d.id === activeId ? ed.text() !== d.saved : d.state.doc.toString() !== d.saved)).length;
 
 export function next(dir = 1) {
-  if (docs.length < 2) return;
-  const i = docs.findIndex((d) => d.id === activeId);
-  switchTo(docs[(i + dir + docs.length) % docs.length].id);
+  const list = realDocs();
+  if (list.length < 2) return;
+  const i = list.findIndex((d) => d.id === activeId);
+  switchTo(list[(i + dir + list.length) % list.length].id);
 }
 
 /* ─────────────── recent files ─────────────── */
@@ -140,6 +156,7 @@ export function pushRecent(p: string) {
   const l = [p, ...recent().filter((x) => x !== p)].slice(0, 10);
   try { localStorage.setItem(RK, JSON.stringify(l)); } catch { /* ignore */ }
 }
+export function removeRecent(p: string) { try { localStorage.setItem(RK, JSON.stringify(recent().filter((x) => x !== p))); } catch { /* ignore */ } }
 export function clearRecent() { try { localStorage.removeItem(RK); } catch { /* ignore */ } }
 
 /* ─────────────── session restore ─────────────── */
@@ -150,13 +167,14 @@ function persistSession() {
   if (!settings.restore) return;
   try {
     let budget = 3_000_000;
-    const list: SavedDoc[] = docs.map((d) => {
+    const real = realDocs();
+    const list: SavedDoc[] = real.map((d) => {
       const txt = textOf(d);
       const keep = (d.path === null || txt !== d.saved) && txt.length < 1_500_000 && budget - txt.length > 0;
       if (keep) budget -= txt.length;
       return { path: d.path, name: d.name, untitled: d.untitled, text: keep ? txt : undefined, saved: d.path && keep ? d.saved : undefined };
     });
-    localStorage.setItem(SK, JSON.stringify({ active: docs.findIndex((d) => d.id === activeId), list }));
+    localStorage.setItem(SK, JSON.stringify({ active: real.findIndex((d) => d.id === activeId), list }));
   } catch { /* quota */ }
 }
 const sessionDirty = debounce(persistSession, 700);
@@ -171,7 +189,6 @@ export async function restoreSession(): Promise<boolean> {
       let text = s.text, saved = s.saved;
       if (s.path && text === undefined) { try { text = (await readPath(s.path)).text; saved = text; } catch { continue; } }
       else if (s.path && saved === undefined) { try { saved = (await readPath(s.path)).text; } catch { saved = ''; } }
-      untitledSeq = Math.max(untitledSeq, s.untitled);
       made.push(create(text ?? '', { path: s.path, name: s.name, saved: saved ?? '', activate: false }));
       if (!s.path && !s.name) made[made.length - 1].untitled = s.untitled;
     }

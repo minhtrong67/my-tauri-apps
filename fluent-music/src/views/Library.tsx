@@ -3,6 +3,7 @@ import { ScrollRow } from '../components/ScrollRow';
 import { useMemo, useState } from 'react';
 import { tr } from '../lib/i18n';
 import { Collection, EmptyLibrary, PageHeader } from '../components/Collection';
+import { LibrarySkeleton } from '../components/Skeletons';
 import { MediaCard } from '../components/MediaCard';
 import { TrackRow } from '../components/TrackRow';
 import { TrackListView } from '../components/TrackListView';
@@ -97,7 +98,8 @@ export function HomeView() {
   const byId = useStore((s) => s.byId);
   const playlists = useStore((s) => s.playlists);
   const { playTracks, nav } = useStore.getState();
-  if (!all.length) return <EmptyLibrary />;
+  const scanning = useStore((s) => !!s.scanning);
+  if (!all.length) return scanning ? <LibrarySkeleton /> : <EmptyLibrary />;
 
   const recent = history.map((h) => byId[h.id]).filter(Boolean).slice(0, 14);
   const top = Object.entries(plays).sort((a, b) => b[1] - a[1]).map(([id]) => byId[id]).filter(Boolean).slice(0, 14);
@@ -153,7 +155,8 @@ export function SongsView() {
     return desc ? out.reverse() : out;
   }, [all, sort, desc, plays]);
 
-  if (!all.length) return <EmptyLibrary />;
+  const scanning = useStore((s) => !!s.scanning);
+  if (!all.length) return scanning ? <LibrarySkeleton /> : <EmptyLibrary />;
   const ids = sorted.map((t) => t.id);
   const label = getSorts().find((s) => s.key === sort)!.label;
   return (
@@ -175,7 +178,8 @@ export function AlbumsView() {
   const { albums } = useDerived();
   const [mode, setMode] = useViewMode('albums');
   const { nav, playTracks } = useStore.getState();
-  if (!albums.length) return <EmptyLibrary />;
+  const scanning = useStore((s) => !!s.scanning);
+  if (!albums.length) return scanning ? <LibrarySkeleton /> : <EmptyLibrary />;
   const items: Entity[] = albums.map((a) => ({
     key: a.key, track: a.tracks[0], title: a.title, subtitle: albumSub(a), meta: tr('nSongs', { n: a.tracks.length }),
     onOpen: () => nav({ name: 'album', key: a.key }), onPlay: () => playTracks(a.tracks.map((t) => t.id), 0),
@@ -199,7 +203,8 @@ export function ArtistsView() {
   const { artists } = useDerived();
   const [mode, setMode] = useViewMode('artists');
   const { nav, playTracks } = useStore.getState();
-  if (!artists.length) return <EmptyLibrary />;
+  const scanning = useStore((s) => !!s.scanning);
+  if (!artists.length) return scanning ? <LibrarySkeleton /> : <EmptyLibrary />;
   const items: Entity[] = artists.map((a) => ({
     key: a.name, round: true, track: a.tracks[0], title: a.name, subtitle: `${tr('nSongs', { n: a.tracks.length })} • ${tr('nAlbums', { n: a.albumCount })}`, meta: tr('nAlbums', { n: a.albumCount }),
     onOpen: () => nav({ name: 'artist', artist: a.name }), onPlay: () => playTracks(a.tracks.map((t) => t.id), 0),
@@ -207,7 +212,7 @@ export function ArtistsView() {
   return (
     <div className="h-full flex flex-col">
       <PageHeader title={tr('navArtists')} subtitle={tr('nArtists', { n: artists.length })}><ViewToggle value={mode} onChange={setMode} /></PageHeader>
-      <EntityBrowser className="flex-1" items={items} mode={mode} footer={<div className="h-4" />} />
+      <EntityBrowser round className="flex-1" items={items} mode={mode} footer={<div className="h-4" />} />
     </div>
   );
 }

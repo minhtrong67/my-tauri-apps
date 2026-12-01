@@ -1,141 +1,151 @@
 <div align="center">
 
-<img src="icon-512.png" width="112" alt="Fluent Photos">
+<img src="icon-512.png" alt="Fluent Photos" width="120" />
 
 # Fluent Photos
 
-**Trình xem và chỉnh sửa ảnh nhanh, đẹp, mã nguồn mở cho Windows, thiết kế theo Microsoft Fluent Design.**
+**A fast, modern photo viewer and editor for Windows, built with Microsoft Fluent Design.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-0078D4.svg)](LICENSE)
-![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+Tauri 2 · React 18 · TypeScript · Tailwind CSS 4 · Rust
 
 </div>
 
-## Giới thiệu
+<p align="center">
+  <img src="screenshots/image01.png" alt="Library" width="49%" />
+  <img src="screenshots/image02.png" alt="Viewer" width="49%" />
+</p>
+<p align="center">
+  <img src="screenshots/image03.png" alt="Editor" width="49%" />
+  <img src="screenshots/image04.png" alt="Settings" width="49%" />
+</p>
 
-Fluent Photos giúp bạn lướt xem, sắp xếp và chỉnh sửa ảnh trên Windows trong một ứng dụng nhẹ, mượt và có giao diện **Microsoft Fluent Design**: hình khối biến đổi, chuyển động bật nảy, màu sắc theo chủ đề của bạn và hỗ trợ sáng/tối. Ứng dụng hỗ trợ **tiếng Việt** và **tiếng Anh**.
+## Highlights
 
-## Screenshot
+- **Fluent Design.** Windows 11 look and feel with a system font, Lucide icons and your Windows accent color.
+- **Window effects.** Mica, Mica Alt, Acrylic, Acrylic Alt, Frosted glass, Liquid glass, or solid colors. Each has its own style.
+- **A viewer that stays out of the way.** No toolbar, button or panel is ever drawn on top of a picture. Full screen hides every control.
+- **Built for large libraries.** Virtualized grid, cached thumbnails and recursive folder scanning stay smooth with thousands of pictures.
+- **Light on resources.** Only the picture on screen is kept in memory; heavy screens load on demand.
+- **Local and private.** Everything stays on your PC. No account, no cloud, no tracking.
+- **English and Vietnamese.** Follows your system language, or choose one.
 
-| | |
+## Features
+
+**Library**
+- Scans a folder and all of its sub folders (default: your Pictures folder, or any folder you choose).
+- Group by day, sort, filter by folder or format, and search by name.
+- Favorites, albums, duplicate finder, batch rename, copy or move to a folder, and move to the Recycle Bin with undo.
+- Drag and drop pictures or folders, or open them from Explorer.
+
+**Viewer**
+- Smooth zoom and pan, fit or 100%, rotate, full screen and slideshow (fade, slide or zoom).
+- Details panel with EXIF data, histogram and map link. Optional picture strip.
+- Copy the image, copy its path, set as wallpaper, show in Explorer.
+
+**Editor**
+- Crop with aspect ratios, rotate, flip and straighten.
+- Brightness, contrast, saturation, warmth, tint, highlights, shadows, sharpness, vignette and more, with auto enhance and presets.
+- Filters, drawing, shapes, text, stickers and blur.
+- Undo and redo, before/after compare, save, save as, and export with quality control. EXIF data is kept when saving JPEGs.
+
+**Formats:** JPG, PNG, GIF, WebP, BMP, ICO, AVIF and SVG.
+
+## Settings
+
+| Section | Options |
 |---|---|
-| ![Thư viện](screenshots/image01.png) | ![Trình xem](screenshots/image02.png) |
-| **Thư viện** nhóm theo ngày | **Trình xem** với EXIF, histogram, dải ảnh |
-| ![Trình chỉnh sửa](screenshots/image03.png) | ![Cài đặt](screenshots/image04.png) |
-| **Trình chỉnh sửa** đầy đủ công cụ | **Cài đặt** gọn gàng, tùy chỉnh giao diện |
+| Appearance | Theme, window effect, accent color (automatic, preset or custom), text size, language, reduce motion |
+| Window | Remember size and position, or always open maximized |
+| Library | Library folder, scan on startup |
+| Viewer | JPEG quality, keep EXIF data, confirm before deleting |
 
-## Giao diện Fluent
+**Window effects:** Mica and Mica Alt need Windows 11. Acrylic works on Windows 10 and 11 and can slow down resizing on some PCs. Frosted glass and Liquid glass are drawn by the app on top of Acrylic. If an effect is not supported, the app falls back to solid colors.
 
-- **Hiệu ứng nền cửa sổ** trong Cài đặt: *Mica*, *Mica Alt*, *Acrylic*, *Acrylic Alt* hoặc màu đặc. Mica cần Windows 11; trên máy không hỗ trợ ứng dụng tự dùng màu đặc.
-- **Màu nhấn** theo bảng màu Windows (hoặc màu tùy chỉnh), chế độ sáng/tối/theo hệ thống.
-- Font mặc định là **font hệ thống**; icon dùng **Lucide**.
-- Khi xem ảnh, **không có thanh công cụ, nút, bản đồ thu nhỏ hay bảng thông tin nào đè lên ảnh**: mọi điều khiển nằm ở hàng/cột riêng quanh ảnh. Ở chế độ toàn màn hình, toàn bộ giao diện ẩn đi (nhấn Esc hoặc F để thoát).
+## Keyboard shortcuts
 
-## Tính năng
-
-**Thư viện**
-- Tự nạp thư mục *Pictures*, mở thư mục bất kỳ, kéo thả ảnh hoặc thư mục vào cửa sổ.
-- Nhóm theo ngày với tiêu đề, lưới ảo hóa mượt với hàng chục nghìn ảnh, thumbnail cache (đúng chiều xoay EXIF).
-- Tìm kiếm theo tên, lọc theo thư mục và định dạng, 6 kiểu sắp xếp, chỉnh kích thước ô ảnh.
-- **Yêu thích** và **Album** tự tạo (ảnh có thể ở nhiều thư mục khác nhau).
-- Chọn nhiều ảnh (Ctrl/Shift/ô chọn): yêu thích, thêm vào album, sao chép/di chuyển tới thư mục, **đổi tên hàng loạt**, xoá.
-- **Tìm ảnh trùng** (so sánh nội dung) và chuyển bản thừa vào Thùng rác.
-
-**Trình xem**
-- Zoom theo con trỏ, kéo để di chuyển, pinch trên màn hình cảm ứng, bản đồ thu nhỏ, dải ảnh, vuốt chuyển ảnh.
-- **Trình chiếu** có cài đặt: thời gian, hiệu ứng (mờ/trượt/thu phóng), ngẫu nhiên, lặp lại.
-- Bảng **chi tiết EXIF** (máy ảnh, ống kính, ISO, khẩu độ, tốc độ, tiêu cự, ngày chụp, GPS) và **histogram**.
-- Xoay nhanh, sao chép ảnh, in, đặt làm hình nền, hiện trong thư mục, đổi tên.
-- Xoá vào Thùng rác kèm nút **Hoàn tác**.
-
-**Trình chỉnh sửa**
-- Cắt (tỉ lệ tự do/gốc/1:1/4:3/3:2/16:9...), xoay, lật, chỉnh thẳng.
-- 11 mức điều chỉnh (sáng, tương phản, bão hòa, độ ấm, sắc thái, vùng sáng, vùng tối, độ nét, tối viền, sắc độ, làm mờ) và **tự động cải thiện**; lưu **bộ chỉnh** riêng.
-- 12 bộ lọc có cường độ.
-- Vẽ: bút, bút dạ, đường thẳng, mũi tên, chữ nhật, ô-van, tẩy; **chữ** xoay/đổi cỡ được; **emoji**, hình mờ; **làm mờ / vỡ hạt** vùng nhạy cảm.
-- Lịch sử chỉnh sửa (nhảy về bước bất kỳ), hoàn tác/làm lại, giữ để so sánh với ảnh gốc.
-- Xuất PNG/JPEG/WebP, đổi kích thước và chất lượng, giữ dữ liệu EXIF của JPEG, lưu bản sao, lưu đè (có xác nhận) hoặc sao chép vào clipboard.
-
-**Cài đặt**
-- Chế độ sáng / tối / theo hệ thống, 15 màu nhấn Windows hoặc màu tùy chọn, 3 cỡ chữ, tiếng Việt / English, font hệ thống (cùng 7 phông chữ đóng gói sẵn), giảm chuyển động.
-- **Thư mục thư viện** tùy chọn (ví dụ `D:\Pictures`), tự quét cả thư mục con.
-- Tùy chọn cửa sổ khi mở app: **ghi nhớ kích thước** hoặc **luôn phóng to tối đa**.
-- Trang cài đặt chia nhóm (Giao diện, Cửa sổ, Thư viện, Trình xem, Phím tắt, Giới thiệu) và có ô tìm kiếm.
-
-## Cài đặt
-
-1. Build bộ cài (xem bên dưới) và lấy tệp `Fluent Photos_2.0.0_x64-setup.exe`.
-2. Chạy tệp cài đặt và làm theo hướng dẫn (cài cho người dùng hiện tại, không cần quyền quản trị).
-3. Mở **Fluent Photos** từ Start Menu.
-
-Yêu cầu: Windows 10 / 11 (64-bit) với WebView2 Runtime (có sẵn trên Windows 11 và các bản Windows 10 mới).
-
-## Tech stack
-
-| Thành phần | Công nghệ |
+| Key | Action |
 |---|---|
-| Khung ứng dụng | [Tauri 2](https://tauri.app) (Rust) |
-| Giao diện | React 18, TypeScript, Vite 6, Tailwind CSS 4 |
-| Thiết kế | Microsoft Fluent Design (Mica / Acrylic, màu nhấn Windows), Lucide icons |
-| Icon | [Lucide](https://lucide.dev) |
-| Xử lý ảnh | Canvas (trình chỉnh sửa), crate `image`, `kamadak-exif` (Rust) |
+| `←` `→` | Previous / next picture |
+| `+` `-` `Ctrl + Wheel` | Zoom |
+| `0` `1` | Fit / actual size |
+| `F` | Full screen |
+| `I` | Details |
+| `H` | Favorite |
+| `S` | Slideshow |
+| `R` `Shift+R` | Rotate right / left |
+| `E` | Edit |
+| `Ctrl+C` | Copy image |
+| `Del` | Delete |
+| `Ctrl+A` | Select all |
+| `Ctrl+Z` `Ctrl+Y` | Undo / redo |
+| `Ctrl+S` | Save |
+| `Ctrl+F` | Search |
+| `Ctrl+O` | Open folder |
+| `F5` | Refresh |
+| `Ctrl+,` | Settings |
+| `Esc` | Back / close |
 
-## Development
+## Getting started
 
-Yêu cầu: [Node.js](https://nodejs.org) 18+, [Rust](https://rustup.rs) và [điều kiện tiên quyết của Tauri](https://tauri.app/start/prerequisites/).
+### Requirements
+
+- Windows 10 (1809 or later) or Windows 11 with the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (included in Windows 11)
+- [Node.js](https://nodejs.org) 20 or later and [pnpm](https://pnpm.io)
+- [Rust](https://www.rust-lang.org/tools/install) (stable) with the MSVC build tools, see the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
+
+### Run
 
 ```bash
-pnpm install    # cài thư viện
-pnpm dev         # chạy ứng dụng ở chế độ phát triển (tauri dev + Vite)
-pnpm build       # build bộ cài Windows
+pnpm install
+pnpm dev        # run the app (Tauri + Vite) with hot reload
 ```
 
-Các lệnh bổ sung: `pnpm web` (chỉ chạy giao diện Vite ở trình duyệt) và `pnpm typecheck`.
-
-Dự án nằm trong Cargo workspace dùng chung (`members = ["*/src-tauri"]`) nên mọi project dùng chung thư mục `target`.
-
-## Build
+### Build the installer
 
 ```bash
 pnpm build
 ```
 
-Bộ cài NSIS được tạo trong `target/release/bundle/nsis/` của workspace (hoặc `src-tauri/target/...` nếu chạy độc lập).
+The NSIS installer is written to `target/release/bundle/nsis/` (or `src-tauri/target/release/bundle/nsis/` when the project is built on its own).
 
-## Cấu trúc project
+### Other commands
+
+| Command | Description |
+|---|---|
+| `pnpm web` | Run only the interface in a browser |
+| `pnpm typecheck` | Type-check the TypeScript code |
+| `cargo test` (in `src-tauri`) | Run the Rust unit tests |
+
+## Project structure
 
 ```
 fluent-photos/
-├── screenshots/          # image01.png ... image04.png
-├── icon-512.png          # Icon dùng trong README
-├── package.json, vite.config.ts, tsconfig.json
-├── src/                  # Giao diện (Vite root)
-│   ├── index.html, main.tsx, App.tsx, index.css
-│   ├── components/       # ui, Overlays (tooltip, menu, toast, modal), Select
-│   ├── features/         # Gallery, Viewer, Editor, EditorPanels, SettingsDialog, Dialogs
-│   ├── lib/              # store, i18n, theme (accent + Mica/Acrylic), tauri, actions, editorEngine
-│   ├── fonts/            # Phông chữ đóng gói sẵn (Roboto, Inter, ...)
-│   └── public/           # Icon của app
-└── src-tauri/            # Ứng dụng Tauri (Rust)
-    ├── src/lib.rs        # Lệnh: thumbnail, EXIF, ghi ảnh, Thùng rác, quét thư mục...
-    ├── src/exif_util.rs  # Đọc EXIF, giữ EXIF khi lưu JPEG
-    ├── icons/, installer/  # Bộ icon app (ICO 16-256 px), setup, uninstall
-    └── tauri.conf.json
+├── src/                  Interface (React + Vite)
+│   ├── components/       Buttons, menus, dialogs, toasts, select
+│   ├── features/         Gallery, Viewer, Editor, Settings, Dialogs
+│   ├── lib/              State, translations, theme and window effects, actions, editor engine
+│   └── public/           App icon
+├── src-tauri/            Desktop app (Rust)
+│   ├── src/lib.rs        Commands: scanning, thumbnails, EXIF, saving, Recycle Bin, window handling
+│   ├── src/winstate.rs   Window size and position memory (unit tested)
+│   ├── icons/            App icons (ICO 16-256 px, PNG)
+│   └── installer/        Installer and uninstaller icons and images
+└── screenshots/
 ```
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Shell | [Tauri 2](https://tauri.app) (Rust, WebView2) |
+| Interface | React 18, TypeScript, Vite 6, Tailwind CSS 4 |
+| Icons | [Lucide](https://lucide.dev) |
+| Imaging | Canvas (editor), `image` and `kamadak-exif` crates (Rust) |
+
+## Credits
+
+Created by **minhtrong67**. Built with the help of Claude Sonnet 5.5.
 
 ## License
 
-Dự án mã nguồn mở, phát hành theo giấy phép [MIT](LICENSE).
-
-Kho mã chung của các ứng dụng: <https://github.com/minhtrong67/my-tauri-apps>
-
----
-
-<div align="center">
-
-**Tác giả: [minhtrong67](https://github.com/minhtrong67)** · Xây dựng với sự hỗ trợ của **Claude (Anthropic)**
-
-</div>
+Released under the [MIT License](LICENSE).

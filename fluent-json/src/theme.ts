@@ -1,4 +1,5 @@
 import { settings } from './settings';
+import { bus } from './bus';
 import { isTauri, setWindowMaterial, systemAccent } from './tauri';
 
 /* ───────────── colour helpers ───────────── */
@@ -44,7 +45,6 @@ function paint() {
   root.dataset.theme = dark ? 'dark' : 'light';
   root.style.colorScheme = dark ? 'dark' : 'light';
   root.dataset.fs = settings.fontSize;
-  root.dataset.font = settings.font;
   root.dataset.codeFont = settings.codeFont;
   root.dataset.motion = settings.motion ? 'on' : 'off';
   root.dataset.material = settings.material;
@@ -64,11 +64,23 @@ export async function syncMaterial(force = false): Promise<boolean> {
   return native;
 }
 
-/** Read Windows' accent colour once at start-up. */
-export async function loadSystemAccent() {
-  sysAccent = await systemAccent();
+/** Read the system accent colour. Returns true when it changed. */
+export async function loadSystemAccent(): Promise<boolean> {
+  const next = await systemAccent();
+  if (next === sysAccent) return false;
+  sysAccent = next;
   paint();
+  onApplied?.();
+  return true;
 }
+
+// Follow the system accent while the app is in use: re-read it whenever the window regains focus.
+let accentTimer = 0;
+window.addEventListener('focus', () => {
+  if (!settings.systemAccent) return;
+  clearTimeout(accentTimer);
+  accentTimer = window.setTimeout(() => { void loadSystemAccent().then((c) => { if (c) bus.emit('accent'); }); }, 150);
+});
 
 let onApplied: (() => void) | null = null;
 export function onThemeApplied(f: () => void) { onApplied = f; }

@@ -47,6 +47,8 @@ It is built with Tauri and the system WebView, so it starts fast, stays smooth w
 - **Drag files out of the window** into other apps (Chrome and Google Drive uploads, Explorer, chat apps). A small card with the icon, name and item count follows the pointer.
 - **Archives:** compress to ZIP or RAR, extract here or to a folder. Select several archives and extract them all in one click.
 - **Batch rename** with live preview, and **random rename** with built-in and custom patterns.
+- **Own Recycle Bin view** inside the file list (restore, delete permanently, empty, list / grid, rubber-band selection, context menu) and an option to make Fluent File the **default file manager** (reversible in Settings).
+- **Open with** submenu with real program icons (VS Code, Zed, Cursor, Android Studio, Visual Studio, Notepad++ ... plus programs you add). Uninstalled programs disappear from the menu by themselves.
 - Colour **tags**, pinned folders, per-folder icons and colours (3,000+ logos and emoji).
 
 ### Find and navigate quickly
@@ -54,7 +56,7 @@ It is built with Tauri and the system WebView, so it starts fast, stays smooth w
 - Filter as you type, recursive search, and **advanced search** with regex, type, size and date filters plus saved searches.
 
 ### Make it yours
-- Light, dark or system mode, Windows accent colour (or your own), Mica window material, system font by default.
+- Light, dark or system mode, Windows accent colour (or your own), a **window effect** picker with previews (Mica by default, Acrylic, Acrylic Alt, Liquid Glass, Frosted Glass, Glassmorphism), and ten readable fonts including bundled Inter and Roboto (system font by default).
 - Solid, outline or thin icons, UI and file-name text size, date and time formats.
 - **Language: System, English or Tiếng Việt.**
 - An editable **context menu**: colour-coded and grouped (quick actions, open, archives, organise, properties), with your own commands.
@@ -82,7 +84,7 @@ It is built with Tauri and the system WebView, so it starts fast, stays smooth w
 2. Run `Fluent-File-Setup.exe`. It installs for the current user, no administrator rights needed.
 3. If Windows SmartScreen warns about an unsigned app, choose **More info → Run anyway**.
 
-Requires **Windows 10 or 11 (64-bit)** with WebView2 (already included in Windows 11). Mica needs Windows 11; on Windows 10 the window is solid.
+Requires **Windows 10 or 11 (64-bit)** with WebView2 (already included in Windows 11). Window effects look best on Windows 11; where Windows does not support an effect, the window stays solid.
 
 ## Development
 

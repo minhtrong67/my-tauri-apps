@@ -114,12 +114,17 @@ export async function setWindowTitle(title: string) {
   document.title = title;
 }
 
-async function onScreen(x: number, y: number): Promise<boolean> {
+interface Mon { position: { x: number; y: number }; size: { width: number; height: number }; scaleFactor: number }
+
+/** The monitor that contains the point, or null when it is off-screen (e.g. an unplugged display). */
+async function monitorAt(x: number, y: number): Promise<Mon | null> {
   try {
-    const mons = await availableMonitors();
-    return mons.some((m) => x >= m.position.x - 40 && x < m.position.x + m.size.width - 80 && y >= m.position.y - 10 && y < m.position.y + m.size.height - 80);
-  } catch { return true; }
+    const mons = (await availableMonitors()) as Mon[];
+    return mons.find((m) => x >= m.position.x - 40 && x < m.position.x + m.size.width - 80 && y >= m.position.y - 10 && y < m.position.y + m.size.height - 80) ?? null;
+  } catch { return null; }
 }
+
+const MIN_W = 480, MIN_H = 520;
 
 /** Apply the window start-up behaviour chosen in Settings, then reveal the window. Every native call is time-boxed. */
 export async function initWindow() {
@@ -129,8 +134,12 @@ export async function initWindow() {
     if (settings.windowMode === 'maximized') await guard(win.maximize());
     else if (settings.window) {
       const s = settings.window;
-      await guard(win.setSize(new LogicalSize(Math.max(480, s.w), Math.max(520, s.h))));
-      if (s.x !== undefined && s.y !== undefined && (await guard(onScreen(s.x, s.y), 1000, true))) await guard(win.setPosition(new PhysicalPosition(s.x, s.y)));
+      const mon = s.x !== undefined && s.y !== undefined ? await guard(monitorAt(s.x, s.y), 1200, null) : null;
+      // Never restore a window larger than the screen it lands on.
+      const maxW = mon ? Math.floor(mon.size.width / mon.scaleFactor) : Infinity;
+      const maxH = mon ? Math.floor(mon.size.height / mon.scaleFactor) : Infinity;
+      await guard(win.setSize(new LogicalSize(Math.min(maxW, Math.max(MIN_W, s.w)), Math.min(maxH, Math.max(MIN_H, s.h)))));
+      if (mon && s.x !== undefined && s.y !== undefined) await guard(win.setPosition(new PhysicalPosition(s.x, s.y)));
       else await guard(win.center());
       if (s.maximized) await guard(win.maximize());
     }
@@ -138,28 +147,23 @@ export async function initWindow() {
   await guard(win.show());
   await guard(win.setFocus());
 
-  const save = debounce(async () => {
-    if (settings.windowMode !== 'remember') return;
-    try {
-      if (await win.isMinimized()) return;
-      if (await win.isMaximized()) { update({ window: { ...(settings.window ?? { w: 1180, h: 760 }), maximized: true } }); return; }
-      const [size, pos, f] = await Promise.all([win.innerSize(), win.outerPosition(), win.scaleFactor()]);
-      if (pos.x < -10000) return;
-      update({ window: { w: Math.round(size.width / f), h: Math.round(size.height / f), x: pos.x, y: pos.y, maximized: false } });
-    } catch { /* ignore */ }
-  }, 450);
+  // Geometry is saved quietly (no settings event) and flushed when the window closes.
+  const save = debounce(() => { void captureWindow(); }, 400);
   void guard(win.onResized(save), 3000);
   void guard(win.onMoved(save), 3000);
 }
 
-/** Persist the current window geometry immediately (used when the user switches to "remember"). */
-export async function captureWindow() {
-  if (!isTauri) return;
+/** Persist the current window geometry right now. Does nothing unless "Remember size" is selected. */
+export async function captureWindow(force = false) {
+  if (!isTauri || (!force && settings.windowMode !== 'remember')) return;
   const win = getCurrentWindow();
   try {
-    if (await win.isMaximized()) { update({ window: { ...(settings.window ?? { w: 1180, h: 760 }), maximized: true } }); return; }
+    if (await win.isMinimized()) return;
+    const prev = settings.window ?? { w: 1180, h: 760 };
+    if (await win.isMaximized()) { update({ window: { ...prev, maximized: true } }, true); return; }
     const [size, pos, f] = await Promise.all([win.innerSize(), win.outerPosition(), win.scaleFactor()]);
-    update({ window: { w: Math.round(size.width / f), h: Math.round(size.height / f), x: pos.x, y: pos.y, maximized: false } });
+    if (pos.x < -10000 || size.width < 200) return; // minimised / not laid out yet
+    update({ window: { w: Math.round(size.width / f), h: Math.round(size.height / f), x: pos.x, y: pos.y, maximized: false } }, true);
   } catch { /* ignore */ }
 }
 
@@ -170,12 +174,12 @@ export function onCloseRequested(handler: () => Promise<boolean>) {
       e.preventDefault();
       let ok = true;
       try { ok = await handler(); } catch (err) { console.error(err); }
-      if (ok) await win.destroy();
+      if (ok) { await guard(captureWindow(), 800); await win.destroy(); }
     }), 3000);
   }
 }
 
-/* ───────────────────────────── window material (Mica / Mica Alt / Acrylic) ───────────────────────────── */
+/* ───────────────────────────── window material (Mica, Mica Alt, Acrylic, Frosted Glass, Liquid Glass) ───────────────────────────── */
 
 let materialQueue: Promise<unknown> = Promise.resolve();
 

@@ -498,8 +498,12 @@ input:focus-visible { outline: none; }
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 .skeleton {
   background: linear-gradient(100deg, transparent 20%, rgb(var(--fl-on-surface) / 0.07) 50%, transparent 80%) 0 0 / 200% 100%;
-  animation: shimmer 1.5s linear infinite;
+  animation: shimmer 1.4s linear infinite;
 }
+.skeleton { background-color: rgb(var(--fl-on-surface) / 0.05); }
+/* content that replaces a skeleton fades in */
+.fade-swap { animation: fade-swap var(--dur-slow) var(--ease-decel) both; }
+@keyframes fade-swap { from { opacity: 0; } to { opacity: 1; } }
 .stagger > * { animation: rise var(--dur-slower) var(--ease-decel) both; }
 .stagger > *:nth-child(2) { animation-delay: 40ms; }
 .stagger > *:nth-child(3) { animation-delay: 80ms; }
@@ -510,8 +514,8 @@ input:focus-visible { outline: none; }
 .scroll-smooth { scroll-behavior: smooth; }
 
 /* page transition (Fluent "entrance": rise 24px, decelerate) */
-@keyframes view-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
-.view-in { animation: view-in var(--dur-slower) var(--ease-decel) both; }
+@keyframes view-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.view-in { animation: view-in var(--dur-slow) var(--ease-decel) both; }
 @keyframes title-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .title-in { animation: title-in var(--dur-slow) var(--ease-decel) both; }
 @keyframes cover-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }

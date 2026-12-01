@@ -21,7 +21,8 @@ import { mountQuery } from './views/query';
 import { mountCompare } from './views/compare';
 import { mountConvert } from './views/convert';
 import { mountSchema } from './views/schema';
-import { chooseMaterial, mountSettings } from './views/settings';
+import { mountWelcome } from './views/welcome';
+import { chooseMaterial, materialName, mountSettings } from './views/settings';
 import { MATERIALS, type Material } from './settings';
 
 /* ───────────────────────── boot: theme + language first ───────────────────────── */
@@ -51,6 +52,7 @@ mountCompare($('#view-compare'));
 mountConvert($('#view-convert'));
 mountSchema($('#view-schema'));
 mountSettings($('#view-settings'));
+mountWelcome($('#views'));
 
 /* ───────────────────────────── navigation pane ───────────────────────────── */
 const NAV: { id: ViewName; icon: IconName; key: Key }[] = [
@@ -85,13 +87,16 @@ bus.on('view', (v: ViewName) => {
   for (const name of VIEWS) {
     const s = $(`#view-${name}`);
     const on = name === v;
-    if (on && !s.classList.contains('active')) { s.classList.remove('enter'); void s.offsetWidth; s.classList.add('active', 'enter'); }
+    if (on && !s.classList.contains('active')) {
+      s.classList.remove('enter'); void s.offsetWidth; s.classList.add('active', 'enter');
+      s.addEventListener('animationend', (ev) => { if (ev.target === s) s.classList.remove('enter'); }, { once: true });
+    }
     else if (!on) s.classList.remove('active', 'enter');
   }
   if (v === 'editor') { requestAnimationFrame(() => ed.measure()); }
 });
 paintRail();
-$('#view-editor').classList.add('active', 'enter');
+$('#view-editor').classList.add('active');
 
 /* ───────────────────────────── toolbar ───────────────────────────── */
 interface Tool { id: string; icon: IconName; key: Key; run: (b: HTMLElement) => void; toggle?: () => boolean; sep?: boolean; hint?: string }
@@ -164,7 +169,8 @@ const tabsEl = $('#tabs');
 const tabEls = new Map<string, HTMLElement>();
 function paintTabs() {
   const cur = docs.active();
-  const ids = new Set(docs.docs.map((d) => d.id));
+  const real = docs.realDocs();
+  const ids = new Set(real.map((d) => d.id));
   for (const [id, node] of tabEls) {
     if (!ids.has(id)) {
       tabEls.delete(id);
@@ -173,7 +179,7 @@ function paintTabs() {
     }
   }
   let prev: HTMLElement | null = null;
-  for (const d of docs.docs) {
+  for (const d of real) {
     let node = tabEls.get(d.id);
     if (!node) {
       node = h(`<div class="tab new" role="tab" data-id="${d.id}"><span class="tab-ic">${icon('file')}</span><span class="tab-name"></span><span class="tab-dot"></span><button class="tab-x" tabindex="-1">${icon('close')}</button></div>`);
@@ -192,7 +198,7 @@ function paintTabs() {
     prev = node;
   }
   tabEls.get(cur?.id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  const title = `${cur.dirty ? '● ' : ''}${docs.displayName(cur)} — ${t('win.title')}`;
+  const title = cur.placeholder ? t('win.title') : `${cur.dirty ? '● ' : ''}${docs.displayName(cur)} — ${t('win.title')}`;
   void setWindowTitle(title);
 }
 tabsEl.addEventListener('click', (e) => {
@@ -231,9 +237,17 @@ $('#btn-more').addEventListener('click', (e) => {
 /* ───────────────────────────── status bar ───────────────────────────── */
 const status = $('#status');
 let lastValid: 'ok' | 'bad' | 'empty' | '' = '';
+// The document is parsed once per change; moving the cursor never re-parses it.
+let parsedDoc: unknown = null;
+let parsed: ReturnType<typeof analyze> | null = null;
+function parsedNow() {
+  const d = ed.state.doc;
+  if (d !== parsedDoc) { parsed = analyze(ed.text()); parsedDoc = d; }
+  return parsed!;
+}
 function paintStatus() {
   const text = ed.text();
-  const r = analyze(text);
+  const r = parsedNow();
   const kind = r.empty ? 'empty' : r.ok ? 'ok' : 'bad';
   const pop = kind !== lastValid ? ' pop' : '';
   lastValid = kind;
@@ -247,8 +261,8 @@ function paintCursor() {
   const pos = document.getElementById('st-pos');
   if (!pos) return;
   const crumb = document.getElementById('st-path');
-  if (crumb) {
-    const r = ed.state.doc.length < 1_000_000 ? analyze(ed.text()) : null;
+  if (crumb && parsedDoc === ed.state.doc) {
+    const r = ed.state.doc.length < 1_000_000 ? parsed : null;
     if (r?.ok && r.node) { crumb.textContent = formatPath(pathAt(r.node, ed.state.selection.main.head)); crumb.hidden = false; } else crumb.hidden = true;
   }
   const s = ed.state.selection.main;
@@ -258,7 +272,7 @@ function paintCursor() {
 status.addEventListener('click', (e) => {
   const tg = e.target as HTMLElement;
   if (tg.closest('#st-fix')) act.repair();
-  else if (tg.closest('#st-path')) { void copyText((tg.closest('#st-path') as HTMLElement).textContent ?? '').then(() => toast(t('toast.pathCopied'), 'success')); }
+  else if (tg.closest('#st-path')) { void copyText((tg.closest('#st-path') as HTMLElement).textContent ?? '').then(() => toast(t('toast.copied'), 'success')); }
   else if (tg.closest('#st-err')) { const r = analyze(ed.text()); if (r.error) { setView('editor'); ed.selectRange(r.error.pos, Math.min(r.error.pos + 1, ed.state.doc.length), true); } }
 });
 bus.on('content', paintStatus); bus.on('active', paintStatus);
@@ -288,7 +302,7 @@ function showPalette() {
     ...NAV.map((n, i): Command => ({ id: 'v-' + n.id, label: t(n.key), icon: n.icon, hint: `Ctrl+${i + 1}`, group: G('cmd.group.view'), run: () => setView(n.id) })),
     ...(['code', 'split', 'tree'] as const).map((m): Command => ({ id: 'm-' + m, label: t(`view.${m}` as Key), icon: m === 'code' ? 'code' : m === 'split' ? 'split' : 'tree', group: G('cmd.group.view'), run: () => { setView('editor'); update({ viewMode: m }); applyMode(); paintToolbar(); } })),
     ...(['light', 'dark', 'system'] as const).map((m): Command => ({ id: 't-' + m, label: `${t('cmd.theme')}: ${t(`set.${m}` as Key)}`, icon: m === 'light' ? 'sun' : m === 'dark' ? 'moon' : 'monitor', group: G('cmd.group.app'), run: () => { update({ theme: m }); applyTheme(); } })),
-    ...(MATERIALS as Material[]).map((m): Command => ({ id: 'mat-' + m, label: `${t('cmd.material')}: ${t(m === 'mica' ? 'set.mica' : m === 'mica-alt' ? 'set.micaAlt' : 'set.acrylic')}`, icon: 'blend', group: G('cmd.group.app'), run: () => { void chooseMaterial(m); } })),
+    ...(MATERIALS as Material[]).map((m): Command => ({ id: 'mat-' + m, label: `${t('cmd.effect')}: ${materialName(m)}`, icon: 'blend', group: G('cmd.group.app'), run: () => { void chooseMaterial(m); } })),
     { id: 'settings', label: t('nav.settings'), icon: 'settings', hint: 'Ctrl+,', group: G('cmd.group.app'), run: () => setView('settings') },
   ];
   openPalette(cmds);
@@ -325,8 +339,16 @@ window.addEventListener('keydown', (e) => {
   } else if (e.altKey && e.shiftKey && k === 'f') { e.preventDefault(); act.format(); }
   else if (e.altKey && e.shiftKey && k === 'm') { e.preventDefault(); act.minify(); }
 });
-// Block the browser's own context menu / zoom keys in the desktop app only.
-if (isTauri) window.addEventListener('contextmenu', (e) => { if (!(e.target as HTMLElement).closest('.cm-content,input,textarea')) e.preventDefault(); });
+// Desktop app only: no browser context menu, reload, print or page zoom (a reload would drop unsaved work; text size lives in Settings).
+if (isTauri) {
+  window.addEventListener('contextmenu', (e) => { if (!(e.target as HTMLElement).closest('.cm-content,input,textarea')) e.preventDefault(); });
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    const mod = e.ctrlKey || e.metaKey;
+    if (k === 'f5' || (mod && (k === 'r' || k === 'p' || k === 'u' || k === '+' || k === '=' || k === '-' || k === '0'))) e.preventDefault();
+  }, true);
+  window.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+}
 
 /* ───────────────────────────── drag & drop, external opens ───────────────────────────── */
 const drop = $('#dropzone');
@@ -336,7 +358,7 @@ onOpenFiles((paths) => { void docs.openPaths(paths); setView('editor'); });
 /* ───────────────────────────── settings reactions ───────────────────────────── */
 bus.on('settings', (keys: string[]) => {
   if (keys.includes('codeFont')) ed.measure();
-  if (keys.includes('wrap') || keys.includes('indent') || keys.includes('theme') || keys.includes('color')) ed.syncConfig();
+  if (keys.includes('wrap') || keys.includes('indent') || keys.includes('theme') || keys.includes('color') || keys.includes('systemAccent')) ed.syncConfig();
   if (keys.includes('viewMode') || keys.includes('splitRatio')) applyMode();
   if (keys.includes('wrap')) paintToolbar();
 });
@@ -357,10 +379,10 @@ setTimeout(reveal, 4500);
     const restored = await docs.restoreSession();
     const files = await launchFiles();
     if (files.length) await docs.openPaths(files);
-    else if (!restored) docs.create('');
-  } catch (e) { console.error('startup', e); if (!docs.docs.length) docs.create(''); }
+    else if (!restored) docs.showWelcome();
+  } catch (e) { console.error('startup', e); if (!docs.docs.length) docs.showWelcome(); }
   try { paintTabs(); paintStatus(); } catch (e) { console.error(e); }
-  try { await loadSystemAccent(); bus.emit('lang'); } catch (e) { console.error('accent', e); }
+  try { await loadSystemAccent(); } catch (e) { console.error('accent', e); }
   try { await syncMaterial(true); } catch (e) { console.error('material', e); } // apply Mica / Acrylic before the window appears
   reveal();
   try { await initWindow(); } catch (e) { console.error('window', e); }
