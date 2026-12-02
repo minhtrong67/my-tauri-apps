@@ -473,7 +473,7 @@ export function createExtras(ctx) {
     ico: "brush", active: () => !!grid.painter,
     run: () => {
       if (grid.painter) { grid.painter = null; grid.root.classList.remove("painting"); ctx.refreshToolbar(); return; }
-      const a = grid.active(), c = cell(a.r, a.c); grid.painter = { id: c ? c.s || 0 : 0 }; grid.root.classList.add("painting"); ctx.refreshToolbar(); toast(t("x.painter.tip"));
+      const a = grid.active(), c = cell(a.r, a.c); grid.painter = { id: c ? c.s || 0 : 0 }; grid.root.classList.add("painting"); ctx.refreshToolbar();
     },
   };
   hooks.painter = (rg) => { if (!grid.painter) return; book.setStyleId(sheet(), rg, grid.painter.id); grid.painter = null; grid.root.classList.remove("painting"); grid.flash(rg); ctx.refreshToolbar(); };

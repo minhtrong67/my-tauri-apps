@@ -4,12 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Material Xlsx</title>
-  <link rel="stylesheet" href="fonts.css" />
-  <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-4"/></symbol>
       <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h4"/></symbol>
       <symbol id="i-bold" viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7.5a3.5 3.5 0 0 1 0 7H7z"/></symbol>
@@ -96,7 +97,6 @@
       </div>
       <nav class="menus" id="menus"></nav>
       <div class="spacer"></div>
-      <button class="btn text" id="btn-lang" aria-label="Language"></button>
       <button class="icon-btn" id="btn-theme"></button>
       <button class="icon-btn" id="btn-about"><svg class="i"><use href="#i-info"/></svg></button>
       <button class="icon-btn" id="btn-settings"><svg class="i"><use href="#i-settings"/></svg></button>
@@ -133,7 +133,6 @@
   <div class="snack" id="snack" role="status" aria-live="polite"><span class="st" id="snack-t"></span><button class="btn text" id="snack-a" hidden></button></div>
   <div id="print-root"></div>
 
-  <script src="vendor/exceljs.min.js"></script>
   <script src="vendor/mcu.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>

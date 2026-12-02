@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0
+- **Changed** theme colors: 11 Material presets + custom picker as full-width tiles; "Match device color" is off by default
+- **Changed** long lists (font, size, number format) open as compact scrollable menus; menus regrouped (new Format menu)
+- **Changed** wider, always-visible scrollbars; slower, smoother motion; icon frames removed from Settings / About
+- **Fixed** dark theme: bright cell fills are toned down and text auto-contrasts; light theme: file borders drawn as 1 px, softened
+- **Added** dynamic color: the theme follows the device accent color (on by default, switch off to pick a color)
+- **Added** language option "System" next to English and Vietnamese; changing language no longer closes Settings
+- **Changed** Settings redesigned: balanced color grid, shorter labels, in-place updates; About dialog redesigned and credits Claude Sonnet 5.5
+- **Changed** the app now uses the device's system font (bundled fonts removed, installer is ~500 KB smaller)
+- **Changed** fewer notifications (no more "Copied", "Opened", …); shorter text, duration scales with length
+- **Fixed** "Remember window size" / "Start maximized": the choice is applied by Rust before the window shows, and the window state is saved on every exit path
+- **Improved** startup: the xlsx engine loads on demand, the intro animation runs only once the window is visible
+- **Removed** landing page, social images, web manifest, Vietnamese README and unused icon/test leftovers
+
 ## 1.2.0
 - **Added** more file formats: open `.xlsm` / `.xltx` / `.xltm` (macros dropped) and `.json`; export sheet as `.tsv` / `.json`; unsupported types (`.xls`, `.ods`, `.xlsb`) now show a clear message; supported formats are documented in the README, landing page and open dialog
 - **Fixed** opening a `.csv` / `.json` / `.xlsm` and pressing Save could overwrite the original file with `.xlsx` data; now Save asks for a new `.xlsx` name and templates open as untitled

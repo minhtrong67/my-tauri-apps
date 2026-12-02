@@ -13,6 +13,13 @@ const MIN_COLS = 26, MIN_ROWS = 100, PT = 4 / 3;
 const norm = (a) => ({ r1: Math.min(a.r1, a.r2), r2: Math.max(a.r1, a.r2), c1: Math.min(a.c1, a.c2), c2: Math.max(a.c1, a.c2) });
 const $ = (el, s) => el.querySelector(s);
 
+// ── colour helpers for file-provided colours ──
+const hexRgb = (c) => { const m = /^#([0-9a-f]{3}|[0-9a-f]{6})/i.exec(String(c || "").trim()); if (!m) return null; let h = m[1]; if (h.length === 3) h = [...h].map((x) => x + x).join(""); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+const lumOf = (c) => { const v = hexRgb(c); if (!v) return null; const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(v[0]) + 0.7152 * f(v[1]) + 0.0722 * f(v[2]); };
+const contrast = (a, b) => { if (a === null || b === null) return 21; const [x, y] = a > b ? [a, b] : [b, a]; return (x + 0.05) / (y + 0.05); };
+const dimHex = (c) => { const v = hexRgb(c); return v ? "#" + v.map((x) => Math.round(x * 0.58).toString(16).padStart(2, "0")).join("") : c; };
+const softBorder = (c, dark) => { const L = lumOf(c); if (L === null) return c; if (dark) return L < 0.35 ? "var(--md-outline)" : `color-mix(in srgb, ${c} 60%, var(--cell-bg))`; return `color-mix(in srgb, ${c} 50%, var(--grid-line))`; };
+
 export class Grid {
   constructor(root, book, hooks = {}) {
     this.root = root; this.book = book; this.hooks = hooks;
@@ -268,19 +275,27 @@ export class Grid {
     const css = e.style;
     css.left = x + "px"; css.top = y + "px"; css.width = w + "px"; css.height = h + "px";
     css.fontSize = fpx + "px";
-    if (st.ff) css.fontFamily = `"${st.ff}", Roboto, system-ui, sans-serif`;
+    if (st.ff) css.fontFamily = `"${st.ff}", system-ui, sans-serif`;
     if (st.b) css.fontWeight = "700"; if (st.i) css.fontStyle = "italic";
     const deco = [st.u ? "underline" : "", st.st ? "line-through" : ""].filter(Boolean).join(" ");
     if (deco) css.textDecoration = deco;
-    if (st.fc && !d.err) css.color = st.fc;
-    if (st.bg) css.background = st.bg; else if (isHdr) { css.background = "var(--md-surface-container)"; if (!st.b) css.fontWeight = "600"; } else if (m) css.background = "var(--cell-bg)";
+    const dark = document.documentElement.dataset.scheme === "dark";
+    let bg = st.bg, fc = st.fc;
+    if (dark) {   // keep colours from files readable on the dark theme: calm very bright fills, never light-on-light or dark-on-dark text
+      if (bg) { const L = lumOf(bg); if (L !== null) { bg = dimHex(bg); if (!fc || lumOf(fc) < 0.12 || lumOf(fc) > 0.9 || contrast(lumOf(fc), lumOf(bg)) < 3) fc = lumOf(bg) > 0.45 ? "#1c1b1f" : "#f2f2f2"; } }
+      else if (fc && (lumOf(fc) ?? 1) < 0.3) fc = undefined;
+    }
+    if (fc && !d.err) css.color = fc;
+    if (bg) css.background = bg; else if (isHdr) { css.background = "var(--md-surface-container)"; if (!st.b) css.fontWeight = "600"; } else if (m) css.background = "var(--cell-bg)";
     css.justifyContent = ha === "center" ? "center" : ha === "right" ? "flex-end" : "flex-start";
     css.alignItems = st.va === "top" ? "flex-start" : st.va === "middle" || !st.va ? "center" : "flex-end";
     if (st.va === "bottom") css.alignItems = "flex-end";
     if (st.wr) { css.whiteSpace = "pre-wrap"; css.wordBreak = "break-word"; css.lineHeight = "1.25"; }
-    const sh1 = [];
-    if (st.bT) sh1.push(`inset 0 1px 0 0 ${st.bT}`); if (st.bB) sh1.push(`inset 0 -1px 0 0 ${st.bB}`);
-    if (st.bL) sh1.push(`inset 1px 0 0 0 ${st.bL}`); if (st.bR) sh1.push(`inset -1px 0 0 0 ${st.bR}`);
+    // Borders: 1 px, softened, and a shared edge is drawn once (Excel files usually set it on both neighbours → looked 2 px thick)
+    const sh1 = [], nb = (rr, cc) => { const k = rr >= 0 && cc >= 0 ? sh.cells.get(key(rr, cc)) : null; return k ? book.styleOf(k) : {}; };
+    const above = st.bT && nb(r - 1, c).bB, left = st.bL && nb(r, c - 1).bR;
+    if (st.bT && !above) sh1.push(`inset 0 1px 0 0 ${softBorder(st.bT, dark)}`); if (st.bB) sh1.push(`inset 0 -1px 0 0 ${softBorder(st.bB, dark)}`);
+    if (st.bL && !left) sh1.push(`inset 1px 0 0 0 ${softBorder(st.bL, dark)}`); if (st.bR) sh1.push(`inset -1px 0 0 0 ${softBorder(st.bR, dark)}`);
     if (sh1.length) css.boxShadow = sh1.join(",");
     if (cf && cf.bar) { const p = Math.round(cf.bar.pct * 100); css.backgroundImage = `linear-gradient(90deg, color-mix(in srgb, ${cf.bar.color} 55%, transparent) ${p}%, transparent ${p}%)`; }
     const span = document.createElement("span"); span.className = "t"; span.textContent = text;
@@ -394,7 +409,7 @@ export class Grid {
     const st = this.book.styleOf(this.sheet.cells.get(key(r, c)));
     const e = this.editor, s = e.style, fpx = (st.fs || 11) * PT * this.zoom;
     s.left = rc.x + "px"; s.top = rc.y + "px"; s.minWidth = rc.w + "px"; s.minHeight = rc.h + "px";
-    s.fontSize = fpx + "px"; s.fontFamily = st.ff ? `"${st.ff}", Roboto, system-ui, sans-serif` : "";
+    s.fontSize = fpx + "px"; s.fontFamily = st.ff ? `"${st.ff}", system-ui, sans-serif` : "";
     s.fontWeight = st.b ? "700" : ""; s.fontStyle = st.i ? "italic" : "";
     s.textAlign = st.ha || ""; s.color = st.fc || ""; s.background = st.bg || "";
     this.autosizeEditor(rc);
@@ -740,7 +755,7 @@ export class Grid {
     if (this.isFullRows(g) && r >= g.r1 && r <= g.r2) return Array.from({ length: Math.min(g.r2, maxR) - g.r1 + 1 }, (_, i) => g.r1 + i);
     return [r];
   }
-  setMeasureFont(st) { const fpx = (st.fs || 11) * PT; this.measureCtx.font = `${st.i ? "italic " : ""}${st.b ? "700 " : ""}${fpx}px ${st.ff ? `"${st.ff}", ` : ""}Roboto, system-ui, sans-serif`; return fpx; }
+  setMeasureFont(st) { const fpx = (st.fs || 11) * PT; this.measureCtx.font = `${st.i ? "italic " : ""}${st.b ? "700 " : ""}${fpx}px ${st.ff ? `"${st.ff}", ` : ""}system-ui, sans-serif`; return fpx; }
   /** fits every column in `cols` to its content in a single pass over the cells (one undo step) */
   autoFitCols(cols) {
     const sh = this.sheet, ctx = this.measureCtx, set = new Set(cols), lo = Math.min(...cols), hi = Math.max(...cols);

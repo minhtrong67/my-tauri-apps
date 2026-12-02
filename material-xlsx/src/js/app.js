@@ -1,11 +1,11 @@
 // Application controller: wires the model, grid and all Material UI (toolbar, menus, tabs, dialogs, files).
 import { Book, Sheet } from "./model.js";
 import { Grid } from "./grid.js";
-import { t, setLang, getLang, applyI18n } from "./i18n.js";
-import { setTheme, applyColors, PRESETS, isDark, onSystemTheme } from "./theme.js";
+import { t, setLang, applyI18n } from "./i18n.js";
+import { setTheme, applyColors, PRESETS, DEFAULT_SEED, systemAccent, onSystemTheme } from "./theme.js";
 import * as W from "./widgets.js";
 import * as FS from "./tauri.js";
-import { importXlsx, exportXlsx, importCSV, importJSON, toCSV, toJSON } from "./io.js";
+import { importXlsx, exportXlsx, importCSV, importJSON, toCSV, toJSON, loadExcel } from "./io.js";
 import { OOXML, MACRO_EXT, TEMPLATE_EXT, OPEN_REGEX, extOf, canOpen } from "./formats.js";
 import { NUM_PRESETS } from "./numfmt.js";
 import { parseAddr, rangeText, colName, colIndex, MAX_ROWS, MAX_COLS, key } from "./refs.js";
@@ -15,9 +15,15 @@ import { availableFonts } from "./fonts.js";
 const { $, el, icon } = W;
 const SETTINGS_KEY = "materialxlsx.settings";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const S = Object.assign({ fullscreen: false, winMode: "remember", lang: (navigator.language || "en").toLowerCase().startsWith("vi") ? "vi" : "en", mode: "system", seed: "#1B6B3A", anim: !reduce, gridlines: true, recents: [] },
+const S = Object.assign({ winMode: "remember", lang: "system", mode: "system", seed: DEFAULT_SEED, autoColor: false, anim: !reduce, gridlines: true, recents: [] },
   (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"); } catch { return {}; } })());
-if (S.fullscreen) { S.winMode = "maximized"; S.fullscreen = false; }   // older versions stored "always full screen"
+if (S.fullscreen) { S.winMode = "maximized"; }   // older versions stored "always full screen"
+delete S.fullscreen;
+if (!["system", "en", "vi"].includes(S.lang)) S.lang = "system";
+/** language actually used: "system" follows the device language (Vietnamese or English) */
+const effLang = () => (S.lang === "system" ? ((navigator.language || "en").toLowerCase().startsWith("vi") ? "vi" : "en") : S.lang);
+/** colour seed actually used: the device accent colour when "match device color" is on and available */
+const seed = () => (S.autoColor && systemAccent()) || S.seed;
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); } catch { /* ignore */ } };
 
 const book = new Book();
@@ -98,7 +104,9 @@ const item = (id, extra = {}) => {
   const c = CMD[id];
   return { label: label(id), icon: c.ico, key: c.key ? sc(c.key) : undefined, run: () => c.run(), disabled: c.enabled ? !c.enabled() : false, checked: extra.check && c.active ? c.active() : undefined };
 };
+// Toasts are reserved for results the UI can't show by itself (errors, warnings, file exports). Duration scales with length.
 const toast = (k, p, action) => W.toast(t(k, p), action);
+const errText = (e) => String((e && e.message) || e || "").replace(/^Error:\s*/, "").slice(0, 90);
 
 import("./numfmt.js").then(({ adjustDecimals }) => { window.__adj = adjustDecimals; });
 function adjustDec(d) { const st = grid.activeStyle(); grid.setStyle({ nf: window.__adj(st.nf, d) }); }
@@ -122,13 +130,7 @@ function buildToolbar() {
     if (kind === "|") { bar.appendChild(el("span", "tsep")); continue; }
     let e;
     if (kind === "sel") {
-      e = el("select", "sel"); e.title = t("tb." + id); e.setAttribute("aria-label", t("tb." + id));
-      if (id === "font") FONTS.forEach((f) => { const o = el("option"); o.value = f; o.textContent = f || t("tb.fontdefault"); if (f) o.style.fontFamily = `"${f}", system-ui`; e.appendChild(o); });
-      if (id === "font") e.style.width = "128px";
-      if (id === "size") e.style.width = "62px";
-      if (id === "size") SIZES.forEach((s) => { const o = el("option"); o.value = s; o.textContent = s; e.appendChild(o); });
-      if (id === "numfmt") { NUM_PRESETS.forEach(([k]) => { const o = el("option"); o.value = k; o.textContent = t("nf." + NF_KEYS[k]); e.appendChild(o); }); const o = el("option"); o.value = "__custom"; o.textContent = t("nf.custom"); e.appendChild(o); e.style.width = "122px"; }
-      e.addEventListener("change", () => onSelect(id, e));
+      e = dropdown(id);
     } else {
       e = el("button", "icon-btn" + (kind === "txt" ? " txt-btn" : "")); e.title = tip(id); e.setAttribute("aria-label", tip(id));
       if (kind === "txt") e.textContent = x;
@@ -142,6 +144,23 @@ function buildToolbar() {
     e.id = "tb-" + id; tbEls[id] = e; bar.appendChild(e);
   }
   refreshToolbar();
+}
+/** Compact dropdown button: opens a scrollable Material menu (max ~8 rows) instead of a native list that can fill the screen. */
+function dropdown(id) {
+  const b = el("button", "sel dd"); b.type = "button"; b.title = t("tb." + id); b.setAttribute("aria-label", t("tb." + id)); b.setAttribute("aria-haspopup", "menu");
+  b.innerHTML = '<span class="ddl"></span><svg class="i"><use href="#i-chevd"/></svg>';
+  b.style.width = { font: "132px", size: "66px", numfmt: "136px" }[id];
+  let val = "", cur = "";
+  const labelOf = (v) => (id === "font" ? v || t("tb.fontdefault") : id === "size" ? String(v) : v === "__cur" ? cur : v === "__custom" ? t("nf.custom") : t("nf." + NF_KEYS[v]));
+  const options = () => (id === "font" ? FONTS.map((f) => [f, labelOf(f), f]) : id === "size" ? SIZES.map((n) => [String(n), String(n)]) : [...NUM_PRESETS.map(([k]) => [k, labelOf(k)]), ["__custom", t("nf.custom")]]);
+  Object.defineProperty(b, "value", { get: () => val, set: (v) => { val = v; b.querySelector(".ddl").textContent = labelOf(v); } });
+  b.setCurrent = (text) => { cur = text; };
+  b.addEventListener("click", () => {
+    if (b.getAttribute("aria-expanded") === "true") { W.closeMenu(); return; }
+    const menu = W.openMenu(options().map(([v, label, font]) => ({ label, font, checked: v === val, run: () => { b.value = v; onSelect(id, b); } })), b, { maxHeight: 336, cls: "dd-menu" });
+    requestAnimationFrame(() => { const on = menu.querySelector(".mc svg"); if (on) on.closest(".menu-item").scrollIntoView({ block: "center", behavior: "instant" }); });
+  });
+  return b;
 }
 function onSelect(id, e) {
   if (id === "font") grid.setStyle({ ff: e.value || undefined });
@@ -186,13 +205,12 @@ function refreshToolbar() {
     if (id === "undo" || id === "redo") e.disabled = !c.enabled();
   }
   const set = (id, v) => { if (tbEls[id] && tbEls[id] !== document.activeElement) tbEls[id].value = v; };
-  if (st.ff && !FONTS.includes(st.ff) && tbEls.font) { FONTS.push(st.ff); const o = el("option"); o.value = st.ff; o.textContent = st.ff; tbEls.font.appendChild(o); }   // font used by an opened file
+  if (st.ff && !FONTS.includes(st.ff)) FONTS.push(st.ff);   // font used by an opened file
   set("font", st.ff || "");
   set("size", String(st.fs || 11));
   const known = NUM_PRESETS.find(([, code]) => code === (st.nf || "General"));
   if (tbEls.numfmt && tbEls.numfmt !== document.activeElement) {
-    const o = tbEls.numfmt.querySelector('option[value="__cur"]'); if (o) o.remove();
-    if (known) tbEls.numfmt.value = known[0]; else { const op = el("option"); op.value = "__cur"; op.textContent = st.nf; tbEls.numfmt.appendChild(op); tbEls.numfmt.value = "__cur"; }
+    if (known) tbEls.numfmt.value = known[0]; else { tbEls.numfmt.setCurrent(st.nf); tbEls.numfmt.value = "__cur"; }
   }
   if (tbEls.textcolor) tbEls.textcolor.querySelector(".cbar").style.setProperty("--c", st.fc || "var(--md-on-surface)");
   if (tbEls.fill) tbEls.fill.querySelector(".cbar").style.setProperty("--c", st.bg || "transparent");
@@ -204,9 +222,10 @@ function buildMenus() {
   const defs = {
     file: () => [item("new"), item("open"), { sep: true }, item("save"), item("saveAs"), { sep: true }, item("exportCsv"), item("exportTsv"), item("exportJson"), item("importCsv"), item("print"),
       ...(S.recents.length ? [{ sep: true }, { title: t("menu.recent") }, ...S.recents.slice(0, 6).map((r) => ({ label: r.name, icon: "folder", run: () => openRecent(r) }))] : [])],
-    edit: () => [item("undo"), item("redo"), { sep: true }, item("cut"), item("copy"), item("paste"), item("pasteValues"), item("pasteFormats"), { sep: true }, item("clearContents"), item("clearFormats"), item("clearAll"), { sep: true }, item("pasteSpecial"), item("pasteTranspose"), { sep: true }, item("selectAll"), item("find"), item("replace")],
-    insert: () => [item("rowAbove"), item("rowBelow"), item("colLeft"), item("colRight"), { sep: true }, item("delRow"), item("delCol"), { sep: true }, item("hideRows"), item("unhideRows"), item("hideCols"), item("unhideCols"), item("autofitCols"), item("autofitRows"), { sep: true }, item("chart"), item("link"), item("note"), item("insertDate"), item("insertTime"), { sep: true }, item("newSheet"), item("autosum")],
-    data: () => [item("sortAsc"), item("sortDesc"), item("sortCustom"), item("filter", { check: true }), { sep: true }, item("validation"), item("dedupe"), item("textToCols"), { sep: true }, item("cfManage"), item("formatTable"), item("cellStyles"), { sep: true }, item("freezeRow"), item("freezeCol"), item("freezeSel"), item("unfreeze")],
+    edit: () => [item("undo"), item("redo"), { sep: true }, item("cut"), item("copy"), item("paste"), item("pasteValues"), item("pasteSpecial"), { sep: true }, item("clearContents"), item("clearFormats"), item("clearAll"), { sep: true }, item("selectAll"), item("find"), item("replace")],
+    insert: () => [item("rowAbove"), item("rowBelow"), item("colLeft"), item("colRight"), { sep: true }, item("chart"), item("link"), item("note"), item("insertDate"), item("insertTime"), { sep: true }, item("newSheet"), item("autosum")],
+    format: () => [item("hideRows"), item("unhideRows"), item("hideCols"), item("unhideCols"), { sep: true }, item("autofitCols"), item("autofitRows"), { sep: true }, item("freezeRow"), item("freezeCol"), item("freezeSel"), item("unfreeze"), { sep: true }, item("cfManage"), item("formatTable"), item("cellStyles"), { sep: true }, item("delRow"), item("delCol")],
+    data: () => [item("sortAsc"), item("sortDesc"), item("sortCustom"), item("filter", { check: true }), { sep: true }, item("validation"), item("dedupe"), item("textToCols")],
     view: () => [item("zoomIn"), item("zoomOut"), item("zoomReset"), { sep: true }, item("gridlines", { check: true }), item("showFormulas", { check: true }), item("fullscreen", { check: true })],
     help: () => [item("shortcuts"), item("settings"), item("about")],
   };
@@ -219,7 +238,6 @@ function buildMenus() {
   }
 }
 function initAppbar() {
-  $("#btn-lang").addEventListener("click", () => changeLang(getLang() === "en" ? "vi" : "en"));
   $("#btn-theme").addEventListener("click", (e) => {
     const rc = e.currentTarget.getBoundingClientRect();
     const origin = { x: rc.left + rc.width / 2, y: rc.top + rc.height / 2 };
@@ -230,21 +248,25 @@ function initAppbar() {
   refreshAppbar();
 }
 function refreshAppbar() {
-  $("#btn-lang").innerHTML = `${icon("globe")}<span>${S.lang.toUpperCase()}</span>`;
-  $("#btn-lang").title = t("app.language");
   const mi = S.mode === "system" ? "system" : S.mode === "light" ? "sun" : "moon";
   $("#btn-theme").innerHTML = icon(mi); $("#btn-theme").title = t("app.theme"); $("#btn-settings").title = t("cmd.settings"); $("#btn-about").title = t("cmd.about");
 }
-function changeLang(l) {
-  S.lang = l; saveSettings(); setLang(l); book.lang = l; document.documentElement.lang = l;
+function changeLang(v) {
+  S.lang = v; saveSettings(); const l = effLang(); setLang(l); book.lang = l; document.documentElement.lang = l;
   applyI18n(); buildMenus(); buildToolbar(); refreshAppbar(); renderTabs(); updateDoc(); updateStats(true); updateBarLabels(); grid.requestRender();
 }
 function applyAnim() { document.documentElement.dataset.anim = S.anim ? "on" : "off"; }
 function changeMode(m, origin) {
   S.mode = m; saveSettings(); refreshAppbar();
-  setTheme(S.seed, m, { origin, animate: S.anim, done: () => grid.themeChanged() });
+  setTheme(seed(), m, { origin, animate: S.anim, done: () => grid.themeChanged() });
 }
-function changeSeed(seed) { S.seed = seed.toUpperCase(); saveSettings(); applyColors(S.seed, S.mode); grid.themeChanged(); }
+function changeSeed(hex) { S.seed = hex.toUpperCase(); saveSettings(); applyColors(seed(), S.mode); grid.themeChanged(); }
+let lastAccent = null;
+function refreshAccent() {   // the device accent colour can change while the app is open
+  if (!S.autoColor) return;
+  const a = systemAccent(); if (a === lastAccent) return;
+  lastAccent = a; applyColors(seed(), S.mode); grid.themeChanged();
+}
 
 // ───────────────────────── sheet tabs ─────────────────────────
 let prevSheetCount = 0;
@@ -408,8 +430,8 @@ async function offerRecovery() {
   try {
     const res = await importXlsx(await FS.readDraft());
     book.reset(res.sheets, res.styles); doc = { name: info.name || "", path: info.path || null }; prevSheetCount = 0;
-    renderTabs(); grid.select(0, 0); book.dirty = true; updateDoc(); toast("rec.done");
-  } catch (e) { console.error(e); toast("toast.openfail", { err: String(e && e.message || e) }); }
+    renderTabs(); grid.select(0, 0); book.dirty = true; updateDoc();
+  } catch (e) { console.error(e); toast("toast.openfail", { err: errText(e) }); }
   finally { W.busy(false); }
 }
 async function newDoc() {
@@ -421,10 +443,10 @@ const textOf = (bytes) => new TextDecoder("utf-8").decode(bytes);
 // One entry point for every supported format; unknown extensions are rejected instead of being parsed as text.
 async function parseFile(f) {
   const ext = extOf(f.name);
-  if (!canOpen(f.name)) throw new Error(t("toast.unsupported", { ext }));
+  if (!canOpen(f.name)) throw new Error(t("toast.unsupported"));
   if (OOXML.includes(ext)) return importXlsx(f.bytes);
-  if (ext === "json") return importJSON(textOf(f.bytes), stem(f.name), S.lang);
-  return importCSV(textOf(f.bytes), stem(f.name), S.lang);
+  if (ext === "json") return importJSON(textOf(f.bytes), stem(f.name), effLang());
+  return importCSV(textOf(f.bytes), stem(f.name), effLang());
 }
 async function loadFile(f) {
   W.busy(true);
@@ -435,16 +457,16 @@ async function loadFile(f) {
     book.reset(res.sheets, res.styles); doc = { name: keep ? f.name : stem(f.name) + ".xlsx", path: keep ? f.path : null }; prevSheetCount = 0;
     grid.scroll.scrollTo(0, 0); renderTabs(); updateDoc(); grid.select(0, 0);
     if (!keep) book.dirty = true;
-    addRecent(f); toast(MACRO_EXT.includes(ext) ? "toast.macro" : "toast.opened", { name: f.name });
-  } catch (e) { console.error(e); toast("toast.openfail", { err: String(e && e.message || e) }); }
+    addRecent(f); if (MACRO_EXT.includes(ext)) toast("toast.macro");
+  } catch (e) { console.error(e); toast("toast.openfail", { err: errText(e) }); }
   finally { W.busy(false); }
 }
 async function openDialog() { if (!(await guardUnsaved())) return; const f = await FS.openFileDialog(); if (f) await loadFile(f); }
 async function openRecent(r) {
   if (!(await guardUnsaved())) return;
-  try { await loadFile(await FS.openPath(r.path)); } catch { S.recents = S.recents.filter((x) => x.path !== r.path); saveSettings(); buildMenus(); toast("toast.missing", { name: r.name }); }
+  try { await loadFile(await FS.openPath(r.path)); } catch { S.recents = S.recents.filter((x) => x.path !== r.path); saveSettings(); buildMenus(); toast("toast.missing"); }
 }
-async function openPathDirect(path) { if (!(await guardUnsaved())) return; try { await loadFile(await FS.openPath(path)); } catch (e) { toast("toast.openfail", { err: String(e) }); } }
+async function openPathDirect(path) { if (!(await guardUnsaved())) return; try { await loadFile(await FS.openPath(path)); } catch (e) { toast("toast.openfail", { err: errText(e) }); } }
 function addRecent(f) {
   if (!f.path) return;
   S.recents = [{ path: f.path, name: f.name }, ...S.recents.filter((r) => r.path !== f.path)].slice(0, 8); saveSettings(); buildMenus();
@@ -462,9 +484,9 @@ async function writeXlsx(path) {
     const base = doc.name ? stem(doc.name) : t("doc.untitled");
     const r = await FS.saveFileDialog(base + ".xlsx", bytes, FS.XLSX_FILTER, path);
     if (!r) return false;
-    doc = { name: r.name, path: r.path }; book.dirty = false; FS.clearDraft(); updateDoc(); addRecent(r); toast("toast.saved", { name: r.name });
+    doc = { name: r.name, path: r.path }; book.dirty = false; FS.clearDraft(); updateDoc(); addRecent(r); toast("toast.saved");
     return true;
-  } catch (e) { console.error(e); toast("toast.savefail", { err: String(e && e.message || e) }); return false; }
+  } catch (e) { console.error(e); toast("toast.savefail", { err: errText(e) }); return false; }
   finally { W.busy(false); }
 }
 async function exportText(kind) {
@@ -472,8 +494,8 @@ async function exportText(kind) {
     const body = kind === "json" ? toJSON(book, sheet()) : toCSV(book, sheet(), kind === "tsv" ? "\t" : ",");
     const filter = { csv: FS.CSV_FILTER, tsv: FS.TSV_FILTER, json: FS.JSON_FILTER }[kind];
     const r = await FS.saveFileDialog(sheet().name + "." + kind, new TextEncoder().encode(body), filter, null);
-    if (r) toast("toast.exported", { name: r.name });
-  } catch (e) { toast("toast.savefail", { err: String(e) }); }
+    if (r) toast("toast.exported");
+  } catch (e) { toast("toast.savefail", { err: errText(e) }); }
 }
 const exportCsv = () => exportText("csv");
 async function importCsvSheet() {
@@ -487,8 +509,7 @@ async function importCsvSheet() {
       for (const [k, c] of imp.cells) ns.cells.set(k, c.s ? { ...c, s: book.intern(res.styles[c.s]) } : c);
       book.sheets.push(ns); book.active = book.sheets.length - 1;
     });
-    toast("toast.imported", { name: f.name });
-  } catch (e) { toast("toast.openfail", { err: String(e) }); }
+  } catch (e) { toast("toast.openfail", { err: errText(e) }); }
 }
 // Colours come from the file: accept only plain hex / rgb() so they can never break out of a style attribute.
 const safeColor = (c) => (typeof c === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(c.trim()) ? c.trim() : "");
@@ -646,72 +667,88 @@ function setCard(ico, title, sub) {
   head.querySelector("h3").textContent = title; const s2 = head.querySelector(".sub"); if (sub) s2.textContent = sub; else s2.remove();
   card.append(head, body); return { card, body };
 }
-async function settingsDialog() {
-  const box = el("div", "set-sec"); let dlg;
-  // ── appearance: mode + colour ──
-  const ap = setCard("palette", t("set.appearance"), t("set.appearancedesc"));
-  const modeSeg = seg([["system", t("theme.system"), "system"], ["light", t("theme.light"), "sun"], ["dark", t("theme.dark"), "moon"]], S.mode, (v, e) => { const rc = e.currentTarget.getBoundingClientRect(); changeMode(v, { x: rc.left + rc.width / 2, y: rc.top + rc.height / 2 }); });
-  modeSeg.classList.add("full"); ap.body.appendChild(modeSeg);
-  const lab = el("div", "set-label"); lab.textContent = t("set.color"); ap.body.appendChild(lab);
-  const sw = el("div", "swatches grid");
-  const hex = el("input", "field hex"); hex.maxLength = 7; hex.value = S.seed; hex.spellcheck = false; hex.setAttribute("aria-label", t("set.hex"));
-  const drawSw = () => {
-    sw.innerHTML = ""; let matched = false;
-    PRESETS.forEach(([col, name], i) => {
-      const sel = col.toLowerCase() === S.seed.toLowerCase(); matched ||= sel;
-      const b = el("button", "swatch"); b.style.background = col; b.style.setProperty("--n", i); b.title = t("color." + name); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", sel); b.innerHTML = icon("check");
-      b.addEventListener("click", () => { changeSeed(col); hex.value = S.seed; hex.classList.remove("invalid"); drawSw(); }); sw.appendChild(b);
+function settingsDialog() {
+  const box = el("div", "set-sec"); let dlg, first = true;
+  const render = () => {
+    box.replaceChildren(); box.classList.toggle("still", !first);
+    const accentOk = !!systemAccent();
+
+    // ── appearance ──
+    const ap = setCard("palette", t("set.appearance"));
+    const modeSeg = seg([["system", t("theme.system"), "system"], ["light", t("theme.light"), "sun"], ["dark", t("theme.dark"), "moon"]], S.mode, (v, e) => { const rc = e.currentTarget.getBoundingClientRect(); changeMode(v, { x: rc.left + rc.width / 2, y: rc.top + rc.height / 2 }); });
+    modeSeg.classList.add("full"); ap.body.appendChild(modeSeg);
+
+    const auto = el("input", "switch"); auto.type = "checkbox"; auto.checked = S.autoColor && accentOk; auto.disabled = !accentOk; auto.setAttribute("aria-label", t("set.autocolor"));
+    ap.body.appendChild(srow(t("set.autocolor"), accentOk ? t("set.autocolordesc") : t("set.autocolorna"), auto));
+
+    const sw = el("div", "swatches grid"), hex = el("input", "field hex");
+    hex.maxLength = 7; hex.value = S.seed; hex.spellcheck = false; hex.setAttribute("aria-label", t("set.hex"));
+    const drawSw = () => {
+      sw.replaceChildren(); let matched = false;
+      PRESETS.forEach(([col, name]) => {
+        const sel = col.toLowerCase() === S.seed.toLowerCase(); matched ||= sel;
+        const b = el("button", "swatch"); b.type = "button"; b.style.background = col; b.title = t("color." + name); b.setAttribute("aria-label", t("color." + name)); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", sel); b.innerHTML = icon("check");
+        b.addEventListener("click", () => { changeSeed(col); hex.value = S.seed; hex.classList.remove("invalid"); drawSw(); }); sw.appendChild(b);
+      });
+      const c = el("label", "swatch custom"); c.title = t("tb.custom"); c.setAttribute("aria-checked", !matched); c.setAttribute("role", "radio"); if (!matched) c.style.background = S.seed;
+      c.innerHTML = icon("tune"); const inp = el("input"); inp.type = "color"; inp.value = S.seed.toLowerCase();
+      inp.addEventListener("input", () => { changeSeed(inp.value); c.style.background = inp.value; c.setAttribute("aria-checked", "true"); hex.value = S.seed; sw.querySelectorAll(".swatch:not(.custom)").forEach((x) => x.setAttribute("aria-checked", "false")); });
+      c.appendChild(inp); sw.appendChild(c);
+    };
+    hex.addEventListener("input", () => { let v = hex.value.trim(); if (v && v[0] !== "#") v = "#" + v; const ok = /^#[0-9a-f]{6}$/i.test(v); hex.classList.toggle("invalid", !!hex.value && !ok); if (ok) { changeSeed(v); drawSw(); } });
+    drawSw();
+    const manual = el("div", "collapse"), inner = el("div", "set-body"); manual.appendChild(inner);
+    const lab = el("div", "set-label"); lab.textContent = t("set.color");
+    inner.append(lab, sw, srow(t("set.hex"), "", hex));
+    manual.classList.toggle("closed", auto.checked); manual.inert = auto.checked;
+    auto.addEventListener("change", () => {
+      S.autoColor = auto.checked; saveSettings(); lastAccent = S.autoColor ? systemAccent() : null;
+      applyColors(seed(), S.mode); grid.themeChanged();
+      manual.classList.toggle("closed", auto.checked); manual.inert = auto.checked;
     });
-    const c = el("label", "swatch custom"); c.title = t("tb.custom"); c.setAttribute("aria-checked", !matched); c.setAttribute("role", "radio"); if (!matched) c.style.background = S.seed;
-    c.innerHTML = icon("tune"); const inp = el("input"); inp.type = "color"; inp.value = S.seed.toLowerCase();
-    inp.addEventListener("input", () => { changeSeed(inp.value); c.style.background = inp.value; hex.value = S.seed; });
-    c.appendChild(inp); sw.appendChild(c);
+    ap.body.appendChild(manual); box.appendChild(ap.card);
+
+    // ── language ──
+    const lg = setCard("globe", t("set.language"));
+    const langSeg = seg([["system", t("set.lang.system")], ["en", "English"], ["vi", "Tiếng Việt"]], S.lang, (v) => {
+      if (v === S.lang) return;
+      changeLang(v); first = false; render();   // rebuild in place: no close / reopen flicker
+      dlg.el.querySelector("h2").textContent = t("cmd.settings"); dlg.el.querySelector(".actions .btn span").textContent = t("btn.close");
+    });
+    langSeg.classList.add("full"); lg.body.appendChild(langSeg); box.appendChild(lg.card);
+
+    // ── general ──
+    const ge = setCard("tune", t("set.general"));
+    const g = el("input", "switch"); g.type = "checkbox"; g.checked = S.gridlines; g.setAttribute("aria-label", t("set.gridlines"));
+    g.addEventListener("change", () => { S.gridlines = g.checked; saveSettings(); grid.showLines = S.gridlines; grid.themeChanged(); });
+    const a = el("input", "switch"); a.type = "checkbox"; a.checked = S.anim; a.setAttribute("aria-label", t("set.anim"));
+    a.addEventListener("change", () => { S.anim = a.checked; saveSettings(); applyAnim(); });
+    ge.body.append(srow(t("set.gridlines"), t("set.gridlinesdesc"), g), srow(t("set.anim"), t("set.animdesc"), a)); box.appendChild(ge.card);
+
+    // ── window ──
+    const wn = setCard("fullscreen", t("set.window"));
+    const hint = el("div", "muted hint-line");
+    const winSeg = seg([["remember", t("set.win.remember"), "tune"], ["maximized", t("set.win.max"), "fullscreen"]], S.winMode, (v) => { S.winMode = v; saveSettings(); FS.setWindowMode(v, true); showHint(); });
+    const showHint = () => { hint.textContent = t(S.winMode === "maximized" ? "set.win.maxdesc" : "set.win.rememberdesc"); };
+    showHint(); winSeg.classList.add("full"); wn.body.append(winSeg, hint); box.appendChild(wn.card);
+
+    box.querySelectorAll(".set-card").forEach((c, i) => c.style.setProperty("--n", i));
   };
-  hex.addEventListener("input", () => { let v = hex.value.trim(); if (v && v[0] !== "#") v = "#" + v; const ok = /^#[0-9a-f]{6}$/i.test(v); hex.classList.toggle("invalid", !!hex.value && !ok); if (ok) { changeSeed(v); drawSw(); } });
-  drawSw(); ap.body.appendChild(sw);
-  ap.body.appendChild(srow(t("set.hex"), "", hex)).classList.add("hexrow");
-  box.appendChild(ap.card);
-  // ── language ──
-  const lg = setCard("globe", t("set.language"), t("set.languagedesc"));
-  const langSeg = seg([["en", "English"], ["vi", "Tiếng Việt"]], S.lang, (v) => { changeLang(v); dlg.close(); setTimeout(() => settingsDialog(), 200); });
-  langSeg.classList.add("full"); lg.body.appendChild(langSeg); box.appendChild(lg.card);
-  // ── general ──
-  const ge = setCard("tune", t("set.general"));
-  const g = el("input", "switch"); g.type = "checkbox"; g.checked = S.gridlines; g.addEventListener("change", () => { S.gridlines = g.checked; saveSettings(); grid.showLines = S.gridlines; grid.themeChanged(); });
-  const a = el("input", "switch"); a.type = "checkbox"; a.checked = S.anim; a.addEventListener("change", () => { S.anim = a.checked; saveSettings(); applyAnim(); });
-  ge.body.append(srow(t("set.gridlines"), t("set.gridlinesdesc"), g), srow(t("set.anim"), t("set.animdesc"), a)); box.appendChild(ge.card);
-  // ── window ──
-  const wn = setCard("fullscreen", t("set.window"), t("set.windowdesc"));
-  const wm = el("div", "winmode");
-  const modes = [["remember", t("set.win.remember"), t("set.win.rememberdesc"), "tune"], ["maximized", t("set.win.max"), t("set.win.maxdesc"), "fullscreen"]];
-  const drawWm = () => {
-    wm.replaceChildren();
-    for (const [v, title, desc, ico] of modes) {
-      const b = el("button", "wopt" + (S.winMode === v ? " on" : "")); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", S.winMode === v);
-      b.innerHTML = `<span class="wi">${icon(ico)}</span><span class="wt"><b></b><small></small></span><span class="wc">${icon("check")}</span>`; b.querySelector("b").textContent = title; b.querySelector("small").textContent = desc;
-      b.addEventListener("click", () => { S.winMode = v; saveSettings(); FS.setWindowMode(v); drawWm(); }); wm.appendChild(b);
-    }
-  };
-  drawWm(); wn.body.appendChild(wm); box.appendChild(wn.card);
-  box.querySelectorAll(".set-card").forEach((c, i) => c.style.setProperty("--n", i));
+  render(); first = false;
   dlg = W.dialog({ title: t("cmd.settings"), size: "md", scroll: true, content: box, actions: [{ label: t("btn.close"), icon: "close", primary: true }] });
 }
 
 async function aboutDialog() {
   const box = el("div", "about-dlg");
-  box.innerHTML = `<img class="logo" src="app-icon.png" alt="" width="84" height="84">
-    <div class="nm">Material Xlsx</div><div class="ver muted" id="ver"></div>
+  const row = (ico, label, value) => `<div class="arow"><span class="aic">${icon(ico)}</span><div class="atx"><small>${label}</small><b>${value}</b></div></div>`;
+  box.innerHTML = `<img class="logo" src="app-icon.png" alt="" width="88" height="88">
+    <div class="nm">Material Xlsx</div><div class="ver" id="ver"></div>
     <p class="tag"></p>
-    <div class="by-label"></div>
-    <div class="names"><span class="who me">${icon("star")}<b>minhtrong67</b></span><span class="plus">+</span><span class="who ai">${icon("heart")}<b>Claude</b></span></div>
-    <div class="by-with"></div>
-    <div class="chips"><span class="lic">${icon("check")}<span></span></span></div>
-    <button class="btn tonal repo" type="button">${icon("link")}<span></span></button>`;
-  box.querySelector(".tag").textContent = t("about.tag"); box.querySelector(".by-label").textContent = t("about.made"); box.querySelector(".by-with").textContent = t("about.with");
-  box.querySelector(".lic span").textContent = t("about.license"); box.querySelector(".repo span").textContent = t("about.repo");
-  box.querySelector(".repo").addEventListener("click", () => FS.openUrl("https://github.com/minhtrong67/material-xlsx").catch(() => {}));
+    <div class="alist">${row("user", t("about.author"), "minhtrong67")}${row("spark", t("about.ai"), "Claude Sonnet 5.5")}${row("check", t("about.licenselabel"), "MIT")}</div>
+    `;
+  box.querySelector(".tag").textContent = t("about.tag");
   FS.appVersion().then((v) => { const e = box.querySelector("#ver"); if (e) e.textContent = t("about.version", { v }); });
-  W.dialog({ title: t("cmd.about"), size: "sm", content: box, actions: [{ label: t("btn.close"), icon: "close", primary: true }] });
+  W.dialog({ title: "", size: "sm", content: box, actions: [{ label: t("btn.close"), icon: "close", primary: true }] });
 }
 function shortcutsDialog() {
   const rows = [["Ctrl+N / O / S", "cmd.new|cmd.open|cmd.save"], ["Ctrl+Shift+S", "cmd.saveAs"], ["Ctrl+Z / Y", "cmd.undo|cmd.redo"], ["Ctrl+C / X / V", "cmd.copy|cmd.cut|cmd.paste"], ["Ctrl+B / I / U", "cmd.bold|cmd.italic|cmd.underline"], ["Ctrl+F / H", "cmd.find|cmd.replace"], ["Ctrl+A", "cmd.selectAll"], ["Ctrl+D / R", "sc.fill"], ["Ctrl+←↑→↓", "sc.jump"], ["Ctrl+Space / Shift+Space", "sc.selcolrow"], ["F2", "sc.edit"], ["Alt+Enter", "sc.newline"], ["Enter / Tab", "sc.move"], ["Delete", "cmd.clearContents"], ["Alt+=", "cmd.autosum"], ["Ctrl+= / − / 0", "sc.zoom"], ["Ctrl+P", "cmd.print"], ["F11", "cmd.fullscreen"], ["Ctrl+,", "cmd.settings"], ["F1", "cmd.shortcuts"], ["Ctrl+K", "cmd.link"], ["Shift+F2", "cmd.note"], ["Ctrl+Alt+V", "cmd.pasteSpecial"], ["Ctrl+Shift+L", "cmd.filter"], ["Ctrl+; / Ctrl+Shift+;", "x.sc.stamp"], ["Ctrl+`", "cmd.showFormulas"]];
@@ -768,30 +805,30 @@ function initWindow() {
     win.onCloseRequested(async (ev) => {
       if (!book.dirty) return;
       ev.preventDefault();
-      if (await guardUnsaved()) { await FS.clearDraft(); win.destroy(); }
+      if (await guardUnsaved()) { await FS.clearDraft(); await FS.exitApp(); }
     });
   } else window.addEventListener("beforeunload", (e) => { if (book.dirty) { e.preventDefault(); e.returnValue = ""; } });
   let drop = null;
   const hideDrop = () => { if (drop) { drop.remove(); drop = null; } };
   FS.listen("tauri://drag-enter", () => { if (!drop) { drop = el("div", "drop"); drop.textContent = t("drop.hint"); document.body.appendChild(drop); } });
   FS.listen("tauri://drag-leave", hideDrop);
-  FS.listen("tauri://drag-drop", (e) => { hideDrop(); const p = e.payload && e.payload.paths && e.payload.paths[0]; if (!p) return; if (OPEN_REGEX.test(p)) openPathDirect(p); else toast("toast.unsupported", { ext: extOf(p) }); });
+  FS.listen("tauri://drag-drop", (e) => { hideDrop(); const p = e.payload && e.payload.paths && e.payload.paths[0]; if (!p) return; if (OPEN_REGEX.test(p)) openPathDirect(p); else toast("toast.unsupported"); });
 }
 
 // ───────────────────────── init ─────────────────────────
 export async function init() {
-  setLang(S.lang); book.lang = S.lang; document.documentElement.lang = S.lang; applyAnim();
-  applyColors(S.seed, S.mode);
-  onSystemTheme(() => { if (S.mode === "system") { applyColors(S.seed, S.mode); grid.themeChanged(); } });
+  const L = effLang(); setLang(L); book.lang = L; document.documentElement.lang = L; applyAnim();
+  lastAccent = S.autoColor ? systemAccent() : null; applyColors(seed(), S.mode);
+  onSystemTheme(() => { if (S.mode === "system") { applyColors(seed(), S.mode); grid.themeChanged(); } });
+  window.addEventListener("focus", refreshAccent);
   W.initRipple(); W.setModalHandler((n) => { grid.enabled = n === 0; });
   grid = new Grid($("#grid"), book, {
     selection: () => { updateNameBox(); updateBar(); refreshToolbar(); updateStats(); },
     edit: (on, text) => { if (on) $("#finput").value = text; else { barEdit = false; updateBar(); } refreshToolbar(); },
     context: contextMenu, filter: filterPanel, zoom: (d) => stepZoom(d),
-    toast: (what) => toast(what === "cut" ? "toast.cut" : "toast.copied"),
   });
   grid.showLines = S.gridlines; grid.themeChanged();
-  if (document.fonts) { document.fonts.load("400 14px Roboto"); document.fonts.load("700 14px Roboto"); document.fonts.ready.then(() => grid.requestRender()); }
+  if (document.fonts) document.fonts.ready.then(() => grid.requestRender());
   X = createExtras({ book, grid, sheet, toast: (m) => W.toast(m), FS, hooks: grid.hooks, selectSheet, refreshToolbar });
   Object.assign(CMD, X.CMD);
   book.on((kind) => {
@@ -805,12 +842,14 @@ export async function init() {
   $("#z-range").addEventListener("input", (e) => setZoomPct(+e.target.value));
   new ResizeObserver(() => moveInd()).observe($("#tabs"));
   renderTabs(); updateDoc(); grid.refresh(); grid.select(0, 0);
-  // window: honour "always start in full screen", then reveal it (the window starts hidden to avoid a size flash)
-  if (S.winMode === "maximized") await FS.maximizeWindow();
+  // The window starts hidden; Rust applies the saved size / maximised state before showing it. We only sync the setting and reveal it.
+  FS.setWindowMode(S.winMode, false);
   await FS.showWindow();
+  document.documentElement.classList.add("ready");   // starts the intro animation once the window is visible
   const lf = await FS.launchFile();
   if (lf) await openPathDirect(lf); else await offerRecovery();
   FS.listen("open-file", (e) => { if (e.payload) openPathDirect(String(e.payload)); });   // 2nd launch / "Open with"
+  (window.requestIdleCallback || setTimeout)(() => loadExcel().catch(() => {}));   // warm up the xlsx engine after first paint
   setInterval(autosaveDraft, 45000);
   window.__mx = { book, grid, CMD, S, openFind, changeLang, X };   // handy for debugging / tests
 }

@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Material Xlsx",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "identifier": "com.minhtrong67.materialxlsx",
   "build": {
     "devUrl": "http://localhost:1420",
     "frontendDist": "../dist",
-    "beforeDevCommand": "npm run web:dev",
-    "beforeBuildCommand": "npm run web:build"
+    "beforeDevCommand": "pnpm web:dev",
+    "beforeBuildCommand": "pnpm web:build"
   },
   "app": {
     "withGlobalTauri": true,
@@ -35,12 +35,13 @@
     "copyright": "© minhtrong67",
     "category": "Productivity",
     "shortDescription": "A simple, modern spreadsheet editor for .xlsx files",
-    "longDescription": "Material Xlsx is a lightweight spreadsheet editor with a Material Design 3 interface, formulas, formatting, themes and English / Vietnamese support. Created by minhtrong67 with the support of Claude.",
+    "longDescription": "Material Xlsx is a fast, offline spreadsheet editor with a Material 3 Expressive interface. Created by minhtrong67 with Claude Sonnet 5.5.",
     "icon": [
       "icons/32x32.png",
       "icons/64x64.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
+      "icons/icon.png",
       "icons/icon.icns",
       "icons/icon.ico"
     ],

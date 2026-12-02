@@ -23,7 +23,7 @@ export function closeMenu(immediate = false) {
   if (!current) return;
   const { menu, off } = current; current = null; off();
   if (immediate || document.documentElement.dataset.anim === "off") menu.remove();
-  else { menu.classList.add("closing"); setTimeout(() => menu.remove(), 130); }
+  else { menu.classList.add("closing"); setTimeout(() => menu.remove(), 180); }
 }
 /** items: {label, icon, key, run, disabled, checked} | {sep:true} | {title:'..'} | {node: Element}
  *  anchor: Element or {x,y} */
@@ -35,9 +35,9 @@ export function openMenu(items, anchor, opts = {}) {
     if (it.sep) { menu.appendChild(el("div", "menu-sep")); continue; }
     if (it.title) { menu.appendChild(el("div", "menu-title")).textContent = it.title; continue; }
     if (it.node) { menu.appendChild(it.node); continue; }
-    const b = el("button", "menu-item stagger"); b.setAttribute("role", "menuitem"); b.style.setProperty("--n", n++);
+    const b = el("button", "menu-item stagger"); b.setAttribute("role", "menuitem"); b.style.setProperty("--n", Math.min(n++, 8));
     b.innerHTML = `<span class="mc">${it.checked ? icon("check") : ""}</span>${it.icon ? `<span class="mi">${icon(it.icon)}</span>` : ""}<span class="ml"></span>${it.key ? `<span class="mk"></span>` : ""}`;
-    b.querySelector(".ml").textContent = it.label; if (it.key) b.querySelector(".mk").textContent = it.key;
+    b.querySelector(".ml").textContent = it.label; if (it.font) b.querySelector(".ml").style.fontFamily = `"${it.font}", system-ui`; if (it.key) b.querySelector(".mk").textContent = it.key;
     if (!it.checked && !items.some((x) => x.checked !== undefined)) b.querySelector(".mc").remove();
     b.disabled = !!it.disabled;
     b.addEventListener("click", () => { closeMenu(); if (it.run) setTimeout(it.run, 0); });
@@ -117,7 +117,7 @@ export function dialog({ title, content, actions = [], size = "", dismissible = 
     if (api.closed) return; api.closed = true;
     document.removeEventListener("keydown", onKey, true);
     modals--; onModal(modals);
-    if (document.documentElement.dataset.anim === "off") scrim.remove(); else { scrim.classList.add("closing"); setTimeout(() => scrim.remove(), 180); }
+    if (document.documentElement.dataset.anim === "off") scrim.remove(); else { scrim.classList.add("closing"); setTimeout(() => scrim.remove(), 240); }
     if (onClose) onClose(result);
   }
   for (const a of [...actions.filter((x) => x.start), ...actions.filter((x) => !x.start)]) {
@@ -142,7 +142,10 @@ export function toast(msg, action, ms) {
   const s = $("#snack"), t = $("#snack-t"), a = $("#snack-a");
   t.textContent = msg;
   if (action) { a.hidden = false; a.textContent = action.label; a.onclick = () => { s.classList.remove("show"); action.run(); }; } else { a.hidden = true; a.onclick = null; }
-  s.classList.add("show"); clearTimeout(snackTimer); snackTimer = setTimeout(() => s.classList.remove("show"), ms || (action ? 6500 : 3200));
+  s.classList.add("show"); clearTimeout(snackTimer);
+  // reading time: ~1.8 s + 35 ms per character (2 – 5 s); messages with an action stay a little longer
+  const auto = Math.min(5000, Math.max(2000, 1800 + msg.length * 35)) + (action ? 2000 : 0);
+  snackTimer = setTimeout(() => s.classList.remove("show"), ms || auto);
 }
 let busyCount = 0;
 export function busy(on) { busyCount = Math.max(0, busyCount + (on ? 1 : -1)); $("#busy").hidden = busyCount === 0; }

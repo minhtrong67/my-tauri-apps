@@ -71,7 +71,7 @@ export async function clipboardWrite(text) {
 
 export function currentWindow() { return T && T.window ? T.window.getCurrentWindow() : null; }
 export async function setWindowTitle(title) { const w = currentWindow(); if (w) { try { await w.setTitle(title); } catch { /* permission */ } } }
-export async function appVersion() { try { return await T.app.getVersion(); } catch { return "1.2.0"; } }
+export async function appVersion() { try { return await T.app.getVersion(); } catch { return "1.3.0"; } }
 export async function launchFile() { if (!T) return null; try { return await T.core.invoke("get_launch_file"); } catch { return null; } }
 export function listen(ev, cb) { return T && T.event ? T.event.listen(ev, cb) : Promise.resolve(() => {}); }
 export async function revealPath(path) { if (T) { try { await T.core.invoke("reveal_file", { path }); } catch { /* ignore */ } } }
@@ -83,5 +83,14 @@ export async function openUrl(url) {
   window.open(url, "_blank", "noopener");
 }
 export async function maximizeWindow() { const w = currentWindow(); if (w) { try { await w.maximize(); } catch { /* permission */ } } }
-/** "remember": the window-state plugin restores the last size; "maximized": always start maximised */
-export async function setWindowMode(mode) { if (mode === "maximized") await maximizeWindow(); }
+/** "remember": the window-state plugin restores the last size; "maximized": always start maximised.
+ *  The choice is stored by Rust (applied before the window shows); `live` also applies it right now. */
+export async function setWindowMode(mode, live = false) {
+  if (T) { try { await T.core.invoke("set_window_mode", { mode }); } catch { /* ignore */ } }
+  if (live && mode === "maximized") await maximizeWindow();
+}
+/** Saves the window state and quits (Rust); falls back to destroying the window. */
+export async function exitApp() {
+  if (T) { try { await T.core.invoke("exit_app"); return; } catch { /* fall through */ } }
+  const w = currentWindow(); if (w) await w.destroy();
+}

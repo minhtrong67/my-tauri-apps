@@ -122,6 +122,37 @@ fn clear_draft(app: tauri::AppHandle) {
     }
 }
 
+// ───────── window mode ("remember size" / "start maximized") ─────────
+// The choice is stored in a tiny file so Rust can apply it *before* the window is shown (no flash, no resize jump).
+fn mode_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_config_dir().map_err(err)?;
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    Ok(dir.join("window-mode"))
+}
+
+fn start_maximized(app: &tauri::AppHandle) -> bool {
+    mode_file(app).ok().and_then(|p| std::fs::read_to_string(p).ok()).map(|s| s.trim() == "maximized").unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_window_mode(app: tauri::AppHandle, mode: String) -> Result<(), String> {
+    let value = if mode == "maximized" { "maximized" } else { "remember" };
+    std::fs::write(mode_file(&app)?, value).map_err(err)
+}
+
+/// Saves the window size / position / maximised state, then quits. The front-end calls this after the
+/// "unsaved changes" prompt, because destroying the window by hand would skip the plugin's own save.
+#[tauri::command]
+fn exit_app(app: tauri::AppHandle) {
+    use tauri_plugin_window_state::AppHandleExt;
+    let _ = app.save_window_state(window_state_flags());
+    app.exit(0);
+}
+
+fn window_state_flags() -> StateFlags {
+    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default();
@@ -143,18 +174,16 @@ pub fn run() {
 
     builder
         // Remembers the window size / position / maximised state between launches.
-        // Full screen is handled by the app's own "always start in full screen" setting.
-        .plugin(
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
-                .build(),
-        )
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(window_state_flags()).build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // The window starts hidden (no size flash); the UI shows it once ready.
-            // Safety net in case the front-end fails to start.
             if let Some(win) = app.get_webview_window("main") {
+                if start_maximized(app.handle()) {
+                    let _ = win.maximize();
+                }
+                // Safety net in case the front-end fails to start.
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(3));
                     let _ = win.show();
@@ -172,7 +201,9 @@ pub fn run() {
             save_draft,
             draft_info,
             read_draft,
-            clear_draft
+            clear_draft,
+            set_window_mode,
+            exit_app
         ])
         .run(tauri::generate_context!())
         .expect("error while running Material Xlsx");

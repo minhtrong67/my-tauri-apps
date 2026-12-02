@@ -141,7 +141,18 @@ function dvIn(x) {
 }
 
 // ───────────────────────── XLSX import ─────────────────────────
+// ExcelJS (~900 KB) is loaded on first use / idle time instead of blocking the first paint.
+let excelLoad = null;
+export function loadExcel() {
+  if (window.ExcelJS) return Promise.resolve();
+  return (excelLoad ||= new Promise((resolve, reject) => {
+    const s = document.createElement("script"); s.src = "vendor/exceljs.min.js";
+    s.onload = () => resolve(); s.onerror = () => { excelLoad = null; reject(new Error("Couldn't load the spreadsheet engine")); };
+    document.head.appendChild(s);
+  }));
+}
 export async function importXlsx(bytes) {
+  await loadExcel();
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes);
   const book = new Book();
@@ -250,6 +261,7 @@ export async function importXlsx(bytes) {
 
 // ───────────────────────── XLSX export ─────────────────────────
 export async function exportXlsx(book) {
+  await loadExcel();
   const wb = new ExcelJS.Workbook();
   wb.creator = "Material Xlsx"; wb.created = new Date();
   for (const sh of book.sheets) {

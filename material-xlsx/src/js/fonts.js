@@ -1,9 +1,8 @@
-// Font list for the toolbar: bundled fonts (always available) + common system fonts that are really installed.
-export const BUNDLED = ["Be Vietnam Pro", "Inter", "Lora", "Noto Sans", "Noto Serif", "Open Sans", "Roboto", "Roboto Mono"];
+// Font list for the toolbar: common system fonts that are really installed on this device (no bundled fonts).
 const CANDIDATES = [
   "Arial", "Arial Black", "Arial Narrow", "Bahnschrift", "Book Antiqua", "Calibri", "Cambria", "Candara", "Cascadia Code", "Century Gothic", "Comic Sans MS", "Consolas", "Constantia", "Corbel",
   "Courier New", "DejaVu Sans", "Franklin Gothic Medium", "Garamond", "Georgia", "Gill Sans MT", "Helvetica", "Helvetica Neue", "Impact", "Liberation Sans", "Lucida Console", "Lucida Sans Unicode",
-  "Menlo", "Microsoft Sans Serif", "Monaco", "Palatino Linotype", "Segoe Print", "Segoe Script", "Segoe UI", "Sitka Text", "SF Pro Text", "Tahoma", "Times New Roman", "Trebuchet MS", "Ubuntu", "Verdana",
+  "Menlo", "Microsoft Sans Serif", "Monaco", "Noto Sans", "Noto Serif", "Open Sans", "Palatino Linotype", "Roboto", "Segoe Print", "Segoe Script", "Segoe UI", "Sitka Text", "SF Pro Text", "Tahoma", "Times New Roman", "Trebuchet MS", "Ubuntu", "Verdana",
 ];
 let cache = null;
 function installed(names) {
@@ -14,8 +13,8 @@ function installed(names) {
     return names.filter((n) => base.some((b, i) => w(`"${n}", ${b}`) !== ref[i]));
   } catch { return names; }
 }
-/** sorted, de-duplicated font names */
+/** sorted, de-duplicated names of the installed fonts */
 export function availableFonts() {
-  if (!cache) cache = [...new Set([...BUNDLED, ...installed(CANDIDATES)])].sort((a, b) => a.localeCompare(b));
+  if (!cache) cache = [...new Set(installed(CANDIDATES))].sort((a, b) => a.localeCompare(b));
   return cache;
 }

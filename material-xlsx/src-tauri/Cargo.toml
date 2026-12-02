@@ -1,6 +1,6 @@
 [package]
 name = "material-xlsx"
-version = "1.2.0"
+version = "1.3.0"
 description = "Material Xlsx - a simple, modern spreadsheet editor for .xlsx files"
 authors = ["minhtrong67"]
 license = "MIT"
