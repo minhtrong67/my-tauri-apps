@@ -196,7 +196,7 @@ export interface NavOpts { push?: boolean; silent?: boolean; select?: string[] |
 /** Recycle Bin items as list entries (path = BIN_PREFIX + id, `origin` = folder it was deleted from, `modified` = when) */
 async function loadRecycle(): Promise<Entry[]> {
   const items = await api.recycleList();
-  return items.map((i) => ({ name: i.name, path: BIN_PREFIX + i.id, isDir: i.isDir, size: i.size ?? 0, modified: i.deleted * 1000, created: null, hidden: false, readonly: false, origin: i.parent }));
+  return items.map((i) => ({ name: i.name, path: BIN_PREFIX + i.id, isDir: i.isDir, size: i.size ?? 0, modified: i.deleted * 1000, created: null, hidden: false, readonly: false, origin: i.parent, binReal: i.real ?? undefined }));
 }
 export const isBinEntry = (e: Entry) => e.path.startsWith(BIN_PREFIX);
 const binIds = (list: Entry[]) => list.filter(isBinEntry).map((e) => e.path.slice(BIN_PREFIX.length));

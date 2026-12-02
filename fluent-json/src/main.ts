@@ -15,7 +15,7 @@ import { analyze, byteLength, formatBytes, formatPath, pathAt, statsOf } from '.
 import { initTooltips } from './tooltip';
 import { openPalette, type Command } from './palette';
 import { currentView, setView, VIEWS, type ViewName } from './nav';
-import { initWindow, isTauri, launchFiles, onCloseRequested, onFilesDropped, onOpenFiles, pickFiles, setWindowTitle } from './tauri';
+import { initCaption, initWindow, isTauri, launchFiles, onCloseRequested, onFilesDropped, onOpenFiles, pickFiles, setWindowTitle } from './tauri';
 import { mountTree } from './views/tree';
 import { mountQuery } from './views/query';
 import { mountCompare } from './views/compare';
@@ -33,6 +33,7 @@ onThemeApplied(() => { if (ed.view) ed.syncConfig(); });
 
 hydrateIcons();
 applyI18n(document);
+initCaption((k) => t(k));
 initTooltips();
 
 // Never let a stray error freeze the UI: report it as a toast and keep going.
@@ -251,7 +252,7 @@ function paintStatus() {
   const kind = r.empty ? 'empty' : r.ok ? 'ok' : 'bad';
   const pop = kind !== lastValid ? ' pop' : '';
   lastValid = kind;
-  const chip = r.empty ? `<span class="st-chip empty">${icon('info')}${esc(t('st.empty'))}</span>`
+  const chip = r.empty ? `<span class="st-chip blank">${icon('info')}${esc(t('st.empty'))}</span>`
     : r.ok ? `<span class="st-chip ok${pop}">${icon('ok')}${esc(t('st.valid'))}</span>`
     : `<button class="st-chip bad${pop}" id="st-err" title="${esc(errText(r.error!))}">${icon('error')}<span class="st-msg">${esc(errText(r.error!))}</span><em>${r.error!.line}:${r.error!.col}</em></button>${r.repairable ? `<button class="st-fix" id="st-fix">${icon('tool')}${esc(t('st.fix'))}</button>` : ''}`;
   status.innerHTML = `${chip}<button class="st-path" id="st-path" title="${esc(t('st.path'))}" hidden></button><span class="grow"></span><span class="st-item" id="st-pos"></span><span class="st-item st-hide" id="st-lines">${esc(t('st.lines', { n: ed.state.doc.lines }))}</span><span class="st-item st-hide">${formatBytes(byteLength(text))}</span>${isTauri ? '' : `<span class="st-item st-hide st-web">${esc(t('st.web'))}</span>`}`;
@@ -362,7 +363,7 @@ bus.on('settings', (keys: string[]) => {
   if (keys.includes('viewMode') || keys.includes('splitRatio')) applyMode();
   if (keys.includes('wrap')) paintToolbar();
 });
-bus.on('lang', () => { paintToolbar(); paintRail(); paintTabs(); paintStatus(); applyI18n(document); ed.syncConfig(); });
+bus.on('lang', () => { initCaption((k) => t(k)); paintToolbar(); paintRail(); paintTabs(); paintStatus(); applyI18n(document); ed.syncConfig(); });
 
 /* ───────────────────────────── start ───────────────────────────── */
 paintToolbar();

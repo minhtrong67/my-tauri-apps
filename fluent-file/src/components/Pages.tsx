@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ScrollArea } from './ui/ScrollTop';
 import { quickItems } from '../lib/quick';
 import { FolderIcon } from './FolderIcon';
@@ -16,36 +17,88 @@ import { FileIcon } from './FileIcon';
 import { sidebarMenuItems, tagLabel, TAGS } from '../lib/menus';
 import { EmptyState } from './EmptyState';
 import { Button, IconButton } from './ui/Buttons';
+import { Segmented } from './ui/Controls';
+import { api } from '../lib/api';
 import type { LucideIcon } from '../lib/icons';
 
 export const PLACE_ICON: Record<string, LucideIcon> = { home: Home, desktop: Monitor, documents: FileText, downloads: Download, pictures: ImageIcon, music: Music, videos: Video };
 export const driveLabel = (d: Drive, t: (k: string) => string) => `${d.name || t('drive.local')} (${d.path.replace(/[\\/]+$/, '')})`;
 
+export type DriveStyle = 'bar' | 'line' | 'ring' | 'gauge' | 'blocks' | 'tile';
+export const DRIVE_STYLES: DriveStyle[] = ['bar', 'line', 'ring', 'gauge', 'blocks', 'tile'];
+
+/** The capacity of a drive drawn in the style the user picked (This PC page > style switch). */
+function UsageMeter({ style, used, full }: { style: DriveStyle; used: number; full: boolean }) {
+  const col = full ? 'var(--error)' : used >= 75 ? 'var(--warning, #f7630c)' : 'var(--primary)';
+  if (style === 'ring' || style === 'tile') {
+    const big = style === 'tile'; const s = big ? 92 : 56; const r = 40;
+    return (
+      <svg viewBox="0 0 100 100" width={s} height={s} className="flex-none -rotate-90" aria-hidden>
+        <circle cx="50" cy="50" r={r} fill="none" stroke="currentColor" strokeOpacity=".14" strokeWidth="11" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={col} strokeWidth="11" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(used, used ? 1.5 : 0)} 100`} style={{ transition: 'stroke-dasharray .5s var(--ease-fast, ease)' }} />
+        <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="rotate-90 origin-center" fill="currentColor" style={{ fontSize: 26, fontWeight: 600, transformBox: 'fill-box' }}>{used}%</text>
+      </svg>
+    );
+  }
+  if (style === 'gauge') {
+    return (
+      <svg viewBox="0 0 100 58" width="96" height="56" className="flex-none" aria-hidden>
+        <path d="M 8 52 A 42 42 0 0 1 92 52" fill="none" stroke="currentColor" strokeOpacity=".14" strokeWidth="10" strokeLinecap="round" pathLength={100} />
+        <path d="M 8 52 A 42 42 0 0 1 92 52" fill="none" stroke={col} strokeWidth="10" strokeLinecap="round" pathLength={100} strokeDasharray={`${used} 100`} style={{ transition: 'stroke-dasharray .5s var(--ease-fast, ease)' }} />
+        <text x="50" y="50" textAnchor="middle" fill="currentColor" style={{ fontSize: 19, fontWeight: 600 }}>{used}%</text>
+      </svg>
+    );
+  }
+  if (style === 'blocks') {
+    const on = Math.round(used / 10);
+    return <span className="my-1.5 flex gap-[3px]" aria-hidden>{Array.from({ length: 10 }, (_, i) => <span key={i} className="h-2 flex-1 rounded-[2px]" style={{ background: i < on ? col : 'color-mix(in srgb, currentColor 14%, transparent)' }} />)}</span>;
+  }
+  if (style === 'line') return <span className="mt-1 block h-[3px] overflow-hidden rounded-full bg-on-surface/15" aria-hidden><span className="block h-full rounded-full transition-[width] duration-500 ease-fast" style={{ width: used + '%', background: col }} /></span>;
+  return <span className="my-1.5 block h-1.5 overflow-hidden rounded-full bg-on-surface/15" aria-hidden><span className="block h-full rounded-full transition-[width] duration-500 ease-fast" style={{ width: used + '%', background: col }} /></span>;
+}
+
 export function DriveCard({ id, d, i = 0 }: { id: PaneId; d: Drive; i?: number }) {
-  const t = useT();
+  const t = useT(); const style = useSettings((s) => s.driveStyle);
   const used = d.total ? Math.round(((d.total - d.free) / d.total) * 100) : 0;
   const full = used >= 90;
+  const ringed = style === 'ring' || style === 'gauge' || style === 'tile';
+  const vertical = style === 'tile';
   return (
     <button type="button" data-drop-path={d.path} onClick={() => setActivePane(id)} onDoubleClick={() => void navigate(id, d.path)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void navigate(id, d.path); } }} onContextMenu={(e) => { e.preventDefault(); showMenu(sidebarMenuItems(id, d.path, d), e.clientX, e.clientY); }} title={d.path}
-      className="ripple anim-item card flex items-center gap-4 p-4 text-left transition-colors duration-100 hover:bg-surface-container-low focus:border-primary focus:bg-primary/10 focus:outline-none" style={{ animationDelay: i * 30 + 'ms' }}>
-      <HardDrive className="size-9 flex-none text-primary" strokeWidth={1.25} />
-      <span className="min-w-0 flex-1">
+      className={`ripple anim-item card flex ${vertical ? 'flex-col items-center gap-3 p-5 text-center' : 'items-center gap-4 p-4 text-left'} transition-colors duration-100 hover:bg-surface-container-low focus:border-primary focus:bg-primary/10 focus:outline-none`} style={{ animationDelay: i * 30 + 'ms' }}>
+      {ringed ? <UsageMeter style={style} used={used} full={full} /> : <HardDrive className="size-9 flex-none text-primary" strokeWidth={1.25} />}
+      <span className="min-w-0 flex-1 self-stretch">
         <span className="block truncate">{driveLabel(d, t)}</span>
-        <span className="my-1.5 block h-1.5 overflow-hidden rounded-full bg-on-surface/15"><span className={`block h-full rounded-full transition-[width] duration-500 ease-fast ${full ? 'bg-error' : 'bg-primary'}`} style={{ width: used + '%' }} /></span>
-        <span className="block text-xs text-on-surface-variant">{t('drive.free', { free: fmtSize(d.free, true), total: fmtSize(d.total, true) })}</span>
+        {!ringed && <UsageMeter style={style} used={used} full={full} />}
+        <span className={`block text-xs text-on-surface-variant ${ringed ? 'mt-0.5' : ''}`}>{t('drive.free', { free: fmtSize(d.free, true), total: fmtSize(d.total, true) })}</span>
       </span>
     </button>
   );
 }
 
 export function ThisPcPage({ id }: { id: PaneId }) {
-  const t = useT(); const drives = useExplorer((s) => s.drives);
+  const t = useT(); const drives = useExplorer((s) => s.drives); const S = useSettings();
   return (
     <ScrollArea className="p-5">
-      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><HardDrive className="size-4 text-primary" strokeWidth={1.75} />{t('sidebar.drives')}</h3>
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(17rem, 1fr))' }}>{drives.map((d, i) => <DriveCard key={d.path} id={id} d={d} i={i} />)}</div>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h3 className="flex flex-1 items-center gap-2 text-sm font-semibold"><HardDrive className="size-4 text-primary" strokeWidth={1.75} />{t('sidebar.drives')}</h3>
+        <Segmented ariaLabel={t('drive.style')} value={S.driveStyle} onChange={(v) => S.set({ driveStyle: v })} options={DRIVE_STYLES.map((v) => ({ value: v, label: t('drive.style.' + v) }))} />
+      </div>
+      <div className="grid gap-3" style={{ gridTemplateColumns: S.driveStyle === 'tile' ? 'repeat(auto-fill, minmax(12rem, 1fr))' : 'repeat(auto-fill, minmax(17rem, 1fr))' }}>{drives.map((d, i) => <DriveCard key={d.path} id={id} d={d} i={i} />)}</div>
     </ScrollArea>
   );
+}
+
+
+/** Full date and the current time with seconds, ticking every second (kept in its own component so only this text re-renders). */
+function LiveClock() {
+  const lang = useSettings((s) => s.lang); const tf = useSettings((s) => s.timeFmt);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const i = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(i); }, []);
+  const loc = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const date = now.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const time = now.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: tf === 'auto' ? undefined : tf === '12' });
+  return <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-on-surface-variant"><span className="capitalize">{date}</span><span className="font-semibold tabular-nums text-on-surface">{time}</span></p>;
 }
 
 function PlaceCard({ id, path, icon: Icon, label, sub, folder, accent = 'var(--primary)', i }: { id: PaneId; path: string; icon?: LucideIcon; label: string; sub: string; folder?: boolean; accent?: string; i: number }) {
@@ -74,15 +127,22 @@ export function HomePage({ id }: { id: PaneId }) {
   const hour = new Date().getHours();
   const greet = t(hour < 5 || hour >= 18 ? 'home.greetEvening' : hour < 12 ? 'home.greetMorning' : 'home.greetAfternoon');
   const homePath = places.find((p) => p.id === 'home')?.path; const who = homePath ? baseName(homePath) : '';
-  const date = new Date().toLocaleDateString(S.lang === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' });
   const free = drives.reduce((a, d) => a + (d.free || 0), 0);
+  // recent files that were deleted or moved away disappear (checked when Home opens and whenever the window gets focus)
+  useEffect(() => {
+    const clean = () => {
+      const cur = useSettings.getState().recent; if (!cur.length) return;
+      void api.pathsExist(cur.map((r) => r.path)).then((ex) => { const now = useSettings.getState().recent; const keep = now.filter((r) => { const i = cur.findIndex((c) => c.path === r.path); return i < 0 || ex[i]; }); if (keep.length !== now.length) useSettings.getState().set({ recent: keep }); }).catch(() => {});
+    };
+    clean(); window.addEventListener('focus', clean); return () => window.removeEventListener('focus', clean);
+  }, []);
   let k = 0;
   return (
     <ScrollArea className="p-5">
       <section className="anim-item relative mb-7 overflow-hidden rounded-lg border border-outline-variant bg-surface-container-low p-6 max-[620px]:p-5" style={{ backgroundImage: 'linear-gradient(120deg, color-mix(in oklab, var(--primary) 14%, transparent), transparent 60%)' }}>
         <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4">
           <div className="min-w-0 flex-1 basis-64">
-            <p className="text-sm text-on-surface-variant capitalize">{date}</p>
+            <LiveClock />
             <h2 className="mt-0.5 truncate text-[1.75rem] leading-9 font-semibold">{greet}{who ? `, ${who}` : ''}</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {drives.length > 0 && <span className="inline-flex items-center gap-1.5 rounded-md border border-outline-variant bg-surface px-2.5 py-1 text-xs"><HardDrive className="size-3.5 text-primary" strokeWidth={1.75} />{t('home.drivesFree', { n: drives.length, free: fmtSize(free, true) })}</span>}

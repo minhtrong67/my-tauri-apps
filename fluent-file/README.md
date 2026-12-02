@@ -47,7 +47,8 @@ It is built with Tauri and the system WebView, so it starts fast, stays smooth w
 - **Drag files out of the window** into other apps (Chrome and Google Drive uploads, Explorer, chat apps). A small card with the icon, name and item count follows the pointer.
 - **Archives:** compress to ZIP or RAR, extract here or to a folder. Select several archives and extract them all in one click.
 - **Batch rename** with live preview, and **random rename** with built-in and custom patterns.
-- **Own Recycle Bin view** inside the file list (restore, delete permanently, empty, list / grid, rubber-band selection, context menu) and an option to make Fluent File the **default file manager** (reversible in Settings).
+- **This PC** shows drive capacity as a bar, thin line, ring, gauge, blocks or tiles. **Home** shows the full date with a live clock, and recent files that no longer exist disappear by themselves.
+- **Own Recycle Bin view** inside the file list (restore, delete permanently, empty, list / grid, rubber-band selection, context menu) and an option to make Fluent File the **default file manager** (reversible in Settings). With it on, opening a folder from Windows reuses the running window as a new tab.
 - **Open with** submenu with real program icons (VS Code, Zed, Cursor, Android Studio, Visual Studio, Notepad++ ... plus programs you add). Uninstalled programs disappear from the menu by themselves.
 - Colour **tags**, pinned folders, per-folder icons and colours (3,000+ logos and emoji).
 
@@ -91,7 +92,7 @@ Requires **Windows 10 or 11 (64-bit)** with WebView2 (already included in Window
 Prerequisites: [Node.js 20+](https://nodejs.org), [pnpm](https://pnpm.io) (or npm), [Rust](https://rustup.rs) and the [Tauri prerequisites for Windows](https://tauri.app/start/prerequisites/) (WebView2 and MSVC build tools).
 
 ```bash
-pnpm install        # install dependencies
+pnpm install        # install dependencies (the Tauri JS API and the Rust crate must share the same minor version, both are pinned to 2.12)
 pnpm dev            # run the desktop app with hot reload (tauri dev)
 pnpm web:dev        # UI only, in a browser, with an in-memory demo file system
 pnpm web:build      # type-check and build the frontend

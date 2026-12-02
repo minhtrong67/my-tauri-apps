@@ -196,15 +196,6 @@ importers:
       '@fluentui/svg-icons':
         specifier: ^1.1.345
         version: 1.1.345
-      '@fontsource-variable/inter':
-        specifier: ^5
-        version: 5.3.0
-      '@fontsource-variable/roboto':
-        specifier: ^5
-        version: 5.3.0
-      '@fontsource/be-vietnam-pro':
-        specifier: ^5
-        version: 5.3.0
       '@lezer/highlight':
         specifier: ^1.2.0
         version: 1.2.5
@@ -621,15 +612,6 @@ packages:
 
   '@fluentui/svg-icons@1.1.345':
     resolution: {integrity: sha512-Mz5e5BFKtvRN5Yiwrs5JqZRKgd8Rt8S3YiCAuwOWudmm7NA14Y8Ijr8QzMrE6gtNdoUP6/om7ue0lBQJLL57Mw==}
-
-  '@fontsource-variable/inter@5.3.0':
-    resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
-
-  '@fontsource-variable/roboto@5.3.0':
-    resolution: {integrity: sha512-BoaaZiQf8fgtxv07KXkTwx1bKz/EoqIlTXq2OOKKXINxp6qXWdnlChqV+hSaDANS49yyUASFl3OVBMMDTCIHFA==}
-
-  '@fontsource/be-vietnam-pro@5.3.0':
-    resolution: {integrity: sha512-xhAQBGHDxP5BF8IJxedy5MoWUmc1DlPCcZbMLhvnPkf8TaYCbbUVs3LjpuJ4BYdTrdiCLaewNaY8z+owq/FqFw==}
 
   '@griffel/core@1.21.4':
     resolution: {integrity: sha512-Pt6tjaBCOYYC76L7U5yl3r+UqOGXEbeskvYuqUsUzaVQR2ueoMErA2+bRjvVPFr8NvvhPVU+QNBqd9Deg5st2A==}
@@ -2048,12 +2030,6 @@ snapshots:
       tslib: 2.9.1
 
   '@fluentui/svg-icons@1.1.345': {}
-
-  '@fontsource-variable/inter@5.3.0': {}
-
-  '@fontsource-variable/roboto@5.3.0': {}
-
-  '@fontsource/be-vietnam-pro@5.3.0': {}
 
   '@griffel/core@1.21.4':
     dependencies:

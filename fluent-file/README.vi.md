@@ -47,7 +47,8 @@ Fluent File giữ lại những gì bạn dùng hằng ngày trong File Explorer
 - **Kéo tệp ra khỏi cửa sổ** vào ứng dụng khác (tải lên Chrome, Google Drive, Explorer, ứng dụng chat). Một thẻ nhỏ gồm biểu tượng, tên và số lượng đi theo con trỏ.
 - **Tệp nén:** nén ZIP hoặc RAR, giải nén tại chỗ hoặc vào thư mục. Chọn nhiều tệp nén rồi giải nén tất cả chỉ một lần bấm.
 - **Đổi tên hàng loạt** có xem trước và **đổi tên ngẫu nhiên** với mẫu có sẵn hoặc tự tạo.
-- **Thùng rác riêng** hiển thị ngay trong danh sách tệp (khôi phục, xoá vĩnh viễn, dọn sạch, xem list / grid, quét chọn, menu chuột phải) và tuỳ chọn đặt Fluent File làm **trình quản lý tệp mặc định** (khôi phục lại được trong Cài đặt).
+- **This PC** hiển thị dung lượng ổ đĩa dạng thanh, đường mảnh, vòng tròn, đồng hồ, khối hoặc ô lớn. **Home** hiện đầy đủ ngày tháng năm cùng đồng hồ chạy theo giây, và tệp gần đây đã bị xoá sẽ tự biến mất.
+- **Thùng rác riêng** hiển thị ngay trong danh sách tệp (khôi phục, xoá vĩnh viễn, dọn sạch, xem list / grid, quét chọn, menu chuột phải) và tuỳ chọn đặt Fluent File làm **trình quản lý tệp mặc định** (khôi phục lại được trong Cài đặt). Khi bật, mở thư mục từ Windows sẽ dùng lại cửa sổ đang chạy dưới dạng thẻ mới.
 - Menu **Mở bằng** có icon thật của chương trình (VS Code, Zed, Cursor, Android Studio, Visual Studio, Notepad++ ... và chương trình bạn thêm). Chương trình đã gỡ tự biến mất khỏi menu.
 - **Thẻ** màu, thư mục ghim, biểu tượng và màu riêng cho từng thư mục (hơn 3.000 logo và emoji).
 
@@ -91,7 +92,7 @@ Yêu cầu **Windows 10 hoặc 11 (64-bit)** có WebView2 (Windows 11 đã có s
 Yêu cầu: [Node.js 20+](https://nodejs.org), [pnpm](https://pnpm.io) (hoặc npm), [Rust](https://rustup.rs) và [điều kiện cần của Tauri trên Windows](https://tauri.app/start/prerequisites/) (WebView2 và MSVC build tools).
 
 ```bash
-pnpm install        # cài thư viện
+pnpm install        # cài thư viện (Tauri JS API và crate Rust phải cùng bản minor, cả hai đang ghim ở 2.12)
 pnpm dev            # chạy ứng dụng desktop với hot reload (tauri dev)
 pnpm web:dev        # chỉ chạy giao diện trên trình duyệt với hệ thống tệp demo
 pnpm web:build      # kiểm tra kiểu và build giao diện

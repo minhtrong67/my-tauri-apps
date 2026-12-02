@@ -254,6 +254,10 @@ const en = {
   'cv.web': 'Browser mode',
 
   'win.title': 'Fluent JSON',
+  'win.min': 'Minimize',
+  'win.max': 'Maximize',
+  'win.restore': 'Restore',
+  'win.close': 'Close',
 
   'set.codeFont': 'Code font',
   'set.codeFontDesc': 'Used in the editor, tree and results',
@@ -572,6 +576,10 @@ const vi: Record<Key, string> = {
   'cv.web': 'Chế độ trình duyệt',
 
   'win.title': 'Fluent JSON',
+  'win.min': 'Thu nhỏ',
+  'win.max': 'Phóng to',
+  'win.restore': 'Thu về',
+  'win.close': 'Đóng',
 
   'set.codeFont': 'Phông chữ mã',
   'set.codeFontDesc': 'Dùng cho trình soạn thảo, cây và kết quả',

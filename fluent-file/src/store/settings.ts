@@ -14,6 +14,8 @@ export interface Settings {
   seed: string;
   font: string;
   /** window effect behind the app */
+  /** how drive capacity is drawn on This PC and Home */
+  driveStyle: 'bar' | 'line' | 'ring' | 'gauge' | 'blocks' | 'tile';
   windowFx: 'mica' | 'acrylic' | 'acrylicAlt' | 'liquid' | 'frosted' | 'glass';
   /** app icon set: solid / outline (Fluent) or thin outline (Lucide); colourful sidebar icons */
   iconStyle: 'filled' | 'regular' | 'lucide';
@@ -90,7 +92,7 @@ export function systemLang(): 'en' | 'vi' {
 export const resolveLang = (mode: 'system' | 'en' | 'vi'): 'en' | 'vi' => (mode === 'system' ? systemLang() : mode);
 
 export const DEFAULTS: Settings = {
-  theme: 'system', seed: DEFAULT_SEED, font: 'system', windowFx: 'mica', iconStyle: 'filled', colorIcons: true, unpinned: [], dateFmt: 'auto', dateCustom: 'dd/MM/yyyy HH:mm', timeFmt: 'auto', showSeconds: false, autoFitCols: false, sidebarW: 240, quickOrder: [], uiFont: 14, listFont: 14, startTab: 'home', startPath: '', folderSizes: true, menu: {}, customMenu: [], openApps: [], appsHidden: [], randomStyles: [], density: 'comfortable',
+  theme: 'system', seed: DEFAULT_SEED, font: 'system', windowFx: 'mica', driveStyle: 'bar', iconStyle: 'filled', colorIcons: true, unpinned: [], dateFmt: 'auto', dateCustom: 'dd/MM/yyyy HH:mm', timeFmt: 'auto', showSeconds: false, autoFitCols: false, sidebarW: 240, quickOrder: [], uiFont: 14, listFont: 14, startTab: 'home', startPath: '', folderSizes: true, menu: {}, customMenu: [], openApps: [], appsHidden: [], randomStyles: [], density: 'comfortable',
   lang: systemLang(), langMode: 'system',
   view: 'details', sortKey: 'name', sortDir: 'asc', groupBy: 'none',
   showHidden: false, showExt: true, showChecks: false, showNav: true, showDetails: false, autoExpandTree: false,
@@ -113,6 +115,7 @@ function load(): Settings {
     s.menu = { ...(raw.menu || {}) };
     if (!['system', 'arial', 'tahoma', 'verdana', 'calibri', 'trebuchet', 'bahnschrift', 'georgia', 'inter', 'roboto'].includes(s.font)) s.font = 'system'; // fonts that were removed fall back to the system font
     if (!['mica', 'acrylic', 'acrylicAlt', 'liquid', 'frosted', 'glass'].includes(s.windowFx)) s.windowFx = 'mica';
+    if (!['bar', 'line', 'ring', 'gauge', 'blocks', 'tile'].includes(s.driveStyle)) s.driveStyle = 'bar';
     if (!Array.isArray(s.customMenu)) s.customMenu = [];
     if (!Array.isArray(s.openApps)) s.openApps = [];
     if (!Array.isArray(s.appsHidden)) s.appsHidden = [];

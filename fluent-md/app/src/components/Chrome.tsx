@@ -36,7 +36,7 @@ export function TitleBar() {
       <div className="wc">
         <button type="button" className="wbtn" data-tip={t('w_min')} aria-label={t('w_min')} onClick={() => w?.minimize()}><Min /></button>
         <button type="button" className="wbtn" data-tip={maximized ? t('w_restore') : t('w_max')} aria-label={maximized ? t('w_restore') : t('w_max')}
-          onClick={() => w?.toggleMaximize().then(() => w.isMaximized().then((m) => useApp.setState({ maximized: m })))}>{maximized ? <Restore /> : <Max />}</button>
+          onClick={() => w?.toggleMaximize().then(() => w.isMaximized().then(C.setMaximized))}>{maximized ? <Restore /> : <Max />}</button>
         <button type="button" className="wbtn close" data-tip={t('w_close')} aria-label={t('w_close')} onClick={() => w?.close()}><Shut /></button>
       </div>
     </div>

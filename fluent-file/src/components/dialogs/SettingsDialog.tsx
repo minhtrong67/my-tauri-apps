@@ -1,6 +1,6 @@
 import { ScrollArea } from '../ui/ScrollTop';
 import { useEffect, useState } from 'react';
-import { FolderOpen, Shuffle, Clock, ArrowLeftRight, AppWindow, Pin, HardDrive, Plus, Check, Columns2, Eye, EyeOff, FileText, FolderTree, Globe, Heart, ImageIcon, Info, Languages, LayoutGrid, Maximize2, Monitor, Moon, Palette, Pipette, Rocket, RotateCcw, Ruler, Save, Settings as Gear, Sparkles, Sun, Trash2, Type, History, Keyboard, TextCursorInput, Rows3, Rows4, ListChecks, Check as CheckIcon, PanelRight, AppWindowMac } from '../../lib/icons';
+import { FolderOpen, Shuffle, Clock, ArrowLeftRight, AppWindow, Pin, HardDrive, Plus, Check, Columns2, Eye, EyeOff, FileText, FolderTree, Globe, ImageIcon, Info, Languages, LayoutGrid, Maximize2, Monitor, Moon, Palette, Pipette, RotateCcw, Ruler, Save, Settings as Gear, Sparkles, Sun, Trash2, Type, History, Keyboard, TextCursorInput, Rows3, Rows4, ListChecks, Check as CheckIcon, PanelRight, AppWindowMac, Copy } from '../../lib/icons';
 import { useSettings, resolveLang } from '../../store/settings';
 import { useUI, toast } from '../../store/ui';
 import { useT } from '../../lib/i18n';
@@ -392,18 +392,27 @@ function MenuPrefs() {
 
 function About() {
   const t = useT();
+  const copyInfo = () => { void navigator.clipboard.writeText(`Fluent File ${APP_VERSION}\n${navigator.userAgent}`).then(() => toast(t('about.copied'), 'success')).catch(() => {}); };
+  const rows: [string, string][] = [
+    [t('about.version'), APP_VERSION],
+    [t('about.author'), 'minhtrong67'],
+    [t('about.aiTitle'), 'Claude Sonnet 5.5'],
+    [t('about.builtTitle'), 'Tauri 2, React, TypeScript, Tailwind CSS'],
+    [t('about.platform'), 'Windows 10 / 11']
+  ];
   return (
-    <div className="space-y-3">
-      <div className="card flex flex-col items-center gap-3 p-6 text-center">
-        <img src={logo} alt="" className="size-24" />
-        <div><div className="text-2xl font-semibold">Fluent File</div><div className="text-on-surface-variant">{t('about.desc')}</div></div>
-        <span className="rounded-md bg-primary/12 px-2.5 py-0.5 text-xs text-primary">{t('about.version')} {APP_VERSION}</span>
+    <div className="space-y-6">
+      <div className="flex items-center gap-5">
+        <img src={logo} alt="" width={72} height={72} draggable={false} className="size-[72px] flex-none" />
+        <div className="min-w-0">
+          <h3 className="text-2xl leading-8 font-semibold">Fluent File</h3>
+          <p className="text-on-surface-variant">{t('about.desc')}</p>
+        </div>
       </div>
-      <SectionCard>
-        <SettingRow icon={Info} title={t('about.author')} desc={t('about.authorDesc')}><span className="text-primary">minhtrong67</span></SettingRow>
-        <SettingRow icon={Sparkles} title={t('about.aiTitle')} desc={t('about.ai')}><Heart className="size-5 text-error" fill="currentColor" strokeWidth={1.75} /></SettingRow>
-        <SettingRow icon={Rocket} title={t('about.builtTitle')} desc={t('about.built')}><span /></SettingRow>
-      </SectionCard>
+      <dl className="card divide-y divide-outline-variant overflow-hidden">
+        {rows.map(([k, v]) => <div key={k} className="flex items-center justify-between gap-6 px-4 py-3"><dt className="text-on-surface-variant">{k}</dt><dd className="min-w-0 text-right">{v}</dd></div>)}
+      </dl>
+      <Button tone="tonal" small icon={Copy} label={t('about.copy')} onClick={copyInfo} />
     </div>
   );
 }

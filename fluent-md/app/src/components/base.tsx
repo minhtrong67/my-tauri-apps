@@ -54,31 +54,30 @@ export function SettingRow({ icon: I, title, desc, children, onClick, stack, cla
   );
 }
 
-export function Switch({ checked, onChange, title, desc, icon }: { checked: boolean; onChange: (v: boolean) => void; title: string; desc?: string; icon?: FluentIcon }) {
+function ToggleBody({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
   const t = useT();
+  return (
+    <>
+      <span className="sw-t">{label ?? (checked ? t('on') : t('off'))}</span>
+      <span className="sw"><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} /><i /></span>
+    </>
+  );
+}
+/** A switch with a text beside it (On/Off by default), for use inside a row that has its own click target. */
+export function Toggle(p: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return <label className="s-ctl tg"><ToggleBody {...p} /></label>;
+}
+
+/** A whole settings row that toggles when clicked. */
+export function Switch({ checked, onChange, title, desc, icon: I }: { checked: boolean; onChange: (v: boolean) => void; title: string; desc?: string; icon?: FluentIcon }) {
   return (
     <label className="setting click">
       <div className="s-head">
-        {icon && (() => { const I = icon; return <span className="s-ic"><I aria-hidden="true" /></span>; })()}
+        {I && <span className="s-ic"><I aria-hidden="true" /></span>}
         <span className="tx"><b>{title}</b>{desc && <small>{desc}</small>}</span>
-        <span className="s-ctl"><span className="sw-t">{checked ? t('on') : t('off')}</span>
-          <span className="sw"><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} /><i /></span></span>
+        <span className="s-ctl"><ToggleBody checked={checked} onChange={onChange} /></span>
       </div>
     </label>
-  );
-}
-
-/** Fluent radio buttons. */
-export function Radios<T extends string>({ value, items, onChange, label }: { value: T; items: { value: T; label: string; desc?: string }[]; onChange: (v: T) => void; label: string }) {
-  return (
-    <div className="radios" role="radiogroup" aria-label={label}>
-      {items.map((it) => (
-        <div key={it.value} role="radio" aria-checked={it.value === value} tabIndex={0} className={cx('radio-row', it.value === value && 'on')} onClick={() => onChange(it.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChange(it.value); } }}>
-          <span className="radio" /><span className="tx"><b>{it.label}</b>{it.desc && <small>{it.desc}</small>}</span>
-        </div>
-      ))}
-    </div>
   );
 }
 

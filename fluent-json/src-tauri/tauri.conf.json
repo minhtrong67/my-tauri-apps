@@ -24,7 +24,7 @@
         "visible": false,
         "dragDropEnabled": true,
         "transparent": true,
-        "decorations": true,
+        "decorations": false,
         "shadow": true,
         "windowEffects": {
           "effects": [

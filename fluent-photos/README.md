@@ -34,6 +34,7 @@ Tauri 2 · React 18 · TypeScript · Tailwind CSS 4 · Rust
 **Library**
 - Scans a folder and all of its sub folders (default: your Pictures folder, or any folder you choose).
 - Group by day, sort, filter by folder or format, and search by name.
+- A timeline scroll bar with month and year markers: drag it to jump through thousands of pictures.
 - Favorites, albums, duplicate finder, batch rename, copy or move to a folder, and move to the Recycle Bin with undo.
 - Drag and drop pictures or folders, or open them from Explorer.
 
@@ -55,6 +56,7 @@ Tauri 2 · React 18 · TypeScript · Tailwind CSS 4 · Rust
 | Section | Options |
 |---|---|
 | Appearance | Theme, window effect, accent color (automatic, preset or custom), text size, language, reduce motion |
+| Sidebar | Drag its edge to resize (double-click to reset) |
 | Window | Remember size and position, or always open maximized |
 | Library | Library folder, scan on startup |
 | Viewer | JPEG quality, keep EXIF data, confirm before deleting |

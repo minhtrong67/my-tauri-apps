@@ -1,11 +1,10 @@
 /** Windows 11 accent colour and the Fluent accent tokens derived from it. Neutral colours live in styles/app.css. */
 export const DEFAULT_ACCENT = '#0078D4';
 
-/** The Windows 11 accent palette, in the order of the Settings app. */
+/** Twelve accents, ordered by hue so they read as two even rows. */
 export const PALETTE: { id: string; hex: string }[] = [
-  ['blue', '#0078D4'], ['navy', '#0063B1'], ['cool-blue', '#0099BC'], ['seafoam', '#038387'], ['mint', '#00B294'], ['green', '#107C10'],
-  ['meadow', '#498205'], ['gold', '#FF8C00'], ['orange', '#F7630C'], ['rust', '#DA3B01'], ['brick', '#D13438'], ['red', '#E81123'],
-  ['rose', '#EA005E'], ['plum', '#BF0077'], ['orchid', '#9A0089'], ['iris', '#8764B8'], ['purple', '#6B69D6'], ['steel', '#68768A'],
+  ['red', '#D13438'], ['orange', '#F7630C'], ['gold', '#FFB900'], ['green', '#107C10'], ['teal', '#038387'], ['cyan', '#0099BC'],
+  ['blue', '#0078D4'], ['indigo', '#5B5FC7'], ['purple', '#8764B8'], ['magenta', '#C239B3'], ['rose', '#E3008C'], ['steel', '#68768A'],
 ].map(([id, hex]) => ({ id, hex }));
 
 type RGB = [number, number, number];

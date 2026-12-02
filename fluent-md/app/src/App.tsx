@@ -7,9 +7,11 @@ import { useT } from './lib/i18n';
 import { matchKey, cmd } from './lib/commands';
 import { showOverlay } from './lib/ui';
 import { cx } from './lib/utils';
+import { applyWorkspaceVars } from './lib/appearance';
 import { TitleBar, CommandBar, FormatBar, StatusBar } from './components/Chrome';
 import { Drawer, EditorPane, PreviewPane, Splitter, FindBar, EmptyState, ScrollTop } from './components/Workspace';
-import { SettingsSheet, ShortcutsDialog, TemplatesDialog, BadgeDialog, CommandPalette } from './components/Sheets';
+import { SettingsDialog } from './components/Settings';
+import { ShortcutsDialog, TemplatesDialog, BadgeDialog, CommandPalette } from './components/Sheets';
 import { ToastHost, MenuHost, TipHost, ConfirmHost } from './components/Hosts';
 
 export default function App() {
@@ -18,7 +20,7 @@ export default function App() {
   const focus = useApp((s) => s.focus);
   const lang = useSettings((s) => s.lang);
 
-  useEffect(() => { boot(); }, []);
+  useEffect(() => { applyWorkspaceVars(); boot(); }, []);
   useEffect(() => { relocalize(); }, [lang]);
   useEffect(() => { document.body.classList.toggle('nonav', !nav); }, [nav]);
   useEffect(() => { document.body.classList.toggle('focus-mode', focus); }, [focus]);
@@ -62,7 +64,7 @@ export default function App() {
         </main>
         <StatusBar />
       </div>
-      <SettingsSheet /><ShortcutsDialog /><TemplatesDialog /><BadgeDialog /><CommandPalette /><ConfirmHost />
+      <SettingsDialog /><ShortcutsDialog /><TemplatesDialog /><BadgeDialog /><CommandPalette /><ConfirmHost />
       <MenuHost /><ToastHost /><TipHost />
     </div>
   );

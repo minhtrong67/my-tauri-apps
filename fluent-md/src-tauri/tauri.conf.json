@@ -39,10 +39,11 @@
     "publisher": "minhtrong67",
     "copyright": "Copyright (c) 2026 minhtrong67",
     "category": "Productivity",
-    "shortDescription": "Fluent Design Markdown editor and viewer",
-    "longDescription": "Fluent MD is a Windows 11 style desktop app to read, write and live-preview Markdown files, with Mica, Acrylic and Mica Alt window materials.",
+    "shortDescription": "Fluent Design Markdown editor",
+    "longDescription": "Fluent MD is a Fluent Design desktop app to write and preview Markdown, with Mica, Mica Alt, Acrylic, Frosted Glass and Liquid Glass window effects.",
     "icon": [
       "icons/32x32.png",
+      "icons/64x64.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",

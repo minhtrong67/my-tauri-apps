@@ -21,9 +21,9 @@ export function CommandBar() {
     <div className="flex-none bg-surface-container px-2 pt-1.5 pb-1"><div role="toolbar" aria-label={t('toolbar.aria')} className="toolbar-float flex h-10 items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none]">
       <CmdButton icon={Undo2} label={t('bin.restore')} kbd="Enter" disabled={!has} onClick={() => void restoreSelection(id)} className="cmd-accent" />
       <CmdButton icon={Trash2} label={t('cmd.deletePerm')} kbd="Del" danger disabled={!has} onClick={() => void purgeSelection(id)} />
-      <i className="mx-1.5 h-6 w-px flex-none bg-outline-variant" />
-      <CmdButton icon={Trash2} label={t('bin.empty')} danger disabled={!nItems} onClick={() => void emptyRecycle(id)} />
       <span className="flex-1" />
+      <CmdButton icon={Trash2} label={t('bin.empty')} danger disabled={!nItems} onClick={() => void emptyRecycle(id)} />
+      <i className="mx-1.5 h-6 w-px flex-none bg-outline-variant" />
       <CmdButton icon={ArrowDownUp} label={t('cmd.sort')} onClick={menuAt(sortMenuItems(id))} extra={chev} />
       <CmdButton icon={L.view === 'details' ? List : LayoutGrid} label={t('cmd.view')} onClick={menuAt(viewMenuItems(id))} extra={chev} />
       <CmdButton icon={Settings} label={t('toolbar.settings')} hideLabel onClick={() => openModal('settings')} />

@@ -2,9 +2,9 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
-use tauri::{Emitter, Manager, PhysicalSize, WindowEvent};
+use std::sync::{mpsc, Mutex};
+use std::time::Duration;
+use tauri::{Emitter, LogicalSize, Manager, WindowEvent};
 
 const MAX_TEXT: u64 = 30_000_000;
 const MD_EXT: [&str; 5] = [".md", ".markdown", ".mdown", ".mkd", ".txt"];
@@ -182,25 +182,64 @@ fn save_image(base: String, name: String, data: String) -> Result<String, String
 
 // ------------------------------------------------------------ window state
 
+/// Version 1 stored physical pixels; version 2 stores logical pixels so the size survives a change of display scale.
+const PREFS_VERSION: u8 = 2;
+const MIN_W: f64 = 520.0;
+const MIN_H: f64 = 400.0;
+
+fn default_mode() -> String {
+    "remember".into()
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 struct Prefs {
-    /// "remember" or "maximized"
+    /// "remember" (reopen at the last size) or "maximized"
+    #[serde(default = "default_mode")]
     mode: String,
-    width: u32,
-    height: u32,
+    #[serde(default)]
+    v: u8,
+    /// Last normal (not maximized) size, in logical pixels
+    #[serde(default)]
+    width: f64,
+    #[serde(default)]
+    height: f64,
+    #[serde(default)]
     maximized: bool,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { mode: "remember".into(), width: 0, height: 0, maximized: false }
+        Prefs { mode: default_mode(), v: PREFS_VERSION, width: 0.0, height: 0.0, maximized: false }
+    }
+}
+
+/// Each family is a different Windows mechanism and keeps its own state (colour, blur, backdrop type),
+/// so changing family always starts from a clean window.
+#[derive(Clone, Copy, PartialEq)]
+enum Family {
+    None,
+    /// Mica and Mica Alt (DWM system backdrop)
+    Dwm,
+    /// Acrylic, Frosted Glass and Liquid Glass (the same Windows acrylic backdrop with different tints)
+    Acrylic,
+}
+
+fn family(effect: &str) -> Family {
+    match effect {
+        "mica" | "alt" => Family::Dwm,
+        "acrylic" | "frosted" | "liquid" => Family::Acrylic,
+        _ => Family::None,
     }
 }
 
 struct AppState {
     dirty: AtomicBool,
+    /// true once the saved window state has been applied; earlier resize events are ignored
+    ready: AtomicBool,
     prefs: Mutex<Prefs>,
-    last_save: Mutex<Instant>,
+    /// wakes the background thread that writes window.json after resizing has settled
+    save_tx: Mutex<Option<mpsc::Sender<()>>>,
+    fx: Mutex<Family>,
 }
 
 fn prefs_file(app: &tauri::AppHandle) -> Option<PathBuf> {
@@ -220,16 +259,28 @@ fn save_prefs(app: &tauri::AppHandle) {
     let state = app.state::<AppState>();
     let prefs = state.prefs.lock().map(|p| p.clone()).unwrap_or_default();
     if let (Some(f), Ok(s)) = (prefs_file(app), serde_json::to_string(&prefs)) {
-        let _ = std::fs::write(f, s);
+        // write + rename, so a crash never leaves a half written file
+        let tmp = f.with_extension("json.tmp");
+        if std::fs::write(&tmp, s.as_bytes()).and_then(|_| std::fs::rename(&tmp, &f)).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::write(&f, s.as_bytes());
+        }
     }
-    if let Ok(mut t) = state.last_save.lock() {
-        *t = Instant::now();
-    };
+}
+
+fn request_save(app: &tauri::AppHandle) {
+    let state = app.state::<AppState>();
+    let guard = state.save_tx.lock();
+    if let Ok(tx) = guard {
+        if let Some(tx) = tx.as_ref() {
+            let _ = tx.send(());
+        }
+    }
 }
 
 #[tauri::command]
 fn get_window_mode(state: tauri::State<AppState>) -> String {
-    state.prefs.lock().map(|p| p.mode.clone()).unwrap_or_else(|_| "remember".into())
+    state.prefs.lock().map(|p| p.mode.clone()).unwrap_or_else(|_| default_mode())
 }
 
 #[tauri::command]
@@ -263,33 +314,94 @@ fn force_close(app: tauri::AppHandle, state: tauri::State<AppState>, window: tau
     let _ = window.destroy();
 }
 
-/// Applies a Windows 11 system backdrop to the (transparent) window: "mica", "alt" (Mica Alt, called "Tabbed" by Windows),
-/// "acrylic" or "none". `dark` picks the matching light or dark material. Other platforms ignore the request.
+/// The accent colour chosen in the operating system, as `#RRGGBB`. Only Windows exposes it here;
+/// other platforms return `None` and the interface falls back to the CSS `AccentColor` keyword.
 #[tauri::command]
-fn set_window_effect(window: tauri::WebviewWindow, effect: String, dark: bool) -> Result<(), String> {
+fn system_accent() -> Option<String> {
+    read_system_accent()
+}
+
+#[cfg(windows)]
+fn read_system_accent() -> Option<String> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let read = |path: &str, name: &str| -> Option<u32> { hkcu.open_subkey(path).ok()?.get_value::<u32, _>(name).ok() };
+    // Both values are stored as 0xAABBGGRR.
+    let v = read(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentColorMenu")
+        .or_else(|| read(r"Software\Microsoft\Windows\DWM", "AccentColor"))?;
+    Some(format!("#{:02X}{:02X}{:02X}", v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF))
+}
+
+#[cfg(not(windows))]
+fn read_system_accent() -> Option<String> {
+    None
+}
+
+/// Applies a window backdrop to the (transparent) window:
+/// "mica", "alt" (Mica Alt, called "Tabbed" by Windows), "acrylic", "frosted" (milky blur), "liquid" (clear blur) or "none".
+/// `dark` picks the matching light or dark variant. Other platforms ignore the request.
+#[tauri::command]
+fn set_window_effect(window: tauri::WebviewWindow, state: tauri::State<AppState>, effect: String, dark: bool) -> Result<(), String> {
     use tauri::utils::config::WindowEffectsConfig;
     use tauri::window::{Color, Effect, EffectsBuilder};
-    // Always clear the previous material first, so effects never stack.
-    window.set_effects(None::<WindowEffectsConfig>).map_err(|e| e.to_string())?;
+    let next = family(&effect);
+    let prev = state.fx.lock().map(|f| *f).unwrap_or(Family::None);
+    // Clear whenever the mechanism or the tint changes, so nothing of the previous backdrop is left behind.
+    // Only Mica <-> Mica Alt is replaced in place, which avoids a blank flash.
+    if next == Family::None || prev != next || next == Family::Acrylic {
+        window.set_effects(None::<WindowEffectsConfig>).map_err(|e| e.to_string())?;
+    }
     let builder = match effect.as_str() {
         "mica" => EffectsBuilder::new().effect(if dark { Effect::MicaDark } else { Effect::MicaLight }),
         "alt" => EffectsBuilder::new().effect(if dark { Effect::TabbedDark } else { Effect::TabbedLight }),
         "acrylic" => EffectsBuilder::new()
             .effect(Effect::Acrylic)
             .color(if dark { Color(32, 32, 32, 150) } else { Color(243, 243, 243, 150) }),
-        _ => return Ok(()),
+        // Frosted Glass: the acrylic backdrop under a strong, pale tint (milky, soft).
+        // The legacy "blur behind" backdrop renders solid black on current Windows 11, so it is not used.
+        "frosted" => EffectsBuilder::new()
+            .effect(Effect::Acrylic)
+            .color(if dark { Color(74, 76, 94, 175) } else { Color(250, 250, 253, 190) }),
+        // Liquid Glass: the same backdrop under an almost clear tint; the glass look comes from the interface.
+        "liquid" => EffectsBuilder::new()
+            .effect(Effect::Acrylic)
+            .color(if dark { Color(60, 66, 96, 40) } else { Color(255, 255, 255, 36) }),
+        _ => {
+            if let Ok(mut f) = state.fx.lock() {
+                *f = Family::None;
+            }
+            return Ok(());
+        }
     };
-    window.set_effects(builder.build()).map_err(|e| e.to_string())
+    window.set_effects(builder.build()).map_err(|e| e.to_string())?;
+    if let Ok(mut f) = state.fx.lock() {
+        *f = next;
+    }
+    Ok(())
 }
 
+/// Restores the saved window state. Runs before the window is shown.
 fn apply_prefs(app: &tauri::AppHandle) {
-    let prefs = load_prefs(app);
+    let mut prefs = load_prefs(app);
     if let Some(w) = app.get_webview_window("main") {
+        let scale = w.scale_factor().unwrap_or(1.0).max(0.5);
+        if prefs.v < PREFS_VERSION {
+            prefs.width /= scale;
+            prefs.height /= scale;
+            prefs.v = PREFS_VERSION;
+        }
         if prefs.mode == "maximized" {
             let _ = w.maximize();
         } else {
-            if prefs.width >= 480 && prefs.height >= 360 {
-                let _ = w.set_size(PhysicalSize::new(prefs.width, prefs.height));
+            if prefs.width >= MIN_W && prefs.height >= MIN_H {
+                let (mut lw, mut lh) = (prefs.width, prefs.height);
+                // never larger than the screen the window opens on
+                if let Ok(Some(m)) = w.current_monitor() {
+                    let size = m.size().to_logical::<f64>(m.scale_factor());
+                    lw = lw.min(size.width);
+                    lh = lh.min(size.height);
+                }
+                let _ = w.set_size(LogicalSize::new(lw, lh));
                 let _ = w.center();
             }
             if prefs.maximized {
@@ -297,7 +409,11 @@ fn apply_prefs(app: &tauri::AppHandle) {
             }
         }
     }
-    *app.state::<AppState>().prefs.lock().unwrap() = prefs;
+    let state = app.state::<AppState>();
+    if let Ok(mut p) = state.prefs.lock() {
+        *p = prefs;
+    }
+    state.ready.store(true, Ordering::Relaxed);
 }
 
 fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
@@ -305,23 +421,24 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     match event {
         WindowEvent::Resized(size) => {
             let state = app.state::<AppState>();
-            let maximized = window.is_maximized().unwrap_or(false);
-            let minimized = window.is_minimized().unwrap_or(false);
-            if minimized || size.width == 0 || size.height == 0 {
+            if !state.ready.load(Ordering::Relaxed) {
                 return;
             }
+            if window.is_minimized().unwrap_or(false) || size.width == 0 || size.height == 0 {
+                return;
+            }
+            let maximized = window.is_maximized().unwrap_or(false);
+            let fullscreen = window.is_fullscreen().unwrap_or(false);
+            let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
             if let Ok(mut p) = state.prefs.lock() {
                 p.maximized = maximized;
-                if !maximized && !window.is_fullscreen().unwrap_or(false) {
-                    p.width = size.width;
-                    p.height = size.height;
+                if !maximized && !fullscreen {
+                    p.width = (size.width as f64 / scale).round();
+                    p.height = (size.height as f64 / scale).round();
                 }
             }
-            // Throttled save so the size also survives a crash; the final save happens on close.
-            let due = state.last_save.lock().map(|t| t.elapsed() > Duration::from_secs(2)).unwrap_or(false);
-            if due {
-                save_prefs(app);
-            }
+            // Debounced: written once resizing has been quiet for half a second (and on close).
+            request_save(app);
         }
         WindowEvent::CloseRequested { api, .. } => {
             save_prefs(app);
@@ -358,13 +475,27 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState {
             dirty: AtomicBool::new(false),
+            ready: AtomicBool::new(false),
             prefs: Mutex::new(Prefs::default()),
-            last_save: Mutex::new(Instant::now()),
+            save_tx: Mutex::new(None),
+            fx: Mutex::new(Family::None),
         })
         .setup(|app| {
-            apply_prefs(app.handle());
-            // Safety net: never leave the window hidden if the frontend fails to start.
             let handle = app.handle().clone();
+            // Background writer: waits for a resize, then for half a second of quiet, then saves once.
+            let (tx, rx) = mpsc::channel::<()>();
+            if let Ok(mut slot) = app.state::<AppState>().save_tx.lock() {
+                *slot = Some(tx);
+            }
+            let saver = handle.clone();
+            std::thread::spawn(move || {
+                while rx.recv().is_ok() {
+                    while rx.recv_timeout(Duration::from_millis(500)).is_ok() {}
+                    save_prefs(&saver);
+                }
+            });
+            apply_prefs(&handle);
+            // Safety net: never leave the window hidden if the frontend fails to start.
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(4));
                 if let Some(w) = handle.get_webview_window("main") {
@@ -386,6 +517,7 @@ pub fn run() {
             set_dirty,
             app_ready,
             set_window_effect,
+            system_accent,
             force_close
         ])
         .run(tauri::generate_context!())

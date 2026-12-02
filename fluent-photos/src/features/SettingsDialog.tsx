@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { FolderOpen, Settings as Gear, Search, Sun, Moon, Monitor, Palette, Type, Languages, AppWindow, Library, Eye, Info, Keyboard, RotateCcw, Check, Maximize2, SquareDashed, Heart, Layers, TriangleAlert } from "lucide-react";
+import { FolderOpen, Settings as Gear, Search, Sun, Moon, Monitor, Palette, Type, Languages, AppWindow, Library, Eye, Info, Keyboard, RotateCcw, Check, Maximize2, SquareDashed, Heart, Layers, TriangleAlert, UserRound, Sparkles, Scale } from "lucide-react";
 import { DEFAULTS, app, settings, setSetting, toast, useApp, useSettings, useT, t } from "../lib/store";
 import type { Material } from "../lib/types";
 import { ACCENTS, resolveAccent } from "../lib/theme";
@@ -158,13 +158,23 @@ export function SettingsDialog() {
               </section>
             ))}
             {aboutMatch && (
-              <section>
+              <section className="space-y-2">
                 {ql && <h4 className="flex items-center gap-2 mb-2 text-sm font-semibold"><Info size={16} strokeWidth={1.75} className="text-accent" />{tt("set.about")}</h4>}
-                <div className="scard p-5 flex gap-4 items-center">
-                  <img src="/icon.svg" alt="" className="size-16 shrink-0" />
-                  <div className="min-w-0"><div className="font-semibold text-lg">Fluent Photos</div><div className="text-sm text-on-surface-variant">{tt("about.version", { v: "2.0.0" })}</div>
-                    <div className="text-sm mt-1.5">{tt("about.author")}: <b className="font-semibold">minhtrong67</b></div>
-                    <div className="text-xs mt-1 text-on-surface-variant flex items-center gap-1 flex-wrap"><Heart size={12} fill="currentColor" className="text-[#e74856]" />{tt("about.ai")}</div><div className="text-xs text-on-surface-variant">{tt("about.license")}</div></div>
+                <div className="scard relative overflow-hidden px-6 py-7 flex flex-col items-center text-center">
+                  <div aria-hidden className="absolute inset-x-0 -top-16 h-40 opacity-60 pointer-events-none" style={{ background: "radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--c-accent) 38%, transparent), transparent 75%)" }} />
+                  <img src="/icon.svg" alt="" className="relative size-20 drop-shadow-lg" draggable={false} />
+                  <h4 className="relative mt-3 text-2xl font-semibold leading-8">Fluent Photos</h4>
+                  <p className="relative text-sm text-on-surface-variant mt-0.5">{tt("about.tagline")}</p>
+                  <span className="relative mt-3 h-6 px-2.5 inline-flex items-center rounded-full bg-primary-container text-accent text-xs">{tt("about.version", { v: "2.0.0" })}</span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  {([[UserRound, tt("about.author"), "minhtrong67"], [Sparkles, tt("about.ai"), "Claude Sonnet 5.5"], [Scale, tt("about.license"), "MIT"]] as const).map(([Ic, k, v]) => (
+                    <div key={k} className="scard px-4 py-3 flex items-center gap-4 min-h-[3.25rem]">
+                      <Ic size={18} strokeWidth={1.75} className="text-on-surface-variant shrink-0" />
+                      <span className="text-sm flex-1">{k}</span>
+                      <span className="text-sm text-on-surface-variant">{v}</span>
+                    </div>
+                  ))}
                 </div>
               </section>
             )}

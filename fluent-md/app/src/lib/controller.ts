@@ -7,7 +7,7 @@ import { Preview, parseDoc, type Parsed, type Heading } from './markdown';
 import { api, isTauri, DOC_RE, readBrowserFile, type RawDoc, type WinMode } from './tauri';
 import { t, getLang } from './i18n';
 import { getSettings, useSettings } from './settings';
-import { materialReady } from './appearance';
+import { appearanceReady, applyWorkspaceVars, previewSplit } from './appearance';
 import { exportVars } from './theme';
 import { store } from './storage';
 import { toast, confirmDialog, showOverlay } from './ui';
@@ -95,7 +95,7 @@ export async function openDocs(list: RawDoc[], { silent = false } = {}) {
     d = makeDoc(raw);
     if (lone) { RT.delete(lone.id); set({ docs: [d], activeId: null }); } else set({ docs: [...docs, d] });
     remember(d);
-    if (raw.lossy) toast.warning(t('lossy', { n: baseName(raw.path) }), { ms: 5000 });
+    if (raw.lossy) toast.warning(t('lossy', { n: baseName(raw.path) }));
     first = first || d;
   }
   if (first) activate(first.id);
@@ -228,9 +228,7 @@ export async function save(id = get().activeId, as = false): Promise<boolean> {
   } catch { toast.error(t('save_fail')); return false; }
 }
 export async function saveAll() {
-  let n = 0;
-  for (const d of [...get().docs]) { if (isDirty(d) && (await save(d.id))) n++; }
-  if (n) toast.success(t('saved_n', { n }), { ms: 1800 });
+  for (const d of [...get().docs]) { if (isDirty(d)) await save(d.id); }
 }
 const autosave = debounce(() => { const d = active(); if (getSettings().autosave && d && d.path && isDirty(d)) save(d.id); }, 1500);
 
@@ -343,12 +341,15 @@ export function setMode(m: Mode, persist = true) {
     if (get().findOpen) runFind(true);
   }
 }
+let focusHinted = false;
 export function toggleFocus() {
   const on = !get().focus; set({ focus: on });
-  if (on) toast.info(t('focus_hint'), { ms: 2800 });
+  if (on && !focusHinted) { focusHinted = true; toast.info(t('focus_hint')); }
 }
 export const exitFocus = () => { if (get().focus) set({ focus: false }); };
-export const setSplit = (r: number) => useSettings.getState().set({ split: clamp(r, 0.25, 0.75) });
+/** Live preview while dragging the divider: only a CSS variable changes, nothing is stored. */
+export const dragSplit = (r: number) => { const v = clamp(r, 0.25, 0.75); previewSplit(v); return v; };
+export const setSplit = (r: number) => { const v = clamp(r, 0.25, 0.75); previewSplit(v); useSettings.getState().set({ split: v }); };
 
 /* ================================================================ find / replace */
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -414,7 +415,7 @@ export function closeFind() {
 export function setFind(p: Partial<typeof F>) { Object.assign(F, p); if ('r' in p && !('q' in p) && get().findTarget === 'editor' && F.q) ed.setQuery({ search: F.q, caseSensitive: F.cs, regexp: F.re, replace: F.r }); else runFind(true); }
 export function findStep(dir: 1 | -1) { if (get().findTarget === 'editor') { dir > 0 ? ed.next() : ed.prev(); updateCount(); } else gotoHit(hitCur + dir); }
 export function replaceOne() { ed.replaceOne(); updateCount(); }
-export function replaceAllMatches() { const n = ed.count().total; ed.replaceAll(); updateCount(); if (n) toast.success(t('replaced', { n })); }
+export function replaceAllMatches() { ed.replaceAll(); updateCount(); }
 export function toggleFindRep() { set({ findRep: !get().findRep }); }
 
 export function toggleEol() {
@@ -492,7 +493,7 @@ export async function exportHtml() {
   if (!isTauri) { download(name + '.html', html, 'text/html'); return; }
   const path = await api.pickSave(name + '.html', getSettings().saveDir, [{ name: 'HTML', extensions: ['html'] }]);
   if (!path) return;
-  try { await api.writeDoc(path, html); toast.success(t('exported'), { action: { label: t('show'), run: () => api.reveal(path) } }); } catch { toast.error(t('save_fail')); }
+  try { await api.writeDoc(path, html); toast.success(t('exported'), { label: t('show'), run: () => api.reveal(path) }); } catch { toast.error(t('save_fail')); }
 }
 export function printDoc() {
   const d = active(); if (!d) return;
@@ -522,7 +523,7 @@ async function checkExternal() {
     const m = await api.mtime(d.path);
     if (!m || m === r.mtime || m === r.extSeen) return;
     if (!d.dirty) { reloadFrom(d, await api.readDoc(d.path)); toast.info(t('reloaded')); }
-    else { r.extSeen = m; toast.warning(t('ext_changed'), { action: { label: t('reload'), run: async () => { try { reloadFrom(d, await api.readDoc(d.path)); } catch { toast.error(t('read_fail')); } } }, ms: 10000 }); }
+    else { r.extSeen = m; toast.warning(t('ext_changed'), { label: t('reload'), run: async () => { try { reloadFrom(d, await api.readDoc(d.path)); } catch { toast.error(t('read_fail')); } } }); }
   } catch { /* file may be gone */ }
 }
 export async function requestClose() {
@@ -545,7 +546,7 @@ function saveSession(final = false) {
   store.set('session', { docs, active: Math.max(0, idx) });
   void final;
 }
-const saveSessionSoon = debounce(() => saveSession(), 900);
+const saveSessionSoon = debounce(() => saveSession(), 2000);
 async function restoreSession(): Promise<boolean> {
   const s = store.get<{ docs: SessionDoc[]; active: number } | null>('session', null);
   if (!s || !s.docs.length) return false;
@@ -608,13 +609,13 @@ export async function boot() {
   set({ winMode: await api.getWinMode().catch(() => 'remember' as WinMode) });
   const W = api.win();
   if (W) {
-    const sync = () => W.isMaximized().then((m) => set({ maximized: m })).catch(() => {});
-    sync(); W.onResized(sync);
+    const sync = () => W.isMaximized().then(setMaximized).catch(() => {});
+    sync(); W.onResized(debounce(sync, 60));
   }
   let docs: RawDoc[] = [];
   try { docs = await api.startupDocs(); } catch { /* ignore */ }
   if (docs.length) await openDocs(docs);
-  else if (getSettings().restore && (await restoreSession())) toast.info(t('restored'), { ms: 2200 });
+  else if (getSettings().restore && (await restoreSession())) { /* silent: the tabs are simply back */ }
   else if (!isTauri && new URLSearchParams(location.search).has('demo')) openSample();
   await api.listenRaw('open-docs', (e) => openDocs((e.payload as RawDoc[]) || []));
   await api.listenRaw('close-requested', () => { requestClose(); });
@@ -637,7 +638,8 @@ export async function boot() {
     });
     addEventListener('beforeunload', (e) => { if (get().docs.some((d) => d.dirty)) { e.preventDefault(); e.returnValue = ''; } });
   }
-  setInterval(checkExternal, 2000);
+  // Files are re-checked when the window regains focus, plus a slow poll while it is focused.
+  setInterval(() => { if (document.hasFocus()) checkExternal(); }, 4000);
   addEventListener('focus', checkExternal);
   addEventListener('resize', () => {
     const { modePref, mode } = get();
@@ -646,12 +648,16 @@ export async function boot() {
     if (innerWidth <= 860 && get().nav && !(boot as unknown as { n?: boolean }).n) { (boot as unknown as { n?: boolean }).n = true; setNav(false, false); } else if (innerWidth > 860) (boot as unknown as { n?: boolean }).n = false;
   });
   document.fonts?.ready.then(() => ed.view.requestMeasure());
-  Promise.race([materialReady, new Promise((r) => setTimeout(r, 1500))]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => api.ready())));
+  Promise.race([appearanceReady, new Promise((r) => setTimeout(r, 1500))]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => api.ready())));
   (window as unknown as { __app: unknown }).__app = { openSample, newDoc, setMode, get };
 }
 
+export function setMaximized(m: boolean) {
+  if (get().maximized === m) return;
+  set({ maximized: m }); document.documentElement.dataset.max = m ? '1' : '0';
+}
 export function setWindowMode(m: WinMode) { set({ winMode: m }); return api.setWinMode(m); }
 export function resetEverything() {
-  useSettings.getState().reset(); applyEditorOptions(); api.setWinMode('remember'); set({ winMode: 'remember' });
+  useSettings.getState().reset(); applyEditorOptions(); applyWorkspaceVars(); api.setWinMode('remember'); set({ winMode: 'remember' });
 }
 export { showOverlay };

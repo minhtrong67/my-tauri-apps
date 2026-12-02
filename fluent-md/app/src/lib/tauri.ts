@@ -37,8 +37,10 @@ export const api = {
   forceClose: () => invoke('force_close'),
   getWinMode: () => (isTauri ? invoke<WinMode>('get_window_mode') : Promise.resolve('remember' as WinMode)),
   setWinMode: (mode: WinMode) => (isTauri ? invoke('set_window_mode', { mode }) : Promise.resolve()),
-  /** Windows 11 backdrop: 'mica' | 'alt' | 'acrylic' | 'none'. Rejects when the platform cannot apply it. */
-  setEffect: (effect: 'mica' | 'alt' | 'acrylic' | 'none', dark: boolean) => (isTauri ? invoke<void>('set_window_effect', { effect, dark }) : Promise.resolve()),
+  /** System accent colour as #RRGGBB, or null when the platform does not expose it. */
+  systemAccent: () => (isTauri ? invoke<string | null>('system_accent') : Promise.resolve(null)),
+  /** Window backdrop. Rejects when the platform cannot apply it. */
+  setEffect: (effect: 'mica' | 'alt' | 'acrylic' | 'frosted' | 'liquid' | 'none', dark: boolean) => (isTauri ? invoke<void>('set_window_effect', { effect, dark }) : Promise.resolve()),
 
   async pickDocs(defaultPath?: string): Promise<RawDoc[]> {
     if (!isTauri) return pickBrowser();

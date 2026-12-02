@@ -35,6 +35,34 @@ fn launch_files() -> Vec<String> {
     file_args(std::env::args())
 }
 
+/// A frameless window only shows the system backdrop (Mica / Mica Alt) where Windows' glass frame reaches.
+/// Tauri extends it by 1 px for the shadow, so we extend it over the whole client area.
+#[cfg(windows)]
+mod dwm {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    pub struct Margins {
+        pub left: i32,
+        pub right: i32,
+        pub top: i32,
+        pub bottom: i32,
+    }
+
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmExtendFrameIntoClientArea(hwnd: *mut c_void, margins: *const Margins) -> i32;
+    }
+
+    pub fn extend_frame(hwnd: *mut c_void) {
+        let m = Margins { left: -1, right: -1, top: -1, bottom: -1 };
+        // SAFETY: `hwnd` is the live window handle of this process and `m` outlives the call.
+        unsafe {
+            DwmExtendFrameIntoClientArea(hwnd, &m);
+        }
+    }
+}
+
 /// Apply a Windows backdrop material to the window.
 ///
 /// * `material` – `"mica"`, `"mica-alt"` (the "Tabbed" backdrop), `"acrylic"`, `"frosted"` (native blur-behind),
@@ -86,6 +114,10 @@ fn set_window_material(window: WebviewWindow, material: String, theme: Option<St
         other => return Err(format!("unknown material: {other}")),
     };
     window.set_effects(effects).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    if let Ok(h) = window.hwnd() {
+        dwm::extend_frame(h.0 as *mut std::ffi::c_void);
+    }
     Ok(material)
 }
 

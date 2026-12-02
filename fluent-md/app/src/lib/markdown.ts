@@ -123,6 +123,7 @@ interface Cur { key: string; el: HTMLElement; line: number }
 export class Preview {
   private cur: Cur[] = [];
   private imgCache = new Map<string, string>();
+  private imgBytes = 0;
   private docPath = '';
   constructor(private root: HTMLElement, private scroller: HTMLElement) {}
 
@@ -135,8 +136,12 @@ export class Preview {
     img.removeAttribute('src');
     api.asset(this.docPath, s).then(([mime, b64]) => {
       const url = `data:${mime};base64,${b64}`;
-      if (this.imgCache.size > 80) this.imgCache.delete(this.imgCache.keys().next().value as string);
-      this.imgCache.set(ck, url); img.src = url;
+      // Keep at most ~24 MB of decoded image data in memory.
+      this.imgBytes += url.length; this.imgCache.set(ck, url);
+      while (this.imgBytes > 24_000_000 && this.imgCache.size > 1) {
+        const k = this.imgCache.keys().next().value as string; this.imgBytes -= this.imgCache.get(k)!.length; this.imgCache.delete(k);
+      }
+      img.src = url;
     }).catch(() => { img.alt = (img.alt || s) + ' (?)'; });
   }
 

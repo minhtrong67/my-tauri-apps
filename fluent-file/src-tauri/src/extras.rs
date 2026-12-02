@@ -887,6 +887,8 @@ pub struct BinItem {
     deleted: i64,
     size: Option<u64>,
     is_dir: bool,
+    /// the item's real path inside the Recycle Bin when it can be read (then thumbnails and folder previews work)
+    real: Option<String>,
 }
 
 #[cfg(windows)]
@@ -896,10 +898,21 @@ fn bin_pick(ids: &[String]) -> Result<Vec<trash::TrashItem>, String> {
     Ok(all.into_iter().filter(|it| want.contains(it.id.to_string_lossy().as_ref())).collect())
 }
 
+/// Runs `f` on a brand new thread. The Recycle Bin code of the `trash` crate initialises COM itself; on a reused pool thread that
+/// already holds COM in another mode this panics with "CoInitializeEx failed (0x80010106)". A fresh thread has no COM state yet.
+fn fresh_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    std::thread::Builder::new()
+        .name("recycle-bin".into())
+        .spawn(f)
+        .map_err(|e| e.to_string())?
+        .join()
+        .map_err(|_| "Could not read the Recycle Bin".to_string())
+}
+
 /// Everything in the Recycle Bin, newest first.
 #[tauri::command]
 pub async fn recycle_list() -> Result<Vec<BinItem>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+    tauri::async_runtime::spawn_blocking(move || fresh_thread(move || {
         #[cfg(windows)]
         {
             let mut items = trash::os_limited::list().map_err(|e| e.to_string())?;
@@ -909,11 +922,18 @@ pub async fn recycle_list() -> Result<Vec<BinItem>, String> {
                 .enumerate()
                 .map(|(i, it)| {
                     // sizes cost one shell call each, so very large bins only show them for the newest items
-                    let md = if i < 1500 { trash::os_limited::metadata(it).ok() } else { None };
-                    let (size, is_dir) = match md.map(|m| m.size) {
-                        Some(trash::TrashItemSize::Bytes(b)) => (Some(b), false),
-                        Some(trash::TrashItemSize::Entries(_)) => (None, true),
-                        None => (None, false),
+                    let id = it.id.to_string_lossy().into_owned();
+                    // the id of a Recycle Bin item is the path of the stored copy: when readable it tells exactly if it is a folder
+                    let fs_md = std::fs::metadata(&id).ok();
+                    let (size, is_dir, real) = if let Some(m) = &fs_md {
+                        (if m.is_dir() { None } else { Some(m.len()) }, m.is_dir(), Some(id.clone()))
+                    } else {
+                        let md = if i < 1500 { trash::os_limited::metadata(it).ok() } else { None };
+                        match md.map(|m| m.size) {
+                            Some(trash::TrashItemSize::Bytes(b)) => (Some(b), false, None),
+                            Some(trash::TrashItemSize::Entries(_)) => (None, true, None),
+                            None => (None, false, None),
+                        }
                     };
                     BinItem {
                         id: it.id.to_string_lossy().into_owned(),
@@ -922,6 +942,7 @@ pub async fn recycle_list() -> Result<Vec<BinItem>, String> {
                         deleted: it.time_deleted,
                         size,
                         is_dir,
+                        real,
                     }
                 })
                 .collect();
@@ -931,7 +952,7 @@ pub async fn recycle_list() -> Result<Vec<BinItem>, String> {
         {
             Err::<Vec<BinItem>, String>("unsupported".into())
         }
-    })
+    }).and_then(|r| r))
     .await
     .map_err(|e| e.to_string())?
 }
@@ -939,7 +960,7 @@ pub async fn recycle_list() -> Result<Vec<BinItem>, String> {
 /// Puts the given items back where they came from.
 #[tauri::command]
 pub async fn recycle_restore(ids: Vec<String>) -> Result<usize, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || fresh_thread(move || {
         #[cfg(windows)]
         {
             let picked = bin_pick(&ids)?;
@@ -952,7 +973,7 @@ pub async fn recycle_restore(ids: Vec<String>) -> Result<usize, String> {
             let _ = ids;
             Err::<usize, String>("unsupported".into())
         }
-    })
+    }).and_then(|r| r))
     .await
     .map_err(|e| e.to_string())?
 }
@@ -960,7 +981,7 @@ pub async fn recycle_restore(ids: Vec<String>) -> Result<usize, String> {
 /// Deletes the given items for good (`ids` empty = empty the whole bin).
 #[tauri::command]
 pub async fn recycle_purge(ids: Vec<String>) -> Result<usize, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || fresh_thread(move || {
         #[cfg(windows)]
         {
             let picked = if ids.is_empty() { trash::os_limited::list().map_err(|e| e.to_string())? } else { bin_pick(&ids)? };
@@ -975,7 +996,7 @@ pub async fn recycle_purge(ids: Vec<String>) -> Result<usize, String> {
             let _ = ids;
             Err::<usize, String>("unsupported".into())
         }
-    })
+    }).and_then(|r| r))
     .await
     .map_err(|e| e.to_string())?
 }
@@ -1131,4 +1152,52 @@ pub async fn pick_exe() -> Option<String> {
     .await
     .ok()
     .flatten()
+}
+
+
+/* ----------------------------------------------------- window backdrop (system Mica / Acrylic) */
+
+#[cfg(windows)]
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: *const std::ffi::c_void, size: u32) -> i32;
+}
+
+/// Sets the Windows 11 system backdrop of the window: "acrylic" (DWMSBT_TRANSIENTWINDOW), "mica", "tabbed" or none.
+/// The system acrylic keeps the rounded corners and has none of the dark edge lines of the older accent-policy acrylic.
+/// Fails on Windows versions without system backdrops; the caller then falls back to the older acrylic.
+#[tauri::command]
+pub fn set_backdrop(window: tauri::WebviewWindow, kind: String, dark: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+        let dark_v: i32 = dark as i32;
+        let ty: i32 = match kind.as_str() {
+            "acrylic" => 3,
+            "mica" => 2,
+            "tabbed" => 4,
+            _ => 1,
+        };
+        unsafe {
+            DwmSetWindowAttribute(hwnd, 20, &dark_v as *const i32 as *const std::ffi::c_void, 4); // DWMWA_USE_IMMERSIVE_DARK_MODE
+            let hr = DwmSetWindowAttribute(hwnd, 38, &ty as *const i32 as *const std::ffi::c_void, 4); // DWMWA_SYSTEMBACKDROP_TYPE
+            if hr != 0 {
+                return Err(format!("backdrop-unsupported {hr:#x}"));
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, kind, dark);
+        Err("unsupported".into())
+    }
+}
+
+/// For each path: does it still exist? (used to drop deleted files from "Recent files")
+#[tauri::command]
+pub async fn paths_exist(paths: Vec<String>) -> Vec<bool> {
+    tauri::async_runtime::spawn_blocking(move || paths.iter().map(|p| std::path::Path::new(p).exists()).collect())
+        .await
+        .unwrap_or_default()
 }

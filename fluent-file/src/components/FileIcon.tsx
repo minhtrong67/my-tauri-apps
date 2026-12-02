@@ -11,7 +11,9 @@ const ICONS: Record<string, LucideIcon> = {
   image: FileImage, video: FileVideo, audio: FileAudio, archive: FileArchive, doc: FileText, sheet: FileSpreadsheet,
   slide: Presentation, code: FileCode2, exe: AppWindow, text: FileText, file: File
 };
-export const FileIcon = memo(function FileIcon({ entry, size = 20, className = '' }: { entry: Pick<Entry, 'name' | 'isDir'> & { path?: string }; size?: number; className?: string }) {
+export const FileIcon = memo(function FileIcon({ entry: given, size = 20, className = '' }: { entry: Pick<Entry, 'name' | 'isDir'> & { path?: string; binReal?: string }; size?: number; className?: string }) {
+  // Recycle Bin items are drawn from the stored copy (real thumbnails and folder previews) when Windows lets the app read it
+  const entry = given.binReal ? { ...given, path: given.binReal } : given;
   const cat = catOf(entry);
   if (hasNativeIcon(entry)) return <NativeIcon entry={entry} size={size} className={className} />;
   if (cat === 'folder') return <FolderIcon path={entry.path} size={size} className={className} />;
@@ -104,7 +106,8 @@ function FitImage({ src, onError }: { src: string; onError: () => void }) {
 }
 
 /** Thumbnail with graceful fallback to the file-type icon. */
-export const Thumb = memo(function Thumb({ entry, size, iconSize, big, enabled }: { entry: Entry; size: number; iconSize: number; big?: boolean; enabled: boolean }) {
+export const Thumb = memo(function Thumb({ entry: given, size, iconSize, big, enabled }: { entry: Entry; size: number; iconSize: number; big?: boolean; enabled: boolean }) {
+  const entry = given.binReal ? { ...given, path: given.binReal } : given; // Recycle Bin: thumbnail from the stored copy
   const inBin = entry.path.startsWith('::bin::');
   const raster = enabled && !inBin && isRaster(entry);
   const svg = enabled && !inBin && isSvg(entry) && entry.size < 4 * 1024 * 1024;

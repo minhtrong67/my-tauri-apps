@@ -5,14 +5,14 @@ import type { Entry, Lang, Material, Scope, SortKey, ThemeMode, FontSize, View }
 
 /* ------------------------------ Settings (persisted) ------------------------------ */
 export interface Settings {
-  theme: ThemeMode; accent: string; material: Material; navCompact: boolean; fontSize: FontSize; lang: Lang;
+  theme: ThemeMode; accent: string; material: Material; navCompact: boolean; navWidth: number; fontSize: FontSize; lang: Lang;
   autoLoad: boolean; libraryPath: string; tile: number; sort: SortKey; group: boolean;
   confirmDelete: boolean; keepExif: boolean; quality: number; reduceMotion: boolean;
   slide: { interval: number; transition: "fade" | "slide" | "zoom"; shuffle: boolean; loop: boolean };
   windowMode: "remember" | "maximized";
 }
 export const DEFAULTS: Settings = {
-  theme: "system", accent: "auto", material: "mica", navCompact: false, fontSize: "md",
+  theme: "system", accent: "auto", material: "mica", navCompact: false, navWidth: 232, fontSize: "md",
   lang: "system",
   autoLoad: true, libraryPath: "", tile: 190, sort: "date-desc", group: true,
   confirmDelete: true, keepExif: true, quality: 95, reduceMotion: false,

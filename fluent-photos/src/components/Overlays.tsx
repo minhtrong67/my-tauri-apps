@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle, Check, Trash2, type LucideIcon } from "lucide-react";
-import { tipStore, Btn, Kbd } from "./ui";
+import { tipStore, Btn, Kbd, Tip } from "./ui";
 import { confirmStore, dismissToast, hideMenu, menuStore, promptStore, toasts, useT } from "../lib/store";
 import { clamp, cx } from "../lib/utils";
 
@@ -26,7 +26,7 @@ export function TooltipHost() {
     <div ref={ref} role="tooltip" key={tip.label} style={{ left: pos?.x ?? 0, top: pos?.y ?? 0, opacity: pos ? 1 : 0 }}
       className="fixed z-[200] pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-md acrylic bg-surface-container text-on-surface border border-outline-variant text-xs shadow-e3 max-w-[18rem] anim-pop">
       <span>{tip.label}</span>
-      {tip.kbd && <span className="text-on-surface-variant">{tip.kbd}</span>}
+      {tip.kbd && <kbd className="px-1.5 h-5 inline-flex items-center rounded bg-on-surface/10 text-[.68rem] font-sans text-on-surface-variant">{tip.kbd}</kbd>}
     </div>, document.body);
 }
 
@@ -147,7 +147,7 @@ export function Modal({ open, onClose, title, icon: Icon, children, actions, wid
         <header className="flex items-center gap-3 pl-6 pr-3 pt-4 pb-3 shrink-0">
           {Icon && <Icon size={20} strokeWidth={1.75} className="text-accent shrink-0" />}
           <h2 className="flex-1 text-xl font-semibold leading-7 truncate">{title}</h2>
-          <button onClick={onClose} aria-label={t("close")} className="btn btn-icon sm"><X size={16} /></button>
+          <Tip label={t("close")} kbd="Esc"><button onClick={onClose} className="btn btn-icon sm"><X size={16} /></button></Tip>
         </header>
         <div className={cx("flex-1 min-h-0 overflow-y-auto", !noPad && "px-6 pb-5")}>{children}</div>
         {actions && <footer className="flex flex-wrap justify-end gap-2 px-6 py-5 shrink-0 border-t border-outline-variant bg-on-surface/[.03]">{actions}</footer>}

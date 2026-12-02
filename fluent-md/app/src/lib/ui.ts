@@ -2,20 +2,22 @@ import { create } from 'zustand';
 import type { FluentIcon } from './icons';
 
 /* ---------------------------------------------------------------- toasts */
+/** Toasts are for results the user cannot see in the interface itself (errors, warnings, exports). Keep them short. */
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 export interface ToastItem { id: number; kind: ToastKind; msg: string; action?: { label: string; run: () => void }; ms: number }
 export const useToasts = create<{ items: ToastItem[] }>(() => ({ items: [] }));
+const DURATION: Record<ToastKind, number> = { info: 2400, success: 2400, warning: 4000, error: 4500 };
 let toastId = 0;
-function push(kind: ToastKind, msg: string, o: { action?: ToastItem['action']; ms?: number } = {}) {
-  const id = ++toastId, ms = o.ms ?? (o.action ? 8000 : kind === 'error' ? 6000 : 3200);
-  useToasts.setState((s) => ({ items: [...s.items.filter((x) => x.msg !== msg), { id, kind, msg, action: o.action, ms }].slice(-3) }));
+function push(kind: ToastKind, msg: string, action?: ToastItem['action']) {
+  const id = ++toastId, ms = action ? 6000 : DURATION[kind];
+  useToasts.setState((s) => ({ items: [...s.items.filter((x) => x.msg !== msg), { id, kind, msg, action, ms }].slice(-2) }));
   return id;
 }
 export const toast = {
-  info: (m: string, o?: { action?: ToastItem['action']; ms?: number }) => push('info', m, o),
-  success: (m: string, o?: { action?: ToastItem['action']; ms?: number }) => push('success', m, o),
-  warning: (m: string, o?: { action?: ToastItem['action']; ms?: number }) => push('warning', m, o),
-  error: (m: string, o?: { action?: ToastItem['action']; ms?: number }) => push('error', m, o),
+  info: (m: string, action?: ToastItem['action']) => push('info', m, action),
+  success: (m: string, action?: ToastItem['action']) => push('success', m, action),
+  warning: (m: string, action?: ToastItem['action']) => push('warning', m, action),
+  error: (m: string, action?: ToastItem['action']) => push('error', m, action),
   dismiss: (id: number) => useToasts.setState((s) => ({ items: s.items.filter((x) => x.id !== id) })),
 };
 

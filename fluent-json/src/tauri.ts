@@ -201,3 +201,46 @@ export async function systemAccent(): Promise<string | null> {
   const v = await guard(invoke<string>('system_accent_color').catch(() => null), 1500, null);
   return v && /^#[0-9a-f]{6}$/i.test(v) ? v : null;
 }
+
+/* ───────────────────────────── custom title bar ───────────────────────────── */
+
+const CAP = {
+  min: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M0 5.5h10" fill="none" stroke="currentColor"/></svg>',
+  max: '<svg viewBox="0 0 10 10" width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg>',
+  restore: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" fill="none" stroke="currentColor"/></svg>',
+  close: '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M0 0l10 10M10 0L0 10" fill="none" stroke="currentColor"/></svg>',
+};
+
+/** Draw the window buttons (the native title bar is off so the app can paint its own over Mica / Acrylic / Glass). */
+type CapKey = 'win.min' | 'win.max' | 'win.restore' | 'win.close';
+let capRepaint: (() => void) | null = null;
+let capLabel: (k: CapKey) => string = (k) => k;
+export function initCaption(labelFn: (k: CapKey) => string) {
+  capLabel = labelFn;
+  if (capRepaint) { capRepaint(); return; } // language changed: only refresh the tooltips
+  const host = document.getElementById('caption');
+  if (!isTauri || !host) return;
+  document.documentElement.dataset.chrome = 'custom';
+  const win = getCurrentWindow();
+  let maxed = false;
+  const label = (k: CapKey) => capLabel(k);
+  const paint = () => {
+    host.innerHTML = `<button data-c="min" aria-label="${label('win.min')}" title="${label('win.min')}">${CAP.min}</button>`
+      + `<button data-c="max" aria-label="${maxed ? label('win.restore') : label('win.max')}" title="${maxed ? label('win.restore') : label('win.max')}">${maxed ? CAP.restore : CAP.max}</button>`
+      + `<button data-c="close" class="close" aria-label="${label('win.close')}" title="${label('win.close')}">${CAP.close}</button>`;
+  };
+  const refresh = debounce(async () => {
+    const m = !!(await guard(win.isMaximized(), 1000, false));
+    if (m !== maxed) { maxed = m; document.documentElement.dataset.maximized = m ? '1' : '0'; paint(); }
+  }, 80);
+  capRepaint = paint;
+  paint();
+  host.addEventListener('click', (e) => {
+    const c = (e.target as HTMLElement).closest<HTMLElement>('[data-c]')?.dataset.c;
+    if (c === 'min') void win.minimize();
+    else if (c === 'max') void win.toggleMaximize();
+    else if (c === 'close') void win.close();
+  });
+  void guard(win.onResized(refresh), 3000);
+  refresh();
+}

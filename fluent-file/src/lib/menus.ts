@@ -12,9 +12,9 @@ import { t } from './i18n';
 import { api, appWindow } from './api';
 import { baseName, extOf, HOME, isVirtual, parentOf, RECYCLE, samePath, stripExt } from './paths';
 import { layoutOf } from './view';
-import { isArchive } from './fileTypes';
+import { isArchive, isPreviewable } from './fileTypes';
 import { openModal } from '../store/ui';
-import { appExists, appIcon, EXPLORER, knownApp, NOTEPAD, useApps } from './apps';
+import { appExists, appIcon, EXPLORER, knownApp, NOTEPAD, POWERSHELL, TERMINAL_ICON, useApps } from './apps';
 import { useExplorer, randomRename, activeTab, selectedEntries, selectAll, invertSelection, clearSelection, setLayout, setKind, copyToClipboard, copyPaths, copyText, pasteClipboard, deleteSelection, renameSelection, undoLast, newItem, newTab, navigate, jumpHistory, refresh, openNewWindow, openSelection, openWith, revealItem, showProperties, showDriveProperties, isPinned, togglePin, toggleTag, clearTags, setWallpaper, extractArchive, compressSelection, copyToOtherPane, extractArchives, restoreSelection, purgeSelection, emptyRecycle, previewEntry, openRecycle, ensureSecondPane } from '../store/explorer';
 import { pk } from './paths';
 import { menuOn, runCustomEntry } from './menuCatalog';
@@ -235,14 +235,15 @@ export function itemMenuItems(id: PaneId): MenuItem[] {
   if (one?.isDir) {
     if (on('newTab')) items.push({ label: t('cmd.openNewTab'), icon: Plus, tint: TINT.open, run: () => newTab(id, one.path) });
     if (on('newWindow')) items.push({ label: t('cmd.openNewWindow'), icon: SquareArrowOutUpRight, tint: TINT.open, run: () => openNewWindow(one.path) });
-    if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, img: appIcon(knownApp('terminal')?.exe), kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', one.path) });
+    if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, img: TERMINAL_ICON, kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', one.path) });
+    if (on('powershell')) items.push({ label: t('cmd.openPowerShell'), icon: Terminal, tint: TINT.open, img: appIcon(POWERSHELL), run: () => openWith('powershell', one.path) });
     if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, tint: TINT.code, img: appIcon(knownApp('code')?.exe), run: () => openWith('code', one.path) });
   }
   if ((dirs || sel.every((e) => !e.isDir)) && on('openWith')) {
     const w = openWithItems(paths, dirs, one);
     if (w.length) items.push({ label: t('cmd.openWith'), icon: AppWindow, tint: TINT.open, items: w });
   }
-  if (one && !one.isDir && on('preview')) items.push({ label: t('cmd.preview'), icon: Eye, tint: TINT.view, kbd: 'Space', run: () => previewEntry(one) });
+  if (one && !one.isDir && on('preview') && isPreviewable(one)) items.push({ label: t('cmd.preview'), icon: Eye, tint: TINT.view, kbd: 'Space', run: () => previewEntry(one) });
   if (one && p.search) items.push({ label: t('cmd.openLocation'), icon: FolderOpen, tint: TINT.folder, run: () => navigate(id, parentOf(one.path) || '', { select: [one.path] }) });
   if (one && !one.isDir && on('reveal')) items.push({ label: t('cmd.reveal'), icon: Monitor, tint: TINT.info, img: appIcon(EXPLORER), run: () => revealItem(one.path) });
 
@@ -291,7 +292,8 @@ export function backgroundMenuItems(id: PaneId): MenuItem[] {
   if (on('paste')) items.push({ label: t('cmd.paste'), icon: ClipboardPaste, tint: TINT.paste, kbd: 'Ctrl+V', disabled: !ex().clip, run: () => pasteClipboard(id) });
   if (on('undo')) items.push({ label: t('cmd.undo'), icon: Undo2, tint: TINT.path, kbd: 'Ctrl+Z', disabled: ex().undo.length === 0, run: undoLast });
   items.push({ sep: true });
-  if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, img: appIcon(knownApp('terminal')?.exe), kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', path) });
+  if (on('terminal')) items.push({ label: t('cmd.openTerminal'), icon: Terminal, tint: TINT.term, img: TERMINAL_ICON, kbd: 'Ctrl+Alt+T', run: () => openWith('terminal', path) });
+  if (on('powershell')) items.push({ label: t('cmd.openPowerShell'), icon: Terminal, tint: TINT.open, img: appIcon(POWERSHELL), run: () => openWith('powershell', path) });
   if (on('code') && T.code) items.push({ label: t('cmd.openCode'), icon: Code2, tint: TINT.code, img: appIcon(knownApp('code')?.exe), run: () => openWith('code', path) });
   if (on('openWith')) { const w = openWithItems([path], true, null); if (w.length) items.push({ label: t('cmd.openWith'), icon: AppWindow, tint: TINT.open, items: w }); }
   if (on('newTab')) items.push({ label: t('cmd.openNewTab'), icon: Plus, tint: TINT.open, run: () => newTab(id, path) });

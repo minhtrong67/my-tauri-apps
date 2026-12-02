@@ -7,13 +7,11 @@ import { useT } from '../../lib/i18n';
 import { api, convertFileSrc } from '../../lib/api';
 import type { Entry } from '../../lib/types';
 import { extOf } from '../../lib/paths';
+import { IMG, VID, AUD, TXT } from '../../lib/fileTypes';
 import { getView, useExplorer, openEntry } from '../../store/explorer';
 import { IconButton } from '../ui/Buttons';
 import { createPortal } from 'react-dom';
 
-const IMG = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif']);
-const VID = new Set(['mp4', 'webm', 'mkv', 'mov', 'm4v', 'ogv']); const AUD = new Set(['mp3', 'wav', 'flac', 'ogg', 'm4a', 'aac', 'opus']);
-const TXT = new Set(['txt', 'md', 'json', 'js', 'ts', 'tsx', 'jsx', 'css', 'html', 'xml', 'yml', 'yaml', 'toml', 'ini', 'log', 'csv', 'rs', 'py', 'sh', 'bat', 'sql', 'c', 'cpp', 'h', 'java', 'go', 'vue']);
 const kindOf = (e: Entry) => { const x = extOf(e.name); return IMG.has(x) ? 'img' : VID.has(x) ? 'vid' : AUD.has(x) ? 'aud' : x === 'pdf' ? 'pdf' : x === 'md' ? 'md' : TXT.has(x) ? 'txt' : 'none'; };
 
 function ImageView({ src }: { src: string }) {

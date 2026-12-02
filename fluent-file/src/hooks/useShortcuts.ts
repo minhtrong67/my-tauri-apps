@@ -4,7 +4,7 @@ import { closeMenu, isModalOpen, openModal, useUI } from '../store/ui';
 import { gridInfo } from '../components/FileList';
 import { useSettings } from '../store/settings';
 import { openNewWindow, openWith } from '../store/explorer';
-import { isVirtual, HOME } from '../lib/paths';
+import { isVirtual, HOME, RECYCLE } from '../lib/paths';
 import { setLayout } from '../store/explorer';
 import { layoutOf } from '../lib/view';
 import { toggleDual, toggleFullscreen } from '../lib/menus';
@@ -37,7 +37,7 @@ export function useShortcuts() {
       if (ctrl && k.toLowerCase() === 'w') { e.preventDefault(); void closeTab(id, p.active); return; }
       if (ctrl && k.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); void openNewWindow(p.path); return; }
       if (ctrl && e.shiftKey && k.toLowerCase() === 'n') { e.preventDefault(); if (real) void newItem(id, 'folder'); return; }
-      if (ctrl && (k === '1' || k === '2')) { e.preventDefault(); if (real) setLayout(p.path, { view: k === '1' ? 'details' : 'grid' }); return; }
+      if (ctrl && (k === '1' || k === '2')) { e.preventDefault(); if (real || p.path === RECYCLE) setLayout(p.path, { view: k === '1' ? 'details' : 'grid' }); return; }
       if (ctrl && k === 'Tab') { e.preventDefault(); const n = p.tabs.length; if (n > 1) void switchTab(id, (p.active + (e.shiftKey ? -1 : 1) + n) % n); return; }
       if (ctrl && k.toLowerCase() === 'b') { e.preventDefault(); const s = useSettings.getState(); s.set({ showNav: !s.showNav }); return; }
       if (e.altKey && k === 'p') { e.preventDefault(); const s = useSettings.getState(); s.set({ showDetails: !s.showDetails }); return; }

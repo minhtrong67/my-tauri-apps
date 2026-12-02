@@ -757,13 +757,22 @@ async fn preview_text(path: String) -> Result<String, String> {
 }
 
 /// Start folder: a path queued for a new window, or the folder passed on the command line.
+/// Command-line path as Windows hands it over: strips stray quotes (a quoted drive root arrives as `D:"`) and turns `D:` into `D:\`.
+fn clean_arg(a: &str) -> String {
+    let mut s = a.trim().trim_matches('"').to_string();
+    if s.len() == 2 && s.ends_with(':') {
+        s.push('\\');
+    }
+    s
+}
+
 #[tauri::command]
 fn startup_path(window: tauri::WebviewWindow, state: State<'_, OpState>) -> Option<String> {
     if let Some(p) = state.pending.lock().ok().and_then(|mut m| m.remove(window.label())) {
         return Some(p);
     }
     if window.label() == "main" {
-        return std::env::args().nth(1).filter(|a| Path::new(a).is_dir());
+        return std::env::args().nth(1).map(|a| clean_arg(&a)).filter(|a| Path::new(a).is_dir());
     }
     None
 }
@@ -879,6 +888,16 @@ mod mouse_nav {
 
 fn main() {
     tauri::Builder::default()
+        // opening a folder from Windows (when Fluent File is the default file manager) reuses the running window
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+            let p = argv.get(1).map(|a| clean_arg(a)).filter(|a| Path::new(a).is_dir());
+            let _ = app.emit("open-path", p);
+        }))
         .manage(OpState::default())
         .manage(extras::ExtraState::default())
         .plugin(tauri_plugin_drag::init()) // drag files out of the window into other apps
@@ -932,6 +951,8 @@ fn main() {
             extras::default_fm_status,
             extras::default_fm_set,
             extras::detect_apps,
+            extras::set_backdrop,
+            extras::paths_exist,
             extras::pick_exe,
             extras::find_duplicates,
             extras::folder_sizes,

@@ -71,7 +71,7 @@
 .st-chip.bad:hover { background: var(--sub-hover); }
 .st-chip.bad .st-msg { overflow: hidden; text-overflow: ellipsis; }
 .st-chip.bad em { font-style: normal; opacity: .75; }
-.st-chip.empty { color: var(--text-3); }
+.st-chip.blank { color: var(--text-3); }
 .st-chip.pop .ic { animation: pop calc(.3s * var(--dur)) var(--ease); }
 @keyframes pop { 0% { transform: scale(.6); } 100% { transform: none; } }
 .st-fix { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 10px; border-radius: var(--r-ctl); background: var(--accent); color: var(--on-accent); font-size: .72rem; margin-left: -6px; }
@@ -241,3 +241,15 @@ html[data-theme='dark'] .snackbar.warning { --tk: #fce100; }
 @keyframes tabSel { from { background-color: transparent; } }
 .menu { transform: translateY(-4px) scale(.98); }
 .menu.open { transform: none; }
+
+/* ── custom title bar: drag area + window buttons (the native bar is off so effects reach the very top) ── */
+.drag.grow { flex: 1 1 0; align-self: stretch; min-width: 24px; }
+.caption { display: none; align-self: stretch; margin-left: 4px; }
+html[data-chrome='custom'] .caption { display: flex; }
+html[data-chrome='custom'] .tabbar { padding-right: 0; }
+.caption button { display: grid; place-items: center; width: 46px; height: 100%; color: var(--text); border-radius: 0; transition: background-color calc(var(--t-fast) * var(--dur)); }
+.caption button:hover { background: var(--sub-hover); } .caption button:active { background: var(--sub-press); }
+.caption button.close:hover { background: #c42b1c; color: #fff; } .caption button.close:active { background: #b22a1b; color: #fff; }
+.caption button:focus-visible { outline-offset: -2px; border-radius: 0; }
+.caption svg { pointer-events: none; }
+html[data-welcome='1'] .statusbar { visibility: hidden; }

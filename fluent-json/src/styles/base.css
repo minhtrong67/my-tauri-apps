@@ -61,6 +61,27 @@ html[data-native='1'] { --app-bg: transparent; }
 html:not([data-native='1']) { --layer: #f9f9f9; }
 html:not([data-native='1'])[data-theme='dark'] { --layer: #272727; }
 
+/* Every effect also tints the app base (nav rail, tab strip, window edge), so the whole window changes, not just the content card. */
+:root { --base-tint: transparent; }
+html[data-native='1'] #app { background: var(--base-tint); }
+html[data-native='1'][data-material='mica-alt'] { --base-tint: rgba(0, 0, 0, .06); --flyout: rgba(252, 252, 252, .97); --dialog: rgba(252, 252, 252, .98); --r-over: 10px; }
+html[data-native='1'][data-material='mica-alt'][data-theme='dark'] { --base-tint: rgba(0, 0, 0, .22); --flyout: rgba(46, 46, 46, .98); --dialog: rgba(44, 44, 44, .99); }
+html[data-native='1'][data-material='acrylic'] { --base-tint: color-mix(in srgb, var(--accent) 8%, transparent); --ctl: rgba(255, 255, 255, .5); --flyout: rgba(250, 250, 250, .72); --dialog: rgba(250, 250, 250, .78); }
+html[data-native='1'][data-material='acrylic'][data-theme='dark'] { --base-tint: color-mix(in srgb, var(--accent) 10%, transparent); --ctl: rgba(255, 255, 255, .07); --flyout: rgba(40, 40, 40, .74); --dialog: rgba(36, 36, 36, .8); }
+html[data-native='1'][data-material='acrylic'] :is(.menu, .dialog, .palette, .snackbar) { backdrop-filter: blur(18px) saturate(1.4); }
+html[data-native='1'][data-material='frosted'] { --base-tint: rgba(255, 255, 255, .3); --ctl: rgba(255, 255, 255, .6); }
+html[data-native='1'][data-material='frosted'][data-theme='dark'] { --base-tint: rgba(34, 36, 42, .34); --ctl: rgba(255, 255, 255, .08); }
+html[data-native='1'][data-material='liquid'] { --base-tint: radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%), radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); --ctl: rgba(255, 255, 255, .45); }
+html[data-native='1'][data-material='liquid'][data-theme='dark'] { --base-tint: radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%), radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%); --ctl: rgba(255, 255, 255, .08); }
+html[data-native='1'][data-material='liquid'] .caption button { border-radius: 0 0 0 0; }
+
+/* nav rail / tab strip character per effect */
+html[data-native='1'][data-material='acrylic'] .nav-inner { border-right: 1px solid rgba(255, 255, 255, .35); }
+html[data-native='1'][data-material='acrylic'][data-theme='dark'] .nav-inner { border-right: 1px solid rgba(255, 255, 255, .07); }
+html[data-native='1'][data-material='frosted'] .nav-inner { background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .1)); border-right: 1px solid rgba(255, 255, 255, .5); }
+html[data-native='1'][data-material='frosted'][data-theme='dark'] .nav-inner { background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)); border-right: 1px solid rgba(255, 255, 255, .09); }
+html[data-native='1'][data-material='mica-alt'] .nav-inner { box-shadow: inset -1px 0 0 rgba(0, 0, 0, .06); }
+
 /* mica: the baseline */
 
 /* mica alt */

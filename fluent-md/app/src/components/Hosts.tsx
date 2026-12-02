@@ -10,11 +10,13 @@ const ICONS: Record<ToastKind, FluentIcon> = { info: IcInfo, success: IcSuccess,
 function Toast({ item }: { item: ToastItem }) {
   const t = useT();
   const [out, setOut] = useState(false);
+  const timer = useRef(0);
   const I = ICONS[item.kind];
-  const dismiss = () => { setOut(true); setTimeout(() => toast.dismiss(item.id), 150); };
-  useEffect(() => { const id = setTimeout(dismiss, item.ms); return () => clearTimeout(id); /* eslint-disable-next-line */ }, [item.id]);
+  const dismiss = () => { clearTimeout(timer.current); setOut(true); setTimeout(() => toast.dismiss(item.id), 150); };
+  const arm = (ms: number) => { clearTimeout(timer.current); timer.current = window.setTimeout(dismiss, ms); };
+  useEffect(() => { arm(item.ms); return () => clearTimeout(timer.current); /* eslint-disable-next-line */ }, [item.id]);
   return (
-    <div className={cx('toast', item.kind, out && 'out')} role={item.kind === 'error' ? 'alert' : 'status'}>
+    <div className={cx('toast', item.kind, out && 'out')} role={item.kind === 'error' ? 'alert' : 'status'} onPointerEnter={() => clearTimeout(timer.current)} onPointerLeave={() => !out && arm(1500)}>
       <span className="ti"><I aria-hidden="true" /></span>
       <span className="tm">{item.msg}</span>
       {item.action && <button type="button" className="btn standard sm" onClick={() => { item.action!.run(); dismiss(); }}><span className="bl">{item.action.label}</span></button>}

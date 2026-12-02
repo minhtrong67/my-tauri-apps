@@ -58,6 +58,8 @@ export const api = {
   defaultFmSet: (enable: boolean) => call<void>('default_fm_set', { enable }),
   detectApps: async (custom: string[]) => (await call<{ known: AppInfo[]; exists: boolean[] }>('detect_apps', { custom })) ?? { known: [], exists: [] },
   pickExe: () => call<string | null>('pick_exe'),
+  setBackdrop: (kind: string, dark: boolean) => call<void>('set_backdrop', { kind, dark }),
+  pathsExist: async (paths: string[]) => (await call<boolean[]>('paths_exist', { paths })) ?? paths.map(() => true),
   fileDataUrl: (path: string) => call<string>('file_data_url', { path }),
   dirSizes: (paths: string[], slot: number, token: number) => call<void>('dir_sizes', { paths, slot, token }),
   runSystem: (kind: string) => call<void>('run_system', { kind }),

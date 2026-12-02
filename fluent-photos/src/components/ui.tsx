@@ -5,15 +5,13 @@ import { createStore } from "../lib/createStore";
 import { cx } from "../lib/utils";
 
 /* ---------- Tooltip (one shared host, see Overlays.tsx) ---------- */
-/** `off` is switched on by the photo viewer: no tooltip may ever appear over a picture. */
-export const tipStore = createStore<{ tip: { label: string; kbd?: string; rect: DOMRect; side: "top" | "bottom" | "left" | "right" } | null; off: boolean }>({ tip: null, off: false });
+export const tipStore = createStore<{ tip: { label: string; kbd?: string; rect: DOMRect; side: "top" | "bottom" | "left" | "right" } | null }>({ tip: null });
 
 export function Tip({ label, kbd, side = "bottom", children, disabled }: { label: string; kbd?: string; side?: "top" | "bottom" | "left" | "right"; children: ReactElement; disabled?: boolean }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   if (!isValidElement(children) || disabled) return children;
   const show = (el: HTMLElement, delay: number) => {
     clearTimeout(timer.current);
-    if (tipStore.get().off) return;
     timer.current = setTimeout(() => tipStore.set({ tip: { label, kbd, side, rect: el.getBoundingClientRect() } }), delay);
   };
   const hide = () => { clearTimeout(timer.current); tipStore.set({ tip: null }); };

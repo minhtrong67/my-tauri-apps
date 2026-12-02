@@ -15,7 +15,7 @@ A **Fluent Design** editor and viewer for Markdown. Write on the left, read the 
 - [ ] Your next great README
 
 > [!TIP]
-> Press \`Ctrl+,\` to open **Settings** and pick an accent colour, a window material (Mica, Acrylic or Mica Alt), font and text size.
+> Press \`Ctrl+,\` to open **Settings** and pick a theme, an accent color, a window effect and the text size.
 
 ## Code
 
@@ -52,7 +52,7 @@ Trình soạn thảo và xem Markdown theo phong cách **Fluent Design** của M
 - [ ] README tuyệt vời tiếp theo của bạn
 
 > [!TIP]
-> Nhấn \`Ctrl+,\` để mở **Cài đặt** và chọn màu nhấn, chất liệu cửa sổ (Mica, Acrylic hoặc Mica Alt), font chữ và cỡ chữ.
+> Nhấn \`Ctrl+,\` để mở **Cài đặt** và chọn chế độ màu, màu nhấn, hiệu ứng cửa sổ và cỡ chữ.
 
 ## Mã nguồn
 

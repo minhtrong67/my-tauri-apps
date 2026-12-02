@@ -8,6 +8,7 @@ import { cx } from '../lib/utils';
 import { showOverlay, openMenu, toast } from '../lib/ui';
 import { sc, newBlank } from '../lib/commands';
 import { api } from '../lib/tauri';
+import { useSettings } from '../lib/settings';
 import { IconBtn, Btn } from './base';
 
 export function Drawer() {
@@ -34,7 +35,7 @@ const editorMenu = (e: React.MouseEvent, t: ReturnType<typeof useT>) => {
   openMenu({ x: e.clientX, y: e.clientY }, [
     { label: t('cut'), icon: IcCut, shortcut: 'Ctrl+X', run: exec('cut') },
     { label: t('copy'), icon: IcCopy, shortcut: 'Ctrl+C', run: exec('copy') },
-    { label: t('paste'), icon: IcPaste, shortcut: 'Ctrl+V', run: async () => { try { C.insertText(await navigator.clipboard.readText()); } catch { toast.info(t('paste_fail'), { ms: 1800 }); } } },
+    { label: t('paste'), icon: IcPaste, shortcut: 'Ctrl+V', run: async () => { try { C.insertText(await navigator.clipboard.readText()); } catch { toast.info(t('paste_fail')); } } },
     { label: t('select_all'), icon: IcSelectAll, shortcut: 'Ctrl+A', run: exec('selectAll') },
     { sep: true },
     { label: t('c_bold'), icon: IcBold, shortcut: 'Ctrl+B', run: () => C.runCmd('bold') },
@@ -91,8 +92,9 @@ export function Splitter() {
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
     const work = e.currentTarget.parentElement!, box = work.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => C.setSplit((ev.clientX - box.left) / box.width);
-    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); document.body.classList.remove('resizing'); };
+    let last = useSettings.getState().split;
+    const move = (ev: PointerEvent) => { last = C.dragSplit((ev.clientX - box.left) / box.width); };
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); document.body.classList.remove('resizing'); C.setSplit(last); };
     document.body.classList.add('resizing');
     addEventListener('pointermove', move); addEventListener('pointerup', up);
   };

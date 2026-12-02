@@ -1,156 +1,139 @@
 <div align="center">
 
-<img src="assets/app-icon.svg" width="120" alt="Fluent MD icon">
+<img src="assets/app-icon.svg" width="112" alt="Fluent MD">
 
 # Fluent MD
 
-**Write, preview and polish Markdown the Windows 11 way.**
+**A fast, native-feeling Markdown editor and viewer for Windows.**
 
-A fast, friendly desktop editor and viewer for Markdown in Microsoft Fluent Design, with Mica, Acrylic and Mica Alt window materials. Built with Tauri 2, React and TypeScript.
+Fluent Design interface, live preview, and five window effects: Mica, Mica Alt, Acrylic, Frosted Glass and Liquid Glass.
 
 [![Version](https://img.shields.io/badge/version-1.0.0-0078D4)](package.json)
-[![Platform](https://img.shields.io/badge/platform-Windows-0078D4)](#installation)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)](#install)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB)](https://tauri.app)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2E7D32)](LICENSE)
 
-[English](README.md) · [Tiếng Việt](README.vi.md)
-
 </div>
 
-## Introduction
+## Overview
 
-Fluent MD is a desktop app to read, write and live-preview Markdown files. It pairs a CodeMirror 6 editor with a block-by-block live preview, so long documents stay smooth, and wraps them in a native-feeling Windows 11 interface: tabs in the title bar, a command bar, Segoe UI Variable, Fluent System Icons and a settings page made of Fluent setting cards.
-
-It is part of the [my-tauri-apps](https://github.com/minhtrong67/my-tauri-apps) collection and works fully offline: your files never leave your computer.
-
-## Screenshots
-
-| | |
-| :---: | :---: |
-| ![Split view with outline, toolbar and live preview](screenshots/image01.png) | ![Dark theme with the find bar](screenshots/image02.png) |
-| **Split view** · tabs in the title bar, outline, live preview | **Dark theme** · purple accent, find with highlights |
-| ![Settings with window material, accent colours, fonts and text size](screenshots/image03.png) | ![Vietnamese interface with the command palette](screenshots/image04.png) |
-| **Settings** · Mica, Mica Alt, Acrylic and 18 accent colours | **Tiếng Việt** · fully translated, with the command palette |
-
-> The screenshots come from the web build, so they use solid colours. In the desktop app on Windows the backdrop shows through the title bar and panels.
-
-## Window materials: Mica, Acrylic, Mica Alt
-
-Open **Settings** (`Ctrl+,`) and choose **Window material**. The default is **Mica**.
-
-| Material | Look | Needs |
-| --- | --- | --- |
-| **Mica** (default) | Subtle, tinted by your wallpaper | Windows 11 |
-| **Mica Alt** | Stronger tint, made for apps with tabs | Windows 11 22H2 or later |
-| **Acrylic** | Translucent and blurred | Windows 10 or 11 |
-
-The window is transparent and Windows paints the material behind the app; the interface then uses Fluent layer colours on top, in light and dark. If a material is not available on your system, the app falls back to Mica, then to solid colours, and Settings tells you which one is active.
+Fluent MD pairs a CodeMirror 6 editor with a block-by-block live preview, so long documents stay smooth. The interface follows Microsoft Fluent Design: tabs in the title bar, a command bar, Fluent System Icons and settings made of Fluent cards. It uses the font and accent color of your device, supports English and Vietnamese, and works fully offline. Your files never leave your computer.
 
 ## Features
 
-**Writing**
-- Three layouts: Edit, Split and Preview, with synchronized scrolling and a draggable divider (double-click to reset).
-- Formatting toolbar and shortcuts for headings, bold, italic, strikethrough, code, links, images, lists, task lists, quotes, tables and rules.
-- Paste or drop an image: it is saved to an `assets` folder beside your file and linked for you. Paste a URL over selected text to make a link.
+**Write**
+- Edit, Split and Preview layouts with synchronized scrolling and a draggable divider.
+- Formatting toolbar and shortcuts for headings, emphasis, code, links, images, lists, task lists, quotes, tables and rules.
+- Paste or drop an image: it is saved to an `assets` folder next to your file and linked for you.
 - Templates (README, API reference, changelog, meeting notes), shields.io badges and a generated table of contents.
-- Find and replace with case, regular expression and match counter, in both the editor and the preview.
-- Right-click menu in the editor, command palette (`Ctrl+Shift+P`) and a full set of shortcuts (`F1`).
+- Find and replace with case, regular expression and match counter.
+- Command palette (`Ctrl+Shift+P`) and a full shortcut list (`F1`).
 
-**Reading**
-- GitHub-style rendering: tables, task lists, front matter, alerts (`> [!NOTE]`), syntax-highlighted code with a copy button.
-- Click a checkbox in the preview to tick or untick the task in your Markdown.
-- Outline pane that follows your position, local images, relative links to other `.md` files.
-- Export to a standalone HTML file, or print to PDF.
+**Read**
+- GitHub-style rendering: tables, task lists, front matter, alerts (`> [!NOTE]`) and highlighted code with a copy button.
+- Tick a task in the preview and the Markdown source updates.
+- Outline that follows your position, local images and links between `.md` files.
+- Export to standalone HTML or print to PDF.
 
-**Tabs, safety and workflow**
-- Tabs live in the title bar: drag to reorder, middle-click to close, right-click for Close others, Close all, Copy path and Reveal.
-- Save all (`Ctrl+Alt+S`), autosave, session restore (tabs and unsaved drafts) and a prompt when a file changes on disk.
-- Drag and drop to open files, `.md` file association and single-instance handling.
-- Atomic saves, line-ending detection (LF or CRLF) and a warning for files that are not valid UTF-8.
-- Focus mode (`F11`, leave with `F11` or `Esc`).
+**Work safely**
+- Tabs you can reorder, with Close others, Close all, Copy path and Show in folder.
+- Autosave, session restore, atomic saves and a prompt when a file changes on disk.
+- `.md` file association, drag and drop, and a single running instance.
+- LF or CRLF detection, and a warning for files that are not valid UTF-8.
+- Focus mode (`F11`).
 
-**Personalization** (Settings, `Ctrl+,`)
-- Mode: system, light or dark.
-- The Windows 11 accent palette (18 colours) or any custom hex colour.
-- Fonts: Segoe UI Variable (default), Segoe UI, Inter, Roboto, Be Vietnam Pro and Arial.
-- Text size, zoom, language (English, Tiếng Việt or automatic).
-- Window on startup: remember the last size, or always open maximized.
-- Default save folder, autosave, restore session, word wrap, line numbers, spell check.
+## Personalization
 
-## Installation
+Open **Settings** with `Ctrl+,`.
 
-### Build the installer
+| Setting | Options |
+| --- | --- |
+| Theme | System, Light, Dark |
+| Accent color | **Auto** (follows your system accent, on by default), or 12 presets and any custom hex color |
+| Window effect | Mica, Mica Alt, Acrylic, Frosted Glass, Liquid Glass |
+| Text | Size (small, medium, large) and zoom (60 to 220%) |
+| Language | English, Tiếng Việt, System |
+| Window on launch | Remember the last size, or always open maximized |
+| Files and editor | Default folder, autosave, restore session, word wrap, line numbers, synchronized scrolling, spell check |
 
-Fluent MD ships as source. Follow [Development](#development) and [Build](#build) to create the Windows installer (`Fluent MD_1.0.0_x64-setup.exe`). It installs for the current user and does not need administrator rights.
+The app always uses your system font (Segoe UI Variable on Windows 11).
 
-Requires Windows 10 or 11 (64-bit) with Microsoft Edge WebView2, which is already present on current Windows versions.
+### Window effects
+
+The window is transparent and Windows paints the backdrop; the interface then restyles itself to match, so each effect has its own character.
+
+| Effect | Look | Requires |
+| --- | --- | --- |
+| **Mica** (default) | Flat and calm, tinted by your wallpaper | Windows 11 |
+| **Mica Alt** | Stronger tint, raised content layer with rounded top corners | Windows 11 22H2+ |
+| **Acrylic** | See-through, blurred backdrop, bright hairline edges, fine grain | Windows 10 or 11 |
+| **Frosted Glass** | Milky haze with soft floating panels | Windows 10 or 11 |
+| **Liquid Glass** | Clear glossy glass, rim light, capsule controls, springy presses | Windows 10 or 11 |
+
+If an effect is not available, the app falls back to the closest one (Mica, then solid colors), and Settings tells you which is active. Acrylic, Frosted Glass and Liquid Glass use the Windows acrylic backdrop, which can feel less smooth while dragging or resizing the window on some systems. Mica and Mica Alt do not have this limitation.
+
+## Install
+
+Fluent MD is distributed as source. Build the installer (`Fluent MD_1.0.0_x64-setup.exe`) by following [Build](#build). It installs for the current user and does not need administrator rights.
+
+Requires 64-bit Windows 10 or 11 with Microsoft Edge WebView2 (included with current Windows).
+
+## Development
+
+Requirements: [Node.js](https://nodejs.org) 20+, [pnpm](https://pnpm.io), [Rust](https://rustup.rs) (stable) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+
+```bash
+pnpm install     # install dependencies
+pnpm dev         # run the desktop app with hot reload
+pnpm web:dev     # run the UI alone in a browser (no window effects)
+```
+
+## Build
+
+```bash
+pnpm build       # type-check, bundle the UI and create the installer
+```
+
+The installer is written to `target/release/bundle/nsis/` in the Cargo workspace root (or `src-tauri/target/release/bundle/nsis/` when the project is built on its own).
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm web:build` | Type-check and build the UI into `dist/` |
+| `node tools/icons/make-icons.mjs` | Regenerate the app icon, uninstall icon and installer images (needs `sharp` and Python Pillow) |
+
+### Icons
+
+All icons are generated from `assets/app-icon.svg` and `assets/uninstall-icon.svg`. `icon.ico` and `uninstall.ico` contain 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 px images (small sizes use a simplified mark), covering the taskbar, title bar, file lists and large icon views at every display scale. The installer uses a 164×314 sidebar and a 150×57 header image.
 
 ## Tech stack
 
 | Area | Technology |
 | --- | --- |
-| Shell | [Tauri 2](https://tauri.app) (Rust), window effects through `set_effects` |
-| UI | React 19, TypeScript, Vite, Tailwind CSS 4 |
-| Design | Microsoft Fluent 2 / WinUI tokens, Windows 11 accent palette |
-| Icons | [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) |
+| Shell | [Tauri 2](https://tauri.app) (Rust) |
+| UI | React 19, TypeScript, Vite, Tailwind CSS 4, Zustand |
 | Editor | CodeMirror 6 |
 | Markdown | marked, DOMPurify, highlight.js |
-| State | Zustand |
-| Fonts | Segoe UI Variable from Windows; bundled Roboto, Inter and Be Vietnam Pro (latin, latin-ext, vietnamese) |
-
-## Development
-
-Requirements: [Node.js](https://nodejs.org) 20 or newer, [pnpm](https://pnpm.io), [Rust](https://rustup.rs) (stable) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
-
-```bash
-pnpm install   # install dependencies
-pnpm dev       # start the desktop app with hot reload
-```
-
-You can also work on the interface alone in a browser with `pnpm web:dev` (file dialogs fall back to the browser, and window materials are not applied).
-
-## Build
-
-```bash
-pnpm build     # type-check, bundle the UI and create the installer
-```
-
-The installer is written to `target/release/bundle/nsis/` in the Cargo workspace root (or `src-tauri/target/...` when used on its own).
-
-Handy scripts:
-
-| Command | What it does |
-| --- | --- |
-| `pnpm web:build` | Type-check and build only the UI into `dist/` |
-| `node tools/fonts/make-fonts.mjs` | Rebuild the trimmed font subsets |
-| `node tools/icons/make-icons.mjs` | Regenerate the app icon, uninstall icon and installer images (needs `sharp` and Python Pillow) |
+| Design | Microsoft Fluent 2 tokens, [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) |
 
 ## Project structure
 
 ```text
 fluent-md/
-├── app/                    Desktop UI (Vite root)
-│   ├── index.html
-│   ├── public/             Favicon and icon
+├── app/                 Desktop UI (Vite root)
 │   └── src/
-│       ├── main.tsx, App.tsx
-│       ├── components/     Chrome (title bar, tabs, command bar), Workspace, Sheets, Hosts, base widgets
-│       ├── lib/            controller, editor, markdown, theme, material, i18n, settings, tauri bridge
-│       ├── styles/         app.css (Fluent tokens), markdown.css, fonts.css
-│       └── assets/fonts/   Bundled font subsets
-├── src-tauri/              Rust backend (set_window_effect), tauri.conf.json, capabilities, icons
-├── screenshots/            image01 to image04
-├── assets/                 App icon sources and favicon
-├── tools/                  Generators for fonts and icons
-├── package.json
-└── LICENSE
+│       ├── components/  Title bar and tabs, workspace, settings, dialogs, base widgets
+│       ├── lib/         Controller, editor, markdown, theme, appearance, i18n, settings, Tauri bridge
+│       └── styles/      app.css (Fluent tokens and window effects), markdown.css
+├── src-tauri/           Rust backend, Tauri config, capabilities, icons
+├── assets/              Icon sources (SVG)
+├── tools/icons/         Icon generator
+└── package.json
 ```
 
-## Author
+## Credits
 
-Made by **minhtrong67** with **Claude** as AI support.
+Designed and developed by **minhtrong67**, with **Claude Sonnet 5.5** (Anthropic) as AI assistant.
 
 ## License
 
-Fluent MD is public and open source under the [MIT License](LICENSE).
-Project home: <https://github.com/minhtrong67/my-tauri-apps>
+Released under the [MIT License](LICENSE). Project home: <https://github.com/minhtrong67/my-tauri-apps>

@@ -9,7 +9,7 @@ import { api, isTauri, reveal, src } from "../lib/tauri";
 import { copyImage, copyText, deleteFiles, findEntry, goGallery, isFav, openEditor, printImage, renameDialog, rotateFile, setWallpaper, toggleFav } from "../lib/actions";
 import type { ExifInfo } from "../lib/types";
 import { baseName, clamp, cx, dirName, fmtSize, isEditable, shuffle } from "../lib/utils";
-import { IconBtn, Spinner, Segmented, SliderRow, Switch, Tip, Btn, tipStore } from "../components/ui";
+import { IconBtn, Spinner, Segmented, SliderRow, Switch, Tip, Btn } from "../components/ui";
 import { Modal } from "../components/Overlays";
 import { pickAlbum } from "./Gallery";
 
@@ -97,8 +97,6 @@ export function Viewer() {
   useEffect(() => { if (playing && tick) { const list = order.current ?? ctx; const i = list.indexOf(current); go(i + 1, 1); } }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!playing) order.current = null; }, [playing]);
 
-  /* No tooltip may ever appear over a picture, and nothing in the viewer floats above it. */
-  useEffect(() => { tipStore.set({ off: true, tip: null }); return () => tipStore.set({ off: false }); }, []);
   useEffect(() => { app.set({ viewerFull: full }); return () => app.set({ viewerFull: false }); }, [full]);
 
   /* ---- full screen: the pointer hides itself after a moment (the toolbars are gone, only the picture stays) ---- */
@@ -244,9 +242,11 @@ export function Viewer() {
             <div className="truncate font-semibold leading-5">{baseName(current)}</div>
             <div className="text-xs text-on-surface-variant truncate">{tt("view.of", { a: idx + 1, b: ctx.length })}{nat ? ` · ${nat.w} × ${nat.h}` : ""}{entry ? ` · ${fmtSize(entry.size)}` : ""}</div>
           </div>
-          <button type="button" aria-label={tt(fav ? "fav.remove" : "fav.add")} aria-pressed={fav} onClick={() => toggleFav(current)} className={cx("btn btn-icon", fav && "on")}>
-            <Heart size={18} strokeWidth={1.75} fill={fav ? "currentColor" : "none"} className={fav ? "text-[#e74856]" : ""} />
-          </button>
+          <Tip label={tt(fav ? "fav.remove" : "fav.add")} kbd="H">
+            <button type="button" aria-pressed={fav} onClick={() => toggleFav(current)} className={cx("btn btn-icon", fav && "on")}>
+              <Heart size={18} strokeWidth={1.75} fill={fav ? "currentColor" : "none"} className={fav ? "text-[#e74856]" : ""} />
+            </button>
+          </Tip>
           <span className="hidden sm:contents">
             <IconBtn icon={RotateCcw} label={tt("act.rotateLeft")} kbd="Shift+R" onClick={() => rotateFile(current, 270)} />
             <IconBtn icon={RotateCw} label={tt("act.rotateRight")} kbd="R" onClick={() => rotateFile(current, 90)} />

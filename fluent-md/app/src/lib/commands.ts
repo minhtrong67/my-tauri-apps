@@ -23,7 +23,7 @@ export function cycleTab(dir: 1 | -1) {
 export const closeActive = () => { const id = useApp.getState().activeId; if (id !== null) C.closeDoc(id); };
 export const toggleNav = () => C.setNav(!useApp.getState().nav);
 export const newBlank = () => { C.newDoc(); };
-export const copyPath = async () => { const p = C.activePath(); if (p && (await api.copy(p))) toast.success(t('copied'), { ms: 1600 }); };
+export const copyPath = async () => { const p = C.activePath(); if (p && (await api.copy(p))) toast.success(t('copied')); };
 
 export const COMMANDS: Command[] = [
   { id: 'new', label: 'new', icon: IcNew, shortcut: 'Ctrl+N', run: newBlank },

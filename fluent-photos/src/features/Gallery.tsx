@@ -1,4 +1,5 @@
 import { resolveLang } from "../lib/i18n";
+import { ScrollTimeline, type TimelineMark } from "./ScrollTimeline";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle, ArrowLeft, Check, CheckSquare, Copy, FolderInput, FolderOpen, FolderPlus, Heart, Images, Layers, Library, ListChecks, Pencil, RefreshCw, Search, Trash2, X, ImagePlus,
@@ -65,6 +66,17 @@ const Tile = memo(function Tile({ e, size, sel, fav, onClick, onCtx, onToggle, o
 /* ---------------- date grouping ---------------- */
 const monthFmt = new Map<string, Intl.DateTimeFormat>();
 const labelCache = new Map<string, string>();
+/** "November 2026" in the app language (cached). */
+function monthYear(d: Date, lang: string): string {
+  const key = `${lang}|${d.getFullYear()}-${d.getMonth()}`;
+  let l = labelCache.get(key);
+  if (!l) {
+    let f = monthFmt.get(lang);
+    if (!f) { f = new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-US", { month: "long", year: "numeric" }); monthFmt.set(lang, f); }
+    l = f.format(d); labelCache.set(key, l);
+  }
+  return l;
+}
 /** Day-group heading for a timestamp. Cheap on purpose: it runs once per picture whenever the list is regrouped. */
 function groupLabel(ms: number, lang: string, today: number, now: Date): string {
   const d = new Date(ms);
@@ -74,14 +86,7 @@ function groupLabel(ms: number, lang: string, today: number, now: Date): string 
   if (diff === 1) return t("date.yesterday");
   if (diff < 7) return t("date.week");
   if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) return t("date.month");
-  const key = `${lang}|${d.getFullYear()}-${d.getMonth()}`;
-  let l = labelCache.get(key);
-  if (!l) {
-    let f = monthFmt.get(lang);
-    if (!f) { f = new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-US", { month: "long", year: "numeric" }); monthFmt.set(lang, f); }
-    l = f.format(d); labelCache.set(key, l);
-  }
-  return l;
+  return monthYear(d, lang);
 }
 
 type Row = { kind: "head"; label: string; count: number; key: string } | { kind: "row"; items: Entry[]; key: string; start: number };
@@ -197,6 +202,23 @@ export function Gallery() {
     }
     return out;
   }, [rows, offsets, top, height, rowH]);
+
+  /* month ticks for the scroll bar: where each month (and year) starts, in pixels from the top */
+  const marks = useMemo<TimelineMark[]>(() => {
+    if (!sort.startsWith("date")) return [];
+    const out: TimelineMark[] = [];
+    let last = -1, lastYear = -1;
+    rows.forEach((r, ri) => {
+      if (r.kind !== "row") return;
+      const d = new Date(r.items[0].mtime), key = d.getFullYear() * 12 + d.getMonth();
+      if (key === last) return;
+      last = key;
+      const y = d.getFullYear();
+      out.push({ y: ri === 0 ? 0 : offsets.o[ri], label: monthYear(d, lang), year: y !== lastYear ? String(y) : null });
+      lastYear = y;
+    });
+    return out;
+  }, [rows, offsets, sort, lang]);
 
   /* coming back from the viewer: keep the scroll position, and bring the last viewed picture into view */
   const view = useApp((s) => s.view), current = useApp((s) => s.current);
@@ -341,7 +363,8 @@ export function Gallery() {
       </header>
 
       {/* body */}
-      <div ref={scroller} onScroll={(e) => setTop(e.currentTarget.scrollTop)} className={cx("flex-1 min-h-0 overflow-y-auto relative", selecting && "selecting")} style={{ scrollbarGutter: "stable" }}>
+      <div className="relative flex-1 min-h-0">
+      <div ref={scroller} onScroll={(e) => setTop(e.currentTarget.scrollTop)} className={cx("absolute inset-0 overflow-y-auto no-scrollbar", selecting && "selecting")}>
         {!loaded || (loading && !entries.length) ? (
           <div className="h-full grid place-items-center"><div className="flex flex-col items-center gap-3 text-on-surface-variant"><Spinner size={36} /><span className="text-sm font-medium">{tt("gal.scanning")}</span></div></div>
         ) : list.length === 0 ? (
@@ -368,8 +391,10 @@ export function Gallery() {
           </div>
         )}
         {top > 600 && (
-          <div className="sticky bottom-5 float-right mr-5 z-10 anim-pop"><IconBtn icon={ArrowLeft} label={tt("ui.scrollTop")} tone="tonal" className="!rotate-90 shadow-e3" onClick={scrollToTop} /></div>
+          <div className="sticky bottom-5 float-right mr-7 z-10 anim-pop"><IconBtn icon={ArrowLeft} label={tt("ui.scrollTop")} tone="tonal" className="!rotate-90 shadow-e3" onClick={scrollToTop} /></div>
         )}
+      </div>
+      <ScrollTimeline scroller={scroller} top={top} total={offsets.total} height={height} marks={marks} />
       </div>
     </div>
   );

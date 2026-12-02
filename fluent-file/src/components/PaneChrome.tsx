@@ -158,7 +158,7 @@ export function StatusBar({ id }: { id: PaneId }) {
       {count > 0 && <span className="truncate text-primary">{t('status.selected', { n: count.toLocaleString() })}{bytes ? ' · ' + fmtSize(bytes, true) : ''}</span>}
       <span className="flex-1" />
       {drive && <span className="mr-1 flex items-center gap-1.5 max-[900px]:hidden" title={drive.path}><HardDrive className="size-3.5" />{t('status.free', { free: fmtSize(drive.free, true) })}</span>}
-      {real && <>
+      {(real || path === RECYCLE) && <>
         <IconButton icon={List} label={t('view.details')} kbd="Ctrl+1" small on={L.view === 'details'} side="top" onClick={() => setLayout(path, { view: 'details' })} />
         <IconButton icon={LayoutGrid} label={t('view.medium')} kbd="Ctrl+2" small on={L.view !== 'details'} side="top" onClick={() => setLayout(path, { view: L.view === 'details' ? 'grid' : L.view })} />
       </>}

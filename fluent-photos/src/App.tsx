@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useState, type ReactNode, lazy, Suspense } from "react";
+import { Component, useRef, useCallback, useEffect, useState, type ReactNode, lazy, Suspense } from "react";
 import { Files, FolderHeart, Heart, Images, Settings as Gear, Image as ImageIcon, Upload, RefreshCw, PanelLeft } from "lucide-react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -63,15 +63,39 @@ async function canLeave() {
   return confirmDialog({ title: t("ed.discardTitle"), desc: t("ed.discardDesc"), confirm: t("ed.discard"), kind: "danger" });
 }
 
+const NAV_MIN = 184, NAV_MAX = 360, NAV_DEFAULT = 232;
+
 function Nav() {
   const tt = useT();
   const scope = useApp((s) => s.scope);
   const view = useApp((s) => s.view);
   const current = useApp((s) => s.current);
   const pref = useSettings((s) => s.navCompact);
+  const navWidth = useSettings((s) => s.navWidth);
+  const navRef = useRef<HTMLElement>(null);
   const [w, setW] = useState(window.innerWidth);
   useEffect(() => { const f = () => setW(window.innerWidth); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   const compact = pref || w < 960;
+  /* drag the right edge to resize the pane (double click resets it) */
+  const startResize = (e: React.PointerEvent) => {
+    const el = navRef.current;
+    if (compact || !el) return;
+    e.preventDefault();
+    const startX = e.clientX, startW = navWidth;
+    let width = startW;
+    el.style.transition = "none";
+    document.body.style.cursor = "col-resize";
+    const move = (ev: PointerEvent) => { width = Math.min(NAV_MAX, Math.max(NAV_MIN, startW + ev.clientX - startX)); el.style.width = `${width}px`; };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      el.style.transition = "";
+      document.body.style.cursor = "";
+      setSetting("navWidth", Math.round(width));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
   const toggleNav = () => {
     const root = document.documentElement;
     root.dataset.navAnim = "1";
@@ -101,7 +125,7 @@ function Nav() {
   );
   return (
     <>
-      <nav data-nav className="hidden md:flex flex-col shrink-0 overflow-hidden pb-2 pt-1 gap-0.5 transition-[width] duration-200 ease-fluent" style={{ width: compact ? "var(--nav-w-compact)" : "var(--nav-w)", paddingInline: 3 }} aria-label="main">
+      <nav ref={navRef} data-nav className="relative hidden md:flex flex-col shrink-0 overflow-hidden pb-2 pt-1 gap-0.5 transition-[width] duration-200 ease-fluent" style={{ width: compact ? 48 : navWidth, paddingInline: 3 }} aria-label="main">
         <div className="flex items-center h-10 mb-1 gap-1 pl-[5px]">
           <Tip label={tt("nav.toggle")} side="right"><button onClick={toggleNav} aria-label={tt("nav.toggle")} disabled={w < 960} className="btn btn-icon shrink-0"><PanelLeft size={18} strokeWidth={1.75} /></button></Tip>
           <img src="/icon.svg" alt="" className={cx("size-5 ml-1 shrink-0 transition-opacity duration-150", compact && "opacity-0")} draggable={false} /><span className={cx("font-semibold truncate whitespace-nowrap transition-opacity duration-150", compact && "opacity-0")}>{tt("app")}</span>
@@ -109,6 +133,12 @@ function Nav() {
         <div className="flex flex-col gap-0.5">{items.map((it) => <Item key={it.id} it={it} row />)}</div>
         <div className="flex-1" />
         <div className="flex flex-col gap-0.5">{extra.map((it) => <Item key={it.id} it={it} row />)}</div>
+        {!compact && (
+          <div role="separator" aria-orientation="vertical" aria-label={tt("nav.resize")} aria-valuenow={navWidth} aria-valuemin={NAV_MIN} aria-valuemax={NAV_MAX} tabIndex={0}
+            onPointerDown={startResize} onDoubleClick={() => setSetting("navWidth", NAV_DEFAULT)}
+            onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setSetting("navWidth", Math.min(NAV_MAX, Math.max(NAV_MIN, navWidth + (e.key === "ArrowRight" ? 16 : -16)))); } }}
+            className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary/30 focus-visible:bg-primary/40 active:bg-primary/50 transition-colors" />
+        )}
       </nav>
       <nav className="md:hidden shrink-0 order-last flex justify-around items-stretch px-2 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] bg-layer border-t border-outline-variant" aria-label="main">
         {[...items.slice(0, 3), extra[1]].map((it) => <Item key={it.id} it={it} row={false} />)}

@@ -37,3 +37,9 @@ export function extsForKind(kind: Kind): string[] {
   const cats = KIND_CATS[kind];
   return cats ? cats.flatMap((c) => CATS[c as Cat].split(' ')) : [];
 }
+
+/* file types the quick look (Space) can show */
+export const IMG = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif']);
+export const VID = new Set(['mp4', 'webm', 'mkv', 'mov', 'm4v', 'ogv']); export const AUD = new Set(['mp3', 'wav', 'flac', 'ogg', 'm4a', 'aac', 'opus']);
+export const TXT = new Set(['txt', 'md', 'json', 'js', 'ts', 'tsx', 'jsx', 'css', 'html', 'xml', 'yml', 'yaml', 'toml', 'ini', 'log', 'csv', 'rs', 'py', 'sh', 'bat', 'sql', 'c', 'cpp', 'h', 'java', 'go', 'vue']);
+export const isPreviewable = (e: Entry) => { if (e.isDir) return false; const x = extOf(e.name); return IMG.has(x) || VID.has(x) || AUD.has(x) || x === 'pdf' || x === 'md' || TXT.has(x); };

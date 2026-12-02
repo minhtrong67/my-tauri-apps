@@ -26,6 +26,7 @@ export function mountWelcome(host: HTMLElement) {
 function paint() {
   const on = docs.isWelcome() && currentView() !== 'settings';
   views.classList.toggle('welcome-on', on);
+  document.documentElement.dataset.welcome = on ? '1' : '0';
   if (!on) { el.hidden = true; return; }
   const recent = docs.recent().slice(0, 6);
   el.innerHTML = `

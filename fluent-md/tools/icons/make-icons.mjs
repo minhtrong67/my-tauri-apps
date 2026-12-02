@@ -3,6 +3,7 @@
 import sharp from 'sharp';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -48,11 +49,10 @@ const uninstallSmall = svg(`
   <path d="${BIN}" transform="translate(50 50) scale(1.3) translate(-50 -52)" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`, DEFS);
 
 fs.writeFileSync(path.join(assets, 'app-icon.svg'), appFull);
-fs.writeFileSync(path.join(assets, 'favicon.svg'), appSmall);
 fs.writeFileSync(path.join(assets, 'uninstall-icon.svg'), uninstall);
 
 const png = (s, size) => sharp(Buffer.from(s), { density: 384 }).resize(size, size).png().toBuffer();
-const SMALL = new Set([16, 24, 32, 40, 48]);
+const SMALL = new Set([16, 20, 24, 30, 32, 40, 44, 48]);
 const pick = (full, small, size) => (SMALL.has(size) ? small : full);
 
 /** Writes a multi-size PNG-compressed .ico. */
@@ -67,11 +67,11 @@ async function ico(file, full, small, sizes) {
   fs.writeFileSync(file, Buffer.concat([head, ...dir, ...data]));
 }
 
-const SIZES = [16, 24, 32, 48, 64, 128, 256];
+// Sizes Windows asks for: 16/20/24/32 (taskbar and title bars at 100% to 200%), 40/48 (lists), 64/96 (large icons), 128/256 (extra large).
+const SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 await ico(path.join(out, 'icon.ico'), appFull, appSmall, SIZES);
 await ico(path.join(out, 'uninstall.ico'), uninstall, uninstallSmall, SIZES);
 for (const [name, size, s] of [['32x32.png', 32, appSmall], ['64x64.png', 64, appFull], ['128x128.png', 128, appFull], ['128x128@2x.png', 256, appFull], ['icon.png', 512, appFull]]) fs.writeFileSync(path.join(out, name), await png(s, size));
-fs.writeFileSync(path.join(assets, 'app-icon-1024.png'), await png(appFull, 1024));
 fs.writeFileSync(path.join(root, 'app/public/favicon.svg'), appSmall);
 fs.writeFileSync(path.join(root, 'app/public/icon.png'), await png(appFull, 256));
 for (const [n, s] of [['Square30x30Logo', 30], ['Square44x44Logo', 44], ['Square71x71Logo', 71], ['Square89x89Logo', 89], ['Square107x107Logo', 107], ['Square142x142Logo', 142], ['Square150x150Logo', 150], ['Square284x284Logo', 284], ['Square310x310Logo', 310], ['StoreLogo', 50]]) fs.writeFileSync(path.join(out, n + '.png'), await png(pick(appFull, appSmall, s), s));
@@ -84,6 +84,7 @@ const body = Buffer.concat(chunks), hd = Buffer.alloc(8); hd.write('icns', 0, 'a
 fs.writeFileSync(path.join(out, 'icon.icns'), Buffer.concat([hd, body]));
 
 // Installer artwork (NSIS): sidebar 164x314 and header 150x57, converted to BMP below.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fmd-icons-'));
 const inner = (s) => s.replace(/<defs>[\s\S]*?<\/defs>/, '').replace(/<\/?svg[^>]*>/g, '');
 const sidebar = `<svg xmlns="http://www.w3.org/2000/svg" width="164" height="314" viewBox="0 0 164 314"><defs>${DEFS}
   <linearGradient id="sb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf3ff"/><stop offset="1" stop-color="#c9defa"/></linearGradient></defs>
@@ -92,9 +93,9 @@ const sidebar = `<svg xmlns="http://www.w3.org/2000/svg" width="164" height="314
   <g transform="translate(22 52) scale(1.2)">${inner(appFull)}</g></svg>`;
 const header = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="57" viewBox="0 0 150 57"><defs>${DEFS}</defs>
   <rect width="150" height="57" fill="#f9f9f9"/><g transform="translate(100 8) scale(.42)">${inner(appFull)}</g></svg>`;
-fs.writeFileSync('/tmp/sidebar.png', await sharp(Buffer.from(sidebar), { density: 288 }).resize(164, 314).flatten({ background: '#eaf3ff' }).png().toBuffer());
-fs.writeFileSync('/tmp/header.png', await sharp(Buffer.from(header), { density: 288 }).resize(150, 57).flatten({ background: '#f9f9f9' }).png().toBuffer());
+fs.writeFileSync(`${tmp}/sidebar.png`, await sharp(Buffer.from(sidebar), { density: 288 }).resize(164, 314).flatten({ background: '#eaf3ff' }).png().toBuffer());
+fs.writeFileSync(`${tmp}/header.png`, await sharp(Buffer.from(header), { density: 288 }).resize(150, 57).flatten({ background: '#f9f9f9' }).png().toBuffer());
 execFileSync('python3', ['-c', `from PIL import Image
-for src,dst in (('/tmp/sidebar.png','${out}/installer-sidebar.bmp'),('/tmp/header.png','${out}/installer-header.bmp')):
+for src,dst in (('${tmp}/sidebar.png','${out}/installer-sidebar.bmp'),('${tmp}/header.png','${out}/installer-header.bmp')):
     Image.open(src).convert('RGB').save(dst,'BMP')`]);
 console.log('icons ready');

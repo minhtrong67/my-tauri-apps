@@ -5,7 +5,7 @@ import { api, appWindow, IS_TAURI, listen, onFileDrop } from '../lib/api';
 import { applyTheme, AUTO_SEED, onSystemSchemeChange, setSystemAccent } from '../lib/theme';
 import { useSettings } from '../store/settings';
 import { t } from '../lib/i18n';
-import { onFileOp, refresh, runPaste, toggleTreeRefresh, useExplorer, openNewWindow } from '../store/explorer';
+import { newTab, onFileOp, refresh, runPaste, toggleTreeRefresh, useExplorer, openNewWindow } from '../store/explorer';
 import { useUI, toast } from '../store/ui';
 import { isVirtual } from '../lib/paths';
 import { isNativeDragActive } from '../lib/nativeDrag';
@@ -68,7 +68,9 @@ export function useAppEffects() {
       if (seq !== fxSeq) return; // a newer choice is already queued
       try {
         await win.clearEffects();
-        await win.setEffects({ effects: pick.effects, state: EffectState.Active, ...(pick.color ? { color: pick.color } : {}) });
+        // Windows 11: the system backdrop (clean edges, rounded corners). Older Windows: the legacy effect with a tint colour.
+        try { await api.setBackdrop(windowFx === 'mica' ? 'mica' : 'acrylic', dark); }
+        catch { await win.setEffects({ effects: pick.effects, state: EffectState.Active, ...(pick.color ? { color: pick.color } : {}) }); }
         if (seq === fxSeq) root.dataset.fx = windowFx;
       } catch { if (seq === fxSeq) root.dataset.fx = 'none'; }
     });
@@ -113,6 +115,7 @@ export function useAppEffects() {
   useEffect(() => {
     const offs: (() => void)[] = [];
     void listen<{ done: number; total: number; name: string }>('fileop', onFileOp).then((u) => offs.push(u));
+    void listen<string | null>('open-path', (path) => { if (path) newTab(useExplorer.getState().activePane, path); }).then((u) => offs.push(u));
     void listen<{ id: PaneId; path: string }>('fs-changed', (p) => { void refresh(p.id); toggleTreeRefresh(p.path); }).then((u) => offs.push(u));
     void listen('tray-new-window', () => { void openNewWindow(useExplorer.getState().panes.a.path); }).then((u) => offs.push(u));
     return () => offs.forEach((u) => u());

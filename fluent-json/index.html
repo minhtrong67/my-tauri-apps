@@ -24,9 +24,11 @@
     <div id="app" data-nav="compact">
       <nav class="nav" id="nav" aria-label="Navigation"></nav>
 
-      <div class="tabbar">
+      <div class="tabbar" data-tauri-drag-region>
         <div class="tabs" id="tabs" role="tablist"></div>
         <button class="icon-btn sm" id="btn-newtab" data-i18n-title="tab.new"><i data-icon="plus"></i></button>
+        <div class="drag grow" data-tauri-drag-region></div>
+        <div class="caption" id="caption"></div>
       </div>
 
       <div class="stage">
