@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { FolderOpen, FolderPlus, LayoutGrid, List, Search, Trash2, X } from "lucide-react";
 import type { Item } from "../lib/api";
 import { Checkbox, useT } from "./ui";
@@ -17,7 +17,7 @@ interface Props {
   onOpen: (i: Item) => void;
 }
 
-export default function FolderSidebar({ items, setItems, dragging, icons, fallback, view, onView, activePath, onOpen }: Props) {
+function FolderSidebar({ items, setItems, dragging, icons, fallback, view, onView, activePath, onOpen }: Props) {
   const t = useT();
   const [q, setQ] = useState("");
   const shown = useMemo(() => {
@@ -44,7 +44,7 @@ export default function FolderSidebar({ items, setItems, dragging, icons, fallba
       <div className="flex items-center gap-2 px-3 py-2">
         <div className="relative flex-1">
           <Search size={14} className="absolute left-2.5 top-[9px] opacity-60" />
-          <input className="input !h-8 !pl-8" placeholder={t("searchFolders")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input !h-8 !pl-8" spellCheck={false} placeholder={t("searchFolders")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="seg !w-[68px] flex-none" style={{ "--n": 2, "--i": view === "list" ? 0 : 1 } as React.CSSProperties}>
           <span className="seg-thumb" />
@@ -90,9 +90,11 @@ export default function FolderSidebar({ items, setItems, dragging, icons, fallba
 
       {dragging && (
         <div className="absolute inset-0 grid place-items-center rounded-lg" style={{ background: "color-mix(in srgb, var(--accent) 22%, transparent)", border: "2px dashed var(--accent)" }}>
-          <FolderPlus size={40} />
+          <div className="flex flex-col items-center gap-2 font-medium"><FolderPlus size={40} />{t("dropHere")}</div>
         </div>
       )}
     </aside>
   );
 }
+
+export default memo(FolderSidebar);

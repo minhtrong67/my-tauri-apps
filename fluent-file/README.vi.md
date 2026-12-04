@@ -38,7 +38,7 @@ Fluent File giữ lại những gì bạn dùng hằng ngày trong File Explorer
 ### Duyệt tệp
 - **Thẻ, breadcrumb, cây thư mục và lịch sử**, thanh bên đổi được độ rộng, Truy cập nhanh sắp xếp được.
 - **Hai ngăn (`F9`)** với kéo thả giữa hai ngăn.
-- **Kiểu chi tiết, biểu tượng nhỏ, vừa, lớn**, nhóm, lọc theo loại, nhớ kiểu xem từng thư mục, tự vừa cột, dung lượng thư mục.
+- **Kiểu chi tiết, biểu tượng nhỏ, vừa, lớn**, nhóm, lọc theo loại, nhớ kiểu xem từng thư mục, tự vừa cột (kéo tiêu đề cột để đổi thứ tự, kéo mép cột để đổi độ rộng), dung lượng thư mục.
 - Ảnh thu nhỏ hiện **trọn vẹn bức ảnh**, biểu tượng thật cho `.exe` và `.lnk`, xem nhanh bằng Space cho ảnh, video, âm thanh, PDF, Markdown, JSON, bảng CSV / TSV, nội dung tệp nén, phông chữ, văn bản và code.
 - Danh sách **tự làm mới** khi tệp thay đổi.
 

@@ -310,3 +310,15 @@ kbd { font: inherit; font-size: .75rem; color: var(--on-surface-variant); }
 .f-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; border: 1px solid var(--stroke); background: radial-gradient(circle, var(--primary) 0 5px, var(--surface-container-high) 5.5px); box-shadow: var(--shadow-1); transition: background .1s linear; }
 .f-range:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--primary) 0 6px, var(--surface-container-high) 6.5px); }
 .f-range:active::-webkit-slider-thumb { background: radial-gradient(circle, var(--primary) 0 4px, var(--surface-container-high) 4.5px); }
+
+/* coloured navigation icons (sidebar, Quick access) */
+:root { --pc-home: #2F7DE1; --pc-desktop: #2D8CEB; --pc-documents: #5E7CE2; --pc-downloads: #2EA26A; --pc-pictures: #B04FD0; --pc-music: #F0604B; --pc-videos: #D6409F; --pc-thispc: #2D8CEB; --pc-drive: #6B7A90; --pc-recycle: #3AA05A; }
+:root[data-scheme="dark"] { --pc-home: #5AA6FF; --pc-desktop: #54B0FF; --pc-documents: #8FA6FF; --pc-downloads: #4FD08B; --pc-pictures: #D58AF0; --pc-music: #FF8A78; --pc-videos: #FF74C0; --pc-thispc: #54B0FF; --pc-drive: #9FB0C8; --pc-recycle: #62D184; }
+
+.ibtn:active, .cmd:active { transform: scale(.94); }
+.ibtn, .cmd { transition: transform .1s var(--ease-fast), background-color .1s linear, color .1s linear; }
+.tile-thumb img, .row-item img { transition: opacity .2s linear; }
+
+/* document previews are always opaque so text stays crisp on every window material */
+:root { --preview-bg: #FFFFFF; --preview-fg: #1A1A1A; }
+:root[data-scheme="dark"] { --preview-bg: #1E1E1E; --preview-fg: #E8E8E8; }

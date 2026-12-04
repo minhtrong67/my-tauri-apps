@@ -28,3 +28,11 @@ windows-sys = { version = "0.59", features = [
   "Win32_Storage_FileSystem",
   "Win32_UI_Shell",
 ] }
+
+# Smaller, faster release binary. (In a shared Cargo workspace, put this in the workspace root instead.)
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

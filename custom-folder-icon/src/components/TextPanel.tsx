@@ -1,16 +1,5 @@
 import type { Design, TextLayer } from "../lib/types";
-import { ColorField, Field, Group, Select, Slider, Toggle, useT } from "./ui";
-
-const FONTS = [
-  ["Segoe UI", '"Segoe UI", sans-serif'],
-  ["Arial", "Arial, sans-serif"],
-  ["Verdana", "Verdana, sans-serif"],
-  ["Georgia", "Georgia, serif"],
-  ["Times New Roman", '"Times New Roman", serif'],
-  ["Consolas", "Consolas, monospace"],
-  ["Impact", "Impact, sans-serif"],
-  ["Comic Sans MS", '"Comic Sans MS", cursive'],
-].map(([label, value]) => ({ label, value, style: { fontFamily: value } }));
+import { ColorField, Field, Group, Slider, Toggle, useT } from "./ui";
 
 export default function TextPanel({ design, onChange }: { design: Design; onChange: (d: Design) => void }) {
   const t = useT();
@@ -22,10 +11,7 @@ export default function TextPanel({ design, onChange }: { design: Design; onChan
       <Group>
         <Toggle label={t("showText")} checked={tx.enabled} onChange={(v) => up({ enabled: v })} />
         <Field label={t("textContent")}>
-          <textarea className="input" rows={3} maxLength={60} placeholder={t("textPlaceholder")} value={tx.value} onChange={(e) => up({ value: e.target.value, enabled: true })} />
-        </Field>
-        <Field label={t("font")}>
-          <Select value={tx.font} options={FONTS} onChange={(v) => up({ font: v })} />
+          <textarea className="input" spellCheck={false} rows={3} maxLength={60} placeholder={t("textPlaceholder")} value={tx.value} onChange={(e) => up({ value: e.target.value, enabled: true })} />
         </Field>
         <Toggle label={t("bold")} checked={tx.bold} onChange={(v) => up({ bold: v })} />
         <ColorField label={t("color")} value={tx.color} onChange={(v) => up({ color: v })} />

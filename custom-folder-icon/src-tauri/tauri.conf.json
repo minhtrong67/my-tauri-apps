@@ -14,17 +14,12 @@
       {
         "label": "main",
         "title": "Custom Folder Icon",
-        "width": 1360,
-        "height": 820,
-        "minWidth": 1240,
-        "minHeight": 700,
+        "width": 1280,
+        "height": 780,
+        "minWidth": 960,
+        "minHeight": 600,
         "center": true,
         "transparent": true,
-        "windowEffects": {
-          "effects": [
-            "mica"
-          ]
-        },
         "visible": false
       }
     ],
@@ -37,7 +32,7 @@
     "targets": [
       "nsis"
     ],
-    "shortDescription": "Change folder icons and colors on Windows 11 and 10",
+    "shortDescription": "Change folder icons and colors on Windows 10 and 11",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -49,6 +44,9 @@
         "installerIcon": "icons/icon.ico",
         "installMode": "currentUser"
       }
-    }
+    },
+    "longDescription": "Change folder icons and colors on Windows 10 and 11 with a Fluent Design app. Icons use the native desktop.ini and persist after a restart.",
+    "publisher": "minhtrong67",
+    "category": "Utility"
   }
 }

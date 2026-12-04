@@ -7,10 +7,10 @@ import { Checkbox, useT } from "./ui";
 
 const LABEL: Record<Aspect, Key> = { style: "aspStyle", color: "aspColor", pattern: "aspPattern", icon: "aspIcon", text: "aspText" };
 
-interface Props { count: number; disabled: boolean; scope: Aspect[]; onScope: (s: Aspect[]) => void; onApply: () => void }
+interface Props { count: number; busy: boolean; disabled: boolean; scope: Aspect[]; onScope: (s: Aspect[]) => void; onApply: () => void }
 
 /** Split button: Apply + a menu to choose which parts of the design are applied. */
-export default function ApplyButton({ count, disabled, scope, onScope, onApply }: Props) {
+export default function ApplyButton({ count, busy, disabled, scope, onScope, onApply }: Props) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ left: 0, top: 0 });
@@ -36,8 +36,10 @@ export default function ApplyButton({ count, disabled, scope, onScope, onApply }
   return (
     <>
       <div ref={root} className="split">
-        <button className="btn btn-accent split-main" disabled={disabled} onClick={onApply}>
-          <Wand2 size={16} />{t("apply")}{count > 1 ? ` (${count})` : ""}
+        <button className="btn btn-accent split-main" disabled={disabled} onClick={onApply} data-tip={t("apply")}>
+          {busy ? <span className="spinner" /> : <Wand2 size={16} />}
+          <span className="btn-label">{t("apply")}</span>
+          {count > 1 && <span className="tabular-nums">({count})</span>}
         </button>
         <button className="btn btn-accent split-arrow" data-tip={t("applyOptions")} onClick={toggleMenu} data-open={open}>
           {partial && <span className="text-[11px] font-semibold tabular-nums">{scope.length}/{ASPECTS.length}</span>}

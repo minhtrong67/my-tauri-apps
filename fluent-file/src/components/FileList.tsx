@@ -13,7 +13,7 @@ import { useT } from '../lib/i18n';
 import type { Entry, PaneId, TagId } from '../lib/types';
 import { FileIcon, Thumb } from './FileIcon';
 import { beginDrag, isDragging } from '../lib/dnd';
-import { backgroundMenuItems, columnMenuItems, itemMenuItems, COL_ORDER, TAGS } from '../lib/menus';
+import { backgroundMenuItems, columnMenuItems, itemMenuItems, TAGS } from '../lib/menus';
 import { parentOf, pk, isVirtual, RECYCLE } from '../lib/paths';
 import { EmptyState } from './EmptyState';
 
@@ -132,7 +132,7 @@ export function FileList({ id }: { id: PaneId }) {
 
   // the Recycle Bin always shows where an item came from, when it was deleted and its size
   const bin = path === RECYCLE;
-  const cols = useMemo(() => (bin ? (['type', 'modified', 'size'] as ColId[]) : COL_ORDER.filter((c) => S.cols.includes(c))), [S.cols, bin]);
+  const cols = useMemo(() => (bin ? (['type', 'modified', 'size'] as ColId[]) : S.colOrder.filter((c) => S.cols.includes(c))), [S.cols, S.colOrder, bin]);
   const [fitW, setFitW] = useState<Partial<Record<ColId, number>>>({});
   /** column width in 100%-text units: the fitted width when "always auto fit" is on, otherwise the saved/dragged one */
   const cw = (c: ColId) => (S.autoFitCols ? fitW[c] : undefined) ?? S.colW[c];
@@ -317,6 +317,37 @@ export function FileList({ id }: { id: PaneId }) {
     const same = L.sortKey === k;
     setLayout(path, { sortKey: k as never, sortDir: same && L.sortDir === 'asc' ? 'desc' : 'asc' });
   };
+  /** drag a column header sideways to move the column (Name stays first, like in Explorer); a plain click still sorts */
+  const [colDrag, setColDrag] = useState<{ col: ColId; over: ColId; x: number; y: number } | null>(null);
+  const justDragged = useRef(false);
+  const dragCol = (ev: React.PointerEvent, cid: ColId) => {
+    if (ev.button !== 0 || bin || (ev.target as HTMLElement).closest('i')) return; // not the Recycle Bin, not the resize handle
+    const row = (ev.currentTarget as HTMLElement).parentElement; if (!row) return;
+    const startX = ev.clientX; let dragging = false; let target = cid;
+    const move = (e: PointerEvent) => {
+      if (!dragging && Math.abs(e.clientX - startX) < 6) return;
+      dragging = true; document.body.style.cursor = 'grabbing';
+      for (const el of row.querySelectorAll<HTMLElement>('[data-head][data-col]')) {
+        if (el.dataset.col === 'name') continue;
+        const r = el.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX < r.right) { target = el.dataset.col as ColId; break; }
+      }
+      setColDrag({ col: cid, over: target, x: e.clientX, y: row.getBoundingClientRect().top });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move); document.body.style.cursor = '';
+      if (dragging) {
+        justDragged.current = true; window.setTimeout(() => { justDragged.current = false; }, 0); // the click that ends the drag must not sort
+        if (target !== cid) {
+          const order = useSettings.getState().colOrder.filter((c) => c !== cid);
+          order.splice(order.indexOf(target) + (useSettings.getState().colOrder.indexOf(cid) < useSettings.getState().colOrder.indexOf(target) ? 1 : 0), 0, cid);
+          S.set({ colOrder: order });
+        }
+      }
+      setColDrag(null);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up, { once: true });
+  };
   const resize = (ev: React.PointerEvent, col: ColId) => {
     ev.preventDefault(); ev.stopPropagation();
     const startX = ev.clientX, start = S.colW[col] * scale; const el = ev.currentTarget as HTMLElement; el.setPointerCapture(ev.pointerId);
@@ -352,7 +383,8 @@ export function FileList({ id }: { id: PaneId }) {
   const headCell = (cid: 'name' | ColId) => {
     const sorted = L.sortKey === cid;
     return (
-      <button key={cid} type="button" data-head data-col={cid} onClick={() => sortBy(cid)} className={`group/h relative flex h-full min-w-0 items-center gap-1 px-1 text-left text-on-surface-variant transition-colors hover:text-on-surface ${cid === 'size' ? 'justify-end pr-5' : ''} ${sorted ? '!text-primary' : ''}`}>
+      <button key={cid} type="button" data-head data-col={cid} onClick={() => { if (!justDragged.current) sortBy(cid); }} onPointerDown={cid !== 'name' ? (e) => dragCol(e, cid) : undefined}
+        className={`group/h relative flex h-full min-w-0 items-center gap-1 px-1 text-left text-on-surface-variant transition-colors hover:text-on-surface ${cid === 'size' ? 'justify-end pr-5' : ''} ${sorted ? '!text-primary' : ''} ${colDrag?.col === cid ? 'bg-on-surface/10 opacity-60' : ''} ${colDrag && colDrag.over === cid && colDrag.col !== cid ? (S.colOrder.indexOf(colDrag.col) > S.colOrder.indexOf(cid) ? 'shadow-[inset_2px_0_0_var(--primary)]' : 'shadow-[inset_-2px_0_0_var(--primary)]') : ''}`}>
         <span className="truncate">{cid === 'name' ? t('col.name') : colLabel(cid)}</span>
         <ChevronUp className={`size-4 flex-none transition-transform duration-150 ${sorted ? 'opacity-100' : 'opacity-0'} ${sorted && L.sortDir === 'desc' ? 'rotate-180' : ''}`} />
         {cid !== 'name' && !S.autoFitCols && <i onPointerDown={(e) => resize(e, cid)} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); autoFit([cid]); }} title={t('cmd.autoFit')} className="absolute top-1.5 right-0 bottom-1.5 w-2 cursor-col-resize after:absolute after:inset-y-0 after:left-1 after:w-px after:bg-outline-variant hover:after:w-0.5 hover:after:bg-primary" />}
@@ -360,10 +392,12 @@ export function FileList({ id }: { id: PaneId }) {
     );
   };
 
+  const dragLabel = colDrag ? colLabel(colDrag.col) : '';
   const empty = view.list.length === 0;
   const dropPath = path && !isVirtual(path) ? path : undefined;
   return (
     <div className="relative flex h-full min-h-0 flex-col" style={{ ['--cols' as string]: colsTemplate, fontSize: S.listFont + 'px' }}>
+      {colDrag && <div className="pointer-events-none fixed z-50 rounded-md border border-outline-variant bg-surface-container-high px-3 py-1 text-sm shadow-[var(--shadow-2)]" style={{ left: colDrag.x + 10, top: colDrag.y + 6 }}>{dragLabel}</div>}
       {!isGrid && (
         /* the header sits above the scroller, so rows never slide underneath it and it can stay transparent on every window material */
         <div ref={headRef} className="flex-none overflow-hidden border-b border-outline-variant" style={{ paddingRight: sbw }} onContextMenu={onContext}>

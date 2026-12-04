@@ -38,7 +38,7 @@ It is built with Tauri and the system WebView, so it starts fast, stays smooth w
 ### Browse
 - **Tabs, breadcrumbs, folder tree and history**, with a resizable sidebar and a reorderable Quick access list.
 - **Dual pane (`F9`)** with drag and drop between the panes.
-- **Details, small, medium and large icon views**, grouping, type filters, per-folder view memory, auto-fit columns, folder sizes.
+- **Details, small, medium and large icon views**, grouping, type filters, per-folder view memory, auto-fit columns (drag a column header to reorder the columns, drag its edge to resize), folder sizes.
 - Thumbnails that show the **whole picture**, real icons for `.exe` and `.lnk`, and a Space **quick look** for images, video, audio, PDF, Markdown, JSON, CSV / TSV tables, archive contents, fonts, text and code.
 - The list **refreshes by itself** when files change.
 

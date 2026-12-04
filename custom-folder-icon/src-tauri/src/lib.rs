@@ -9,9 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, PhysicalSize, WebviewWindow};
 use tauri_plugin_window_state::StateFlags;
 
 const ICO_PREFIX: &str = "custom-folder-icon-";
@@ -499,7 +499,7 @@ fn set_context_menu(enabled: bool) -> Result<(), String> {
                 .to_string_lossy()
                 .to_string();
             let (k, _) = hkcu.create_subkey(MENU_KEY).map_err(|e| e.to_string())?;
-            k.set_value("", &"Customize with Custom Folder Icon")
+            k.set_value("", &"Customize folder icon")
                 .map_err(|e| e.to_string())?;
             k.set_value("Icon", &format!("\"{exe}\",0"))
                 .map_err(|e| e.to_string())?;
@@ -517,6 +517,72 @@ fn set_context_menu(enabled: bool) -> Result<(), String> {
     {
         let _ = enabled;
         Err("The Explorer context menu is only available on Windows.".into())
+    }
+}
+
+// ---------------------------------------------------------------- appearance / window
+
+/// The Windows accent color as `#RRGGBB`, or null when it cannot be read.
+#[tauri::command]
+fn accent_color() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        // these values are stored as 0xAABBGGRR
+        let abgr = |v: u32| format!("#{:02X}{:02X}{:02X}", v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF);
+        if let Ok(k) = hkcu.open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent") {
+            if let Ok(v) = k.get_value::<u32, _>("AccentColorMenu") {
+                return Some(abgr(v));
+            }
+        }
+        if let Ok(k) = hkcu.open_subkey("Software\\Microsoft\\Windows\\DWM") {
+            if let Ok(v) = k.get_value::<u32, _>("AccentColor") {
+                return Some(abgr(v));
+            }
+            if let Ok(v) = k.get_value::<u32, _>("ColorizationColor") {
+                return Some(format!("#{:06X}", v & 0x00FF_FFFF)); // 0xAARRGGBB
+            }
+        }
+    }
+    None
+}
+
+/// The startup mode lives in a tiny file so it can be applied before the web page has loaded.
+fn startup_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("startup-mode"))
+}
+
+#[tauri::command]
+fn set_startup_mode(app: AppHandle, mode: String) -> Result<(), String> {
+    let file = startup_file(&app).ok_or("No config folder.")?;
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    fs::write(file, if mode == "maximized" { "maximized" } else { "remember" }).map_err(|e| e.to_string())
+}
+
+fn wants_maximized(app: &AppHandle) -> bool {
+    startup_file(app)
+        .and_then(|f| fs::read_to_string(f).ok())
+        .map(|s| s.trim() == "maximized")
+        .unwrap_or(false)
+}
+
+/// Keep the window on screen: small laptop displays (and a disconnected monitor) must never end up
+/// with a window taller or wider than the screen. Maximized windows are left alone.
+fn fit_to_screen(w: &WebviewWindow) {
+    if w.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let (Ok(Some(monitor)), Ok(size)) = (w.current_monitor(), w.outer_size()) else {
+        return;
+    };
+    let max_w = (monitor.size().width as f64 * 0.99) as u32;
+    let max_h = (monitor.size().height as f64 * 0.95) as u32; // leave room for the taskbar
+    if size.width > max_w || size.height > max_h {
+        let _ = w.set_size(PhysicalSize::new(size.width.min(max_w), size.height.min(max_h)));
+        let _ = w.center();
     }
 }
 
@@ -555,8 +621,26 @@ pub fn run() {
             write_text,
             take_launch_paths,
             get_context_menu,
-            set_context_menu
+            set_context_menu,
+            accent_color,
+            set_startup_mode
         ])
+        .setup(|app| {
+            if let Some(w) = app.get_webview_window("main") {
+                fit_to_screen(&w);
+                if wants_maximized(app.handle()) {
+                    let _ = w.maximize();
+                }
+                // The page shows the window once it has painted. If it never does, do not leave it hidden.
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(6));
+                    if !w.is_visible().unwrap_or(true) {
+                        let _ = w.show();
+                    }
+                });
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running Custom Folder Icon");
 }

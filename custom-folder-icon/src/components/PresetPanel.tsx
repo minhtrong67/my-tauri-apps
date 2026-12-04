@@ -4,16 +4,28 @@ import type { Design, Preset } from "../lib/types";
 import { renderDesign } from "../lib/render";
 import { Group, useT } from "./ui";
 
+/** Rendered thumbnails by design, so reopening the tab does not redraw (and re-decode) every preset. */
+const thumbs = new Map<string, HTMLCanvasElement>();
+const THUMB_MAX = 80;
+
 function Thumb({ design }: { design: Design }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let off = false;
-    renderDesign(design, 96).then((c) => {
+    const key = JSON.stringify(design);
+    const paint = (c: HTMLCanvasElement) => {
       const el = ref.current;
       if (off || !el) return;
       const g = el.getContext("2d")!;
       g.clearRect(0, 0, 96, 96);
       g.drawImage(c, 0, 0);
+    };
+    const hit = thumbs.get(key);
+    if (hit) paint(hit);
+    else renderDesign(design, 96).then((c) => {
+      if (thumbs.size >= THUMB_MAX) thumbs.delete(thumbs.keys().next().value as string);
+      thumbs.set(key, c);
+      paint(c);
     });
     return () => { off = true; };
   }, [design]);
@@ -46,8 +58,8 @@ export default function PresetPanel({ presets, onPresets, design, onLoad, onAppl
     <div className="flex flex-col gap-3">
       <Group>
         <div className="flex gap-2">
-          <input className="input" placeholder={t("presetName")} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
-          <button className="btn btn-accent" disabled={!name.trim()} onClick={save}>{t("savePreset").split(" ")[0]}</button>
+          <input className="input" spellCheck={false} placeholder={t("presetName")} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
+          <button className="btn btn-accent" disabled={!name.trim()} onClick={save}>{t("save")}</button>
         </div>
         <div className="flex gap-2">
           <button className="btn btn-sm flex-1" onClick={onImport}><Upload size={14} />{t("importPresets")}</button>

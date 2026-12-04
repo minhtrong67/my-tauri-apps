@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Claude Reporter</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Apply the saved look before React runs: no light/dark flash, correct material on the very first frame.
+      try {
+        var p = JSON.parse(localStorage.getItem("claude-reporter.prefs") || "{}");
+        var d = document.documentElement.dataset;
+        var dark = p.theme === "dark" || ((!p.theme || p.theme === "system") && matchMedia("(prefers-color-scheme: dark)").matches);
+        d.theme = dark ? "dark" : "light";
+        d.fx = localStorage.getItem("claude-reporter.fx") === "none" ? "none" : "mica";
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

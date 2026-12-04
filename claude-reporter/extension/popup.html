@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><script src="theme.js"></script><link rel="stylesheet" href="ui.css" />
+<style>
+  body { width: 340px; padding: 14px; }
+  header { margin-bottom: 12px; }
+  .state { text-align: center; padding: 18px 12px; margin-bottom: 10px; }
+  .state .big { font-size: 22px; font-weight: 600; letter-spacing: -.02em; } .state .big.ok { color: var(--ok); }
+  .state .time { font-size: 38px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: var(--accent-text); }
+</style></head>
+<body>
+  <header><div class="brand"><img src="icons/logo.svg" alt="" /><div><b>Claude Reporter</b><span data-i="profile"></span></div></div></header>
+  <div class="card state" id="state"></div>
+  <div class="card"><dl class="kv" id="info"></dl></div>
+  <p class="hint" id="status" style="margin:10px 2px" aria-live="polite"></p>
+  <div class="row"><button class="btn primary" id="sync" data-i="sync"></button><button class="btn" id="opts" data-i="settings"></button></div>
+  <script src="i18n.js"></script><script src="popup.js"></script>
+</body></html>

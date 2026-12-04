@@ -70,6 +70,8 @@ export interface Settings {
   windowMode: 'remember' | 'maximized';
   winState: WinState | null;
   cols: ColId[];
+  /** order of the columns after Name (drag a column header to change it); hidden columns keep their place */
+  colOrder: ColId[];
   colW: Record<ColId, number>;
   pinned: string[];
   recent: { path: string; t: number }[];
@@ -97,7 +99,7 @@ export const DEFAULTS: Settings = {
   confirmDelete: true, thumbnails: true, rememberLayouts: true, restoreTabs: false,
   trayEnabled: false, globalShortcut: false, dualPane: false,
   windowMode: 'remember', winState: null,
-  cols: ['modified', 'type', 'size'], colW: { modified: 170, created: 170, type: 160, size: 100 },
+  cols: ['modified', 'type', 'size'], colOrder: ['modified', 'created', 'type', 'size'], colW: { modified: 170, created: 170, type: 160, size: 100 },
   pinned: [], recent: [], frequent: {}, tags: {}, tagNames: {}, folderStyles: {}, searchHistory: [], savedSearches: [], layouts: {}, session: { a: null }
 };
 
@@ -115,6 +117,7 @@ function load(): Settings {
     if (!['bar', 'line', 'ring', 'gauge', 'blocks', 'tile'].includes(s.driveStyle)) s.driveStyle = 'bar';
     // the accent used to default to Windows blue (#0078D4); Automatic (follow Windows) is the default now
     if (!raw.seed || String(raw.seed).toLowerCase() === DEFAULT_SEED.toLowerCase()) s.seed = AUTO_SEED;
+    { const all: ColId[] = ['modified', 'created', 'type', 'size']; const o = Array.isArray(s.colOrder) ? s.colOrder.filter((c: ColId, i: number, a: ColId[]) => all.includes(c) && a.indexOf(c) === i) : []; s.colOrder = [...o, ...all.filter((c) => !o.includes(c))]; }
     if (!Array.isArray(s.customMenu)) s.customMenu = [];
     if (!Array.isArray(s.openApps)) s.openApps = [];
     if (!Array.isArray(s.appsHidden)) s.appsHidden = [];

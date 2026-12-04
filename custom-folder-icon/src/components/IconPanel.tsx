@@ -98,7 +98,7 @@ export default function IconPanel({ design, onChange }: { design: Design; onChan
           <>
             <div className="relative">
               <Search size={14} className="absolute left-2.5 top-2.5 opacity-60" />
-              <input className="input !pl-8" placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input !pl-8" spellCheck={false} placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <div className="text-[11.5px]" style={{ color: "var(--text2)" }}>
               {(vec && !set) || (ic.kind === "lucide" && !lucide) ? t("loading") : t("iconCount", { n: matches.length.toLocaleString() })}
@@ -134,7 +134,7 @@ export default function IconPanel({ design, onChange }: { design: Design; onChan
           <>
             <div className="relative">
               <Search size={14} className="absolute left-2.5 top-2.5 opacity-60" />
-              <input className="input !pl-8" placeholder={t("searchEmoji")} value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input !pl-8" spellCheck={false} placeholder={t("searchEmoji")} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             {!q.trim() && (
               <div className="flex gap-1 overflow-x-auto pb-1">

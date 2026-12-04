@@ -1,4 +1,4 @@
-import { defaultDesign, type Design, type IconKind, type Preset } from "./types";
+import { defaultDesign, type Design, type IconKind, type Preset, type TextLayer } from "./types";
 
 const mk = (name: string, c1: string, c2: string, icon: string, kind: IconKind = "mdi", extra: Partial<Design> = {}): Preset => ({
   id: "default-" + name.toLowerCase().replace(/\s+/g, "-"),
@@ -54,10 +54,12 @@ function dedupe(list: Preset[]): Preset[] {
 }
 
 export function normalizeDesign(d: Partial<Design>): Design {
+  // older saves carried a `font` field; text now always uses the system font
+  const { font: _legacy, ...text } = { ...defaultDesign.text, ...(d.text ?? {}) } as TextLayer & { font?: string };
   return {
     ...defaultDesign,
     ...d,
-    text: { ...defaultDesign.text, ...(d.text ?? {}) },
+    text,
     icon: { ...defaultDesign.icon, ...(d.icon ?? {}) },
   };
 }

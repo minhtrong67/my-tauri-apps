@@ -10,7 +10,6 @@ export interface TextLayer {
   enabled: boolean;
   value: string;
   color: string;
-  font: string;
   size: number;
   spacing: number;
   lineHeight: number;
@@ -76,7 +75,6 @@ export const defaultDesign: Design = {
     enabled: false,
     value: "",
     color: "#ffffff",
-    font: '"Segoe UI", sans-serif',
     size: 44,
     spacing: 0,
     lineHeight: 1.1,

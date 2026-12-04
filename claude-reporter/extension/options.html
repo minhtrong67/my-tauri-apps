@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Claude Reporter</title><script src="theme.js"></script><link rel="stylesheet" href="ui.css" />
+<style>
+  main { max-width: 520px; margin: 32px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; }
+  .brand { margin-bottom: 8px; }
+  .actions .btn { flex: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .seg { width: 100%; }
+</style></head>
+<body><main>
+  <div class="brand"><img src="icons/logo.svg" alt="" /><div><b>Claude Reporter</b><span data-i="optSub"></span></div></div>
+
+  <section class="card stack">
+    <h2 data-i="connTitle"></h2>
+    <p class="hint" data-i="connHint"></p>
+    <div class="two">
+      <div class="field"><label for="port" data-i="port"></label><input id="port" type="number" min="1024" max="65535" /></div>
+      <div class="field"><span class="setting-label" data-i="interval"></span><div id="interval"></div></div>
+    </div>
+    <div class="field"><label for="token" data-i="token"></label>
+      <div class="input-row"><input id="token" type="password" autocomplete="off" spellcheck="false" /><button class="btn" id="eye" type="button" data-i="show"></button></div>
+    </div>
+    <div class="row actions"><button class="btn primary" id="save" data-i="save"></button><button class="btn" id="test" data-i="test"></button><span id="conn" aria-live="polite"></span></div>
+  </section>
+
+  <section class="card stack">
+    <h2 data-i="appearance"></h2>
+    <div class="field"><span class="setting-label" data-i="lang"></span><div id="lang"></div></div>
+    <div class="field"><span class="setting-label" data-i="theme"></span><div id="theme"></div></div>
+  </section>
+
+  <section class="card stack">
+    <h2 data-i="detected"></h2>
+    <dl class="kv" id="info"></dl>
+  </section>
+</main>
+<script src="i18n.js"></script><script src="ui.js"></script><script src="options.js"></script></body></html>

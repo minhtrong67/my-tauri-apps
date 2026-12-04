@@ -59,7 +59,7 @@ export default function FolderPanel({ design, onChange }: { design: Design; onCh
       {/* palette follows the selected fill mode */}
       <div key={design.fill} className="anim-fade">
         {solid ? (
-          <Group data-tip={t("quickColors")}>
+          <Group>
             <div className="grid grid-cols-8 gap-2">
               {SOLID_COLORS.map((c) => (
                 <button key={c.hex} className="sw" data-tip={c.name} style={{ background: c.hex }} data-on={same(design.color, c.hex)} onClick={() => up({ color: c.hex, color2: c.hex })} />
@@ -68,7 +68,7 @@ export default function FolderPanel({ design, onChange }: { design: Design; onCh
             <ColorField label={t("color")} value={design.color} onChange={(v) => up({ color: v, color2: v })} />
           </Group>
         ) : (
-          <Group data-tip={t("quickGradients")}>
+          <Group>
             <div className="grid grid-cols-6 gap-2">
               {GRADIENTS.map((g) => (
                 <button key={g.name} className="sw" data-tip={g.name} style={{ background: design.fill === "radial" ? `radial-gradient(circle at 35% 30%, ${g.c1}, ${g.c2})` : `linear-gradient(135deg, ${g.c1}, ${g.c2})` }} data-on={same(design.color, g.c1) && same(design.color2, g.c2)} onClick={() => up({ color: g.c1, color2: g.c2, ...(design.fill === "linear" ? { angle: 45 } : {}) })} />

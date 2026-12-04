@@ -58,7 +58,7 @@ export function sortMenuItems(id: PaneId): MenuItem[] {
     { label: t('cmd.groupBy'), icon: List, items: groupMenuItems(id) }
   ];
 }
-export const COL_ORDER: ColId[] = ['modified', 'created', 'type', 'size'];
+const COL_ORDER: ColId[] = ['modified', 'created', 'type', 'size'];
 export function columnMenuItems(): MenuItem[] {
   const s = getSettings();
   return COL_ORDER.map((c) => ({ label: t('col.' + c), check: s.cols.includes(c), run: () => s.set({ cols: s.cols.includes(c) ? s.cols.filter((x) => x !== c) : [...s.cols, c] }) }));

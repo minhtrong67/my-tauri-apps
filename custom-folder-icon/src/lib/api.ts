@@ -21,6 +21,8 @@ export const api = {
   launchPaths: () => invoke<string[]>("take_launch_paths"),
   getContextMenu: () => invoke<boolean>("get_context_menu"),
   setContextMenu: (enabled: boolean) => invoke<void>("set_context_menu", { enabled }),
+  accentColor: () => invoke<string | null>("accent_color"),
+  setStartupMode: (mode: "remember" | "maximized") => invoke<void>("set_startup_mode", { mode }),
 };
 
 /** A folder in one of the sidebar lists. */

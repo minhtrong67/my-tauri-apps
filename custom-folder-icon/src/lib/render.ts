@@ -457,6 +457,8 @@ async function drawIcon(ctx: Ctx, d: Design) {
 }
 
 // ------------------------------------------------------------------ text layer
+/** Folder text always uses the device's system UI font. */
+const TEXT_FONT = 'system-ui, "Segoe UI", sans-serif';
 function drawText(ctx: Ctx, d: Design) {
   const t = d.text;
   if (!t.enabled || !t.value.trim()) return;
@@ -464,7 +466,7 @@ function drawText(ctx: Ctx, d: Design) {
   const cy = (d.icon.enabled ? centerY(d) + 40 : centerY(d)) + t.y;
 
   ctx.save();
-  const font = (px: number) => `${t.bold ? 700 : 500} ${px}px ${t.font}`;
+  const font = (px: number) => `${t.bold ? 700 : 500} ${px}px ${TEXT_FONT}`;
   (ctx as unknown as { letterSpacing: string }).letterSpacing = `${t.spacing}px`;
   ctx.font = font(t.size);
   // shrink so the widest line always fits inside the folder

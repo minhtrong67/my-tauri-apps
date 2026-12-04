@@ -1,12 +1,13 @@
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
-import { translate, type Key, type Lang } from "../lib/i18n";
+import { translate, type Lang, type TFn } from "../lib/i18n";
 
 export const LangCtx = createContext<Lang>("en");
-export function useT() {
+/** Stable per language, so memoized components do not re-render on every parent render. */
+export function useT(): TFn {
   const lang = useContext(LangCtx);
-  return (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars);
+  return useCallback<TFn>((key, vars) => translate(lang, key, vars), [lang]);
 }
 
 export function Field({ label, children, inline }: { label: string; children: ReactNode; inline?: boolean }) {
@@ -27,8 +28,8 @@ export function Group({ title, children }: { title?: string; children: ReactNode
   );
 }
 
-export function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return <button role="switch" aria-checked={checked} className="switch" onClick={() => onChange(!checked)} />;
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return <button role="switch" aria-checked={checked} aria-label={label} className="switch" onClick={() => onChange(!checked)} />;
 }
 
 export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
