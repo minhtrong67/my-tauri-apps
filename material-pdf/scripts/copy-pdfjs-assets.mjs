@@ -1,11 +1,11 @@
-// Copies pdf.js CMaps + standard fonts into app/public so CJK / legacy PDFs render correctly offline.
+// Copies pdf.js CMaps + standard fonts into public so CJK / legacy PDFs render correctly offline.
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const src = resolve(root, "node_modules/pdfjs-dist");
-const out = resolve(root, "app/public");
+const out = resolve(root, "public");
 if (!existsSync(src)) process.exit(0);
 mkdirSync(out, { recursive: true });
 for (const dir of ["cmaps", "standard_fonts"]) {

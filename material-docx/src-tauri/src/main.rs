@@ -4,7 +4,13 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use std::path::{Path, PathBuf};
 use tauri::Manager;
-use tauri_plugin_window_state::{Builder as WindowState, StateFlags};
+use tauri_plugin_window_state::{AppHandleExt, Builder as WindowState, StateFlags};
+
+/// What the window-state plugin remembers: size, position and the maximised flag.
+/// Fullscreen is left out on purpose, so the app never starts in a mode without window controls.
+fn remembered() -> StateFlags {
+    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
+}
 
 /// Read a file and return its bytes as a base64 string.
 #[tauri::command]
@@ -83,16 +89,60 @@ fn draft_clear(app: tauri::AppHandle) {
     }
 }
 
+/// Saves the window state, then quits. Used by File > Exit: `destroy()` skips the close event,
+/// so without this the size and position would not be remembered after leaving through the menu.
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    let _ = app.save_window_state(remembered());
+    app.exit(0);
+}
+
+/// The operating system accent colour as `#rrggbb` (None when it cannot be read).
+#[tauri::command]
+fn system_accent() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let read = |name: &str| -> Option<u32> {
+            let out = std::process::Command::new("reg")
+                .args(["query", r"HKCU\Software\Microsoft\Windows\DWM", "/v", name])
+                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+                .output()
+                .ok()?;
+            let text = String::from_utf8_lossy(&out.stdout);
+            let hex = text.split_whitespace().find(|w| w.starts_with("0x"))?;
+            u32::from_str_radix(hex.trim_start_matches("0x"), 16).ok()
+        };
+        // AccentColor is stored as 0xAABBGGRR, ColorizationColor as 0xAARRGGBB.
+        if let Some(v) = read("AccentColor") {
+            return Some(format!("#{:02x}{:02x}{:02x}", v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff));
+        }
+        if let Some(v) = read("ColorizationColor") {
+            return Some(format!("#{:02x}{:02x}{:02x}", (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff));
+        }
+        None
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("defaults").args(["read", "-g", "AppleAccentColor"]).output().ok();
+        let code = out
+            .filter(|o| o.status.success())
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<i32>().ok());
+        Some(match code {
+            Some(-1) => "#8c8c8c", Some(0) => "#ff5257", Some(1) => "#f7821b", Some(2) => "#ffc600",
+            Some(3) => "#62ba46", Some(5) => "#f74f9e", Some(6) => "#a550a7", _ => "#0a84ff",
+        }.to_string())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    { None }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        // Remembers the window size / position / maximised state between launches. The VISIBLE flag is left
-        // out on purpose: the UI shows the window itself once the layout is ready (no flash of an empty window).
-        .plugin(
-            WindowState::default()
-                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
-                .build(),
-        )
+        // Remembers the window size / position / maximised state between launches. VISIBLE is not remembered:
+        // the UI shows the window itself once the layout is ready (no flash of an empty window).
+        .plugin(WindowState::default().with_state_flags(remembered()).build())
         .setup(|app| {
             // The window starts hidden and is shown by the UI once the saved layout is applied
             // (no flash from the default size to the remembered one). Safety net in case that never happens.
@@ -113,7 +163,9 @@ fn main() {
             draft_write,
             draft_read,
             draft_clear,
-            open_external
+            open_external,
+            quit_app,
+            system_accent
         ])
         .run(tauri::generate_context!())
         .expect("error while running Material Docx");

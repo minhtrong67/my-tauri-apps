@@ -72,24 +72,54 @@ fn launch_file() -> Option<String> {
 fn main() {
     let builder = tauri::Builder::default();
 
-    // A second launch ("Open with" while Material PDF is already running) hands its file to the
-    // running window instead of starting another process.
+    // Desktop-only plugins. The single-instance plugin must be registered first.
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.unminimize();
-            let _ = w.show();
-            let _ = w.set_focus();
-        }
-        if let Some(path) = pick_pdf(args.iter().skip(1)) {
-            let _ = app.emit("open-file", path);
-        }
-    }));
+    let builder = builder
+        // A second launch ("Open with" while Material PDF is already running) hands its file to the
+        // running window instead of starting another process.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+            if let Some(path) = pick_pdf(args.iter().skip(1)) {
+                let _ = app.emit("open-file", path);
+            }
+        }))
+        // Remembers size, position and maximized state across launches. It restores them while the window
+        // is still hidden, so the app opens in the right place with no jump. Visibility is left to the app.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        );
 
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![read_file, write_file, file_size, launch_file])
+        .setup(|app| {
+            // Safety net: the window starts hidden and the UI shows it once it is ready. If the UI
+            // ever fails to do so, show it anyway so the app can never end up invisible.
+            #[cfg(desktop)]
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    if let Some(w) = handle.get_webview_window("main") {
+                        if !w.is_visible().unwrap_or(true) {
+                            let _ = w.show();
+                        }
+                    }
+                });
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running Material PDF");
 }

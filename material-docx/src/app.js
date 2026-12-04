@@ -4,7 +4,7 @@ import { installIcons, icon } from './icons.js';
 import { t } from './i18n.js';
 import { doc, bus } from './state.js';
 import { settings, saveSettings } from './settings.js';
-import { refreshTheme, refreshLanguage, setTheme } from './appearance.js';
+import { refreshTheme, refreshLanguage, setTheme, refreshSystemAccent } from './appearance.js';
 import { initTooltips, wireDialogs, tip, toast, askConfirm, openContextMenu } from './popup.js';
 import { editor, sheet, workspace, settle, initEditorDefaults, isComposing, setContent, historyReset, markDirty, undo, redo, canUndo, canRedo } from './editor.js';
 import { initPaginate, layout, applyPageVars, paginate } from './paginate.js';
@@ -35,7 +35,10 @@ async function toggleFullscreen() {
   } catch { /* ignore */ }
 }
 
-/** Shows the window once the UI is laid out: remembered size (window-state plugin) or maximised, depending on the setting. */
+/**
+ * Shows the window. The window-state plugin has already restored the last size / position / maximised flag before
+ * this runs, so "remember" only needs to show it; "always maximized" maximises first so it never opens small and jumps.
+ */
 async function revealWindow() {
   if (!win) return;
   try {
@@ -44,7 +47,16 @@ async function revealWindow() {
     await win.setFocus();
   } catch { /* ignore */ }
 }
+// Picking "always open maximized" takes effect right away.
 bus.on('start-changed', async (v) => { if (win && v === 'maximized') { try { await win.maximize(); } catch { /* ignore */ } } });
+
+/** Fades the startup screen out once the first real frame is on screen. */
+function hideSplash() {
+  const s = document.getElementById('splash');
+  if (!s) return;
+  s.classList.add('done');
+  setTimeout(() => s.remove(), 320);
+}
 
 /* ------------------------------ header / footer inside the page overlay ------------------------------ */
 function renderHF(zone, n, total) {
@@ -95,7 +107,6 @@ function cycleTheme(to) {
   const next = to || order[(order.indexOf(settings.theme) + 1) % order.length];
   setTheme(next);
   $('#btn-theme').innerHTML = icon(THEME_ICON[next]);
-  toast.info(t('toast.theme', { name: t('theme.' + next) }), 1600);
   refreshRibbon();
 }
 function syncQuick() {
@@ -175,6 +186,9 @@ function wireTocClicks() {
 
 /* ------------------------------ init ------------------------------ */
 async function init() {
+  refreshTheme();                       // colours first, so the startup screen already matches the theme
+  refreshSystemAccent();                // async: re-themes by itself if the system accent differs from the default
+  revealWindow();                       // the window opens behind the startup screen (no empty/white flash)
   installIcons();
   initTooltips();
   initFloatBar();
@@ -182,7 +196,6 @@ async function init() {
   initTabs();
   wireDialogs();
   refreshLanguage();
-  refreshTheme();
   document.documentElement.style.setProperty('--doc-size', settings.fontSize + 'pt');
   editor.spellcheck = !!settings.spell;
   initEditorDefaults();
@@ -230,9 +243,10 @@ async function init() {
   bus.on('language', () => {
     const b = document.querySelectorAll('#statusbar .sb-item')[2];
     const r = b ? b.getBoundingClientRect() : { left: 12, top: innerHeight - 40 };
-    openContextMenu(r.left, r.top - 90, [
-      { label: 'English', checked: document.documentElement.lang === 'en', run: () => bus.emit('set-lang', 'en') },
-      { label: 'Tiếng Việt', checked: document.documentElement.lang === 'vi', run: () => bus.emit('set-lang', 'vi') },
+    openContextMenu(r.left, r.top - 130, [
+      { label: 'English', checked: settings.lang === 'en', run: () => bus.emit('set-lang', 'en') },
+      { label: 'Tiếng Việt', checked: settings.lang === 'vi', run: () => bus.emit('set-lang', 'vi') },
+      { label: t('lang.system'), checked: settings.lang === 'auto', run: () => bus.emit('set-lang', 'auto') },
     ]);
   });
   bus.on('image-dialog', () => D.openImageDialog());
@@ -265,8 +279,8 @@ async function init() {
     window.addEventListener('beforeunload', (e) => { if (doc.dirty) { e.preventDefault(); e.returnValue = ''; } });
   }
 
-  // reveal after the first frames so the saved layout is already applied (no flash of the default window)
-  requestAnimationFrame(() => requestAnimationFrame(() => { revealWindow(); editor.focus({ preventScroll: true }); }));
+  // remove the startup screen after the first complete frame
+  requestAnimationFrame(() => requestAnimationFrame(() => { hideSplash(); editor.focus({ preventScroll: true }); }));
 }
 
 async function openInitialFile() {
@@ -284,7 +298,7 @@ async function recoverDraftLater() {
   return recoverDraft();
 }
 
-init().catch((e) => { console.error(e); try { toast.error(String(e && e.message ? e.message : e), 8000); } catch { /* ignore */ } if (win) win.show().catch(() => {}); });
+init().catch((e) => { console.error(e); hideSplash(); try { toast.error(String(e && e.message ? e.message : e), 6000); } catch { /* ignore */ } if (win) win.show().catch(() => {}); });
 
 // exposed for debugging / tests
 window.__mdx = { doc, bus, settings, C, D, V, IM, newDoc, undo, redo, showTab, currentTab, closeBackstage, TABLE_STYLES, sheet, isSpeaking };

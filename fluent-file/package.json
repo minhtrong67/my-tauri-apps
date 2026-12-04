@@ -14,7 +14,13 @@
     "web:build": "tsc --noEmit && vite build",
     "icons": "python tools/generate_icons.py",
     "build:portable": "tauri build --no-bundle && node scripts/portable.mjs",
-    "clean:stale": "node scripts/clean-stale.mjs"
+    "clean": "node scripts/clean.mjs",
+    "clean:dry": "node scripts/clean.mjs --dry",
+    "clean:deep": "node scripts/clean.mjs --deep",
+    "clean:stale": "node scripts/clean.mjs --stale-only",
+    "unused": "knip",
+    "unused:fix": "knip --include files,dependencies --fix --allow-remove-files",
+    "unused:rust": "cargo machete src-tauri"
   },
   "dependencies": {
     "@crabnebula/tauri-plugin-drag": "^2.1.0",
@@ -39,6 +45,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.7.0",
+    "knip": "^5.0.0",
     "tailwindcss": "^4.1.13",
     "typescript": "~5.6.3",
     "vite": "^6.3.5"

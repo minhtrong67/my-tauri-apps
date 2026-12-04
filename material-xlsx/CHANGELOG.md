@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.3.0
+- **Changed** M3 audit: Settings uses plain sections instead of cards; segmented buttons show a check mark and morph smoothly, with arrow-key navigation; info dialogs close with a text button
+- **Changed** calmer motion for utility UI (menus open at 240 ms, no item stagger, no decorative logo shadow); full reduced-motion support
 - **Changed** theme colors: 11 Material presets + custom picker as full-width tiles; "Match device color" is off by default
 - **Changed** long lists (font, size, number format) open as compact scrollable menus; menus regrouped (new Format menu)
 - **Changed** wider, always-visible scrollbars; slower, smoother motion; icon frames removed from Settings / About

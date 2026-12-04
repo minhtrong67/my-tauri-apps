@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Material PDF",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "identifier": "com.minhtrong67.materialpdf",
   "build": {
-    "beforeDevCommand": "npm run web:dev",
+    "beforeDevCommand": "pnpm web:dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run web:build",
+    "beforeBuildCommand": "pnpm web:build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -29,23 +29,43 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "category": "Productivity",
     "shortDescription": "Fast, beautiful PDF reader and editor",
-    "longDescription": "Material PDF is an open-source PDF reader and editor with a Material Design 3 interface.",
+    "longDescription": "Material PDF is an open-source PDF reader and editor with a Material Design 3 Expressive interface.",
     "copyright": "Copyright (c) 2026 minhtrong67",
     "license": "../LICENSE",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "fileAssociations": [
-      { "ext": ["pdf"], "name": "PDF Document", "description": "PDF Document", "mimeType": "application/pdf", "role": "Editor" }
+      {
+        "ext": [
+          "pdf"
+        ],
+        "name": "PDF Document",
+        "description": "PDF Document",
+        "mimeType": "application/pdf",
+        "role": "Editor"
+      }
     ],
     "windows": {
       "nsis": {
         "installerIcon": "icons/setup.ico",
         "installMode": "currentUser",
-        "languages": ["English", "Vietnamese"],
+        "languages": [
+          "English",
+          "Vietnamese"
+        ],
         "displayLanguageSelector": true,
-        "compression": "lzma"
+        "compression": "lzma",
+        "installerHooks": "windows/hooks.nsh"
       }
     }
   }

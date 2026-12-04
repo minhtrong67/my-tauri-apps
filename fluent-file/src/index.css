@@ -302,11 +302,11 @@ kbd { font: inherit; font-size: .75rem; color: var(--on-surface-variant); }
 :root[data-fx="mica"] { --surface: rgb(255 255 255 / .55); --surface-container-low: rgb(255 255 255 / .65); --flyout: rgb(252 252 252 / .97); --dialog: rgb(243 243 243 / .96); }
 :root[data-fx="mica"][data-scheme="dark"] { --surface: rgb(255 255 255 / .045); --surface-container-low: rgb(255 255 255 / .065); --flyout: rgb(44 44 44 / .97); --dialog: rgb(32 32 32 / .96); }
 /* Acrylic: clear blur of whatever is behind the window, thin veil on the layers */
-:root[data-fx="acrylic"] { --surface: rgb(255 255 255 / .3); --surface-container-low: rgb(255 255 255 / .42); --flyout: rgb(252 252 252 / .95); --dialog: rgb(243 243 243 / .96); }
-:root[data-fx="acrylic"][data-scheme="dark"] { --surface: rgb(255 255 255 / .03); --surface-container-low: rgb(255 255 255 / .05); --flyout: rgb(40 40 40 / .95); --dialog: rgb(30 30 30 / .96); }
+:root[data-fx="acrylic"] { --surface: rgb(255 255 255 / .3); --surface-container-low: rgb(255 255 255 / .42); --flyout: rgb(252 252 252 / .9); --dialog: rgb(243 243 243 / .74); }
+:root[data-fx="acrylic"][data-scheme="dark"] { --surface: rgb(255 255 255 / .03); --surface-container-low: rgb(255 255 255 / .05); --flyout: rgb(40 40 40 / .9); --dialog: rgb(30 30 30 / .72); }
 /* Acrylic Alt: the same material, but thick and calm: a dense tint with much less see-through */
-:root[data-fx="acrylicAlt"] { --surface: rgb(255 255 255 / .7); --surface-container-low: rgb(255 255 255 / .8); --flyout: rgb(252 252 252 / .98); --dialog: rgb(243 243 243 / .97); }
-:root[data-fx="acrylicAlt"][data-scheme="dark"] { --surface: rgb(255 255 255 / .06); --surface-container-low: rgb(255 255 255 / .08); --flyout: rgb(44 44 44 / .98); --dialog: rgb(32 32 32 / .97); }
+:root[data-fx="acrylicAlt"] { --surface: rgb(255 255 255 / .7); --surface-container-low: rgb(255 255 255 / .8); --flyout: rgb(252 252 252 / .95); --dialog: rgb(243 243 243 / .88); }
+:root[data-fx="acrylicAlt"][data-scheme="dark"] { --surface: rgb(255 255 255 / .06); --surface-container-low: rgb(255 255 255 / .08); --flyout: rgb(44 44 44 / .95); --dialog: rgb(32 32 32 / .87); }
 :root[data-fx="acrylicAlt"] body { background: rgb(243 243 243 / .5) !important; }
 :root[data-fx="acrylicAlt"][data-scheme="dark"] body { background: rgb(32 32 32 / .55) !important; }
 /* Glassmorphism: frosted panels with a glowing edge on a soft colour glow */
@@ -318,8 +318,9 @@ kbd { font: inherit; font-size: .75rem; color: var(--on-surface-variant); }
 /* dialogs: opaque without Mica, otherwise Mica's dialog recipe on top of a blur */
 .solid { --surface: #FBFBFB; --surface-container-low: #F7F7F7; --surface-container: #F3F3F3; --control-hover: #F7F7F7; }
 :root[data-scheme="dark"] .solid { --surface: #272727; --surface-container-low: #2D2D2D; --surface-container: #202020; --control-hover: rgb(255 255 255 / .084); }
-:root[data-fx]:not([data-fx="none"]) .solid { --surface-container: var(--dialog); --surface: rgb(255 255 255 / .5); --surface-container-low: rgb(255 255 255 / .42); backdrop-filter: blur(30px) saturate(1.4); }
-:root[data-fx]:not([data-fx="none"])[data-scheme="dark"] .solid { --surface: rgb(255 255 255 / .05); --surface-container-low: rgb(255 255 255 / .07); }
+:root[data-fx]:not([data-fx="none"]) .solid { --surface-container: var(--dialog); --surface: color-mix(in srgb, var(--on-surface) 5%, transparent); --surface-container-low: color-mix(in srgb, var(--on-surface) 8%, transparent); --outline-variant: color-mix(in srgb, var(--on-surface) 16%, transparent); --control-hover: color-mix(in srgb, var(--on-surface) 10%, transparent); backdrop-filter: blur(30px) saturate(1.4); }
+:root[data-fx]:not([data-fx="none"])[data-scheme="dark"] .solid { --surface: color-mix(in srgb, var(--on-surface) 5%, transparent); --surface-container-low: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+/* inside dialogs the layers are always a few percent of the text colour over the dialog, so they read the same on every window effect */
 
 /* Fluent slider */
 .f-range { appearance: none; -webkit-appearance: none; background: transparent; height: 1.25rem; width: 100%; cursor: default; }
@@ -394,3 +395,13 @@ kbd { font: inherit; font-size: .75rem; color: var(--on-surface-variant); }
 :root[data-scheme="dark"] .fxp-win[data-m="frosted"] { background: rgb(40 40 46 / .68); }
 .fxp-win[data-m="glass"] { background: linear-gradient(135deg, rgb(255 255 255 / .34), rgb(255 255 255 / .06)); backdrop-filter: blur(8px); border: 1px solid rgb(255 255 255 / .6); border-radius: 10px; box-shadow: 0 8px 32px rgb(31 38 135 / .45); }
 :root[data-scheme="dark"] .fxp-win[data-m="glass"] { background: linear-gradient(135deg, rgb(255 255 255 / .16), rgb(255 255 255 / .03)); border-color: rgb(255 255 255 / .3); }
+
+
+/* ================================================================ dialogs, menus and dropdowns on the glass-like effects
+   backdrop-filter cannot see through the transparent window, so while a dialog is open the app behind it is blurred with a plain
+   filter and the dialog itself is translucent: it reads as acrylic and the text behind it stays unreadable. */
+:root:is([data-fx="acrylic"], [data-fx="acrylicAlt"], [data-fx="liquid"], [data-fx="frosted"], [data-fx="glass"])[data-modal] #root { filter: blur(7px) saturate(1.1); transition: filter .16s ease; }
+:root:is([data-fx="acrylic"], [data-fx="acrylicAlt"], [data-fx="liquid"], [data-fx="frosted"], [data-fx="glass"]):not([data-modal]) #root { transition: filter .12s ease; }
+/* menus and dropdowns: dense layer with a clear edge and shadow, so they separate from the window on every effect */
+:root[data-fx]:not([data-fx="none"]) :is([role="menu"], [data-select-pop]) { border: 1px solid color-mix(in srgb, var(--on-surface) 14%, transparent); box-shadow: 0 10px 28px rgb(0 0 0 / .3), 0 0 0 .5px rgb(0 0 0 / .12); }
+:root[data-fx]:not([data-fx="none"]) .solid { border: 1px solid color-mix(in srgb, var(--on-surface) 12%, transparent); box-shadow: 0 24px 60px rgb(0 0 0 / .38); }

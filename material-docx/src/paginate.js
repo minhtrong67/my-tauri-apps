@@ -27,6 +27,18 @@ export function initPaginate(editorEl, overlayEl, renderHF) {
 
 const HEAD_RE = /^H[1-6]$/;
 
+/** Number of grid columns of a table (so a spacer row spans exactly the table, never adds phantom columns). */
+function columnCount(table) {
+  let n = 1;
+  for (const tr of table.rows) {
+    if (tr.classList.contains('pg-sp')) continue;
+    let c = 0;
+    for (const cell of tr.cells) c += cell.colSpan || 1;
+    if (c > n) n = c;
+  }
+  return Math.min(n, 99);
+}
+
 /** Removes every spacer (and merges the text nodes that were split by inline spacers). */
 export function unpaginate() {
   if (!ed) return false;
@@ -116,7 +128,7 @@ function collectUnits() {
   return units;
 }
 
-function makeSpacer(kind, h) {
+function makeSpacer(kind, h, cols = 1) {
   const tag = kind === 'li' ? 'li' : kind === 'row' ? 'tr' : kind === 'inline' ? 'span' : 'div';
   const s = document.createElement(tag);
   s.className = 'pg-sp';
@@ -124,7 +136,7 @@ function makeSpacer(kind, h) {
   s.dataset.h = String(h);
   if (kind === 'row') {
     const td = document.createElement('td');
-    td.colSpan = 99;
+    td.colSpan = cols;
     td.style.height = h + 'px';
     s.appendChild(td);
   } else s.style.height = h + 'px';
@@ -351,7 +363,7 @@ export function paginate() {
   for (let i = actions.length - 1; i >= 0; i--) {
     const a = actions[i];
     if (a.type === 'before') {
-      const sp = makeSpacer(a.kind === 'row' ? 'row' : a.kind, Math.max(0, Math.round(a.h * 100) / 100));
+      const sp = makeSpacer(a.kind === 'row' ? 'row' : a.kind, Math.max(0, Math.round(a.h * 100) / 100), a.kind === 'row' ? columnCount(a.unit.table) : 1);
       if (a.usePrev && a.kind === 'block') {
         const prev = a.el.previousElementSibling;
         const mb = prev ? parseFloat(getComputedStyle(prev).marginBottom) || 0 : 0;

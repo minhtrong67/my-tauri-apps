@@ -104,6 +104,9 @@ pnpm web:build      # kiểm tra kiểu và build giao diện
 pnpm build              # tsc + vite build + tauri build → bộ cài NSIS
 pnpm build:portable     # một tệp .exe → download/Fluent-File-Portable.exe
 pnpm icons              # tạo lại icon app, bộ cài và gỡ cài (Python + Pillow)
+pnpm clean              # xoá thư mục build, cache, tệp rác, thư mục rỗng và tệp thừa của bản cũ
+pnpm clean:deep         # như trên, thêm node_modules và thư mục target của Rust
+pnpm unused             # báo cáo tệp, export và thư viện không dùng (knip)
 ```
 
 Bộ cài nằm ở `target/release/bundle/nsis/`. Chép vào `download/Fluent-File-Setup.exe` để trang giới thiệu dùng. Nếu build lỗi `ERR_PNPM_IGNORED_BUILDS`, giữ nguyên tệp `pnpm-workspace.yaml` đi kèm.

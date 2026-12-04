@@ -44,6 +44,9 @@ export function useAppEffects() {
     window.addEventListener('focus', f); return () => window.removeEventListener('focus', f);
   }, []);
 
+  // `data-modal` on <html> while any dialog is open: the effects below blur the app behind a translucent dialog
+  useEffect(() => useUI.subscribe((st) => { document.documentElement.toggleAttribute('data-modal', Object.values(st.modals).some(Boolean)); }), []);
+
   // window effect behind the app (Settings > Appearance). Each change first clears the previous effect (otherwise Windows keeps both
   // and they pile up), and changes are applied one after another. Without support the window just stays solid.
   const windowFx = useSettings((s) => s.windowFx);

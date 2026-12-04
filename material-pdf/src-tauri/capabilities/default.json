@@ -8,21 +8,14 @@
   "permissions": [
     "core:default",
     "core:window:allow-show",
-    "core:window:allow-set-size",
-    "core:window:allow-set-position",
     "core:window:allow-maximize",
     "core:window:allow-unmaximize",
     "core:window:allow-set-fullscreen",
     "core:window:allow-set-title",
-    "core:window:allow-is-maximized",
-    "core:window:allow-inner-size",
-    "core:window:allow-outer-position",
-    "core:window:allow-scale-factor",
-    "core:window:allow-available-monitors",
-    "core:window:allow-center",
+    "core:window:allow-destroy",
+    "core:window:allow-close",
     "dialog:default",
     "opener:default",
-    "core:window:allow-destroy",
-    "core:window:allow-close"
+    "window-state:default"
   ]
 }

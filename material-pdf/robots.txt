@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://minhtrong67.github.io/material-pdf/sitemap.xml

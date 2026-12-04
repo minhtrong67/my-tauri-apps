@@ -80,20 +80,15 @@ export function tone(hue, chroma, t) {
 
 export const SWATCHES = [
   { name: 'Blue', vi: 'Xanh dương', hex: '#2B579A' },
-  { name: 'Light blue', vi: 'Xanh da trời', hex: '#0B7BD0' },
-  { name: 'Cyan', vi: 'Lục lam', hex: '#00838F' },
-  { name: 'Teal', vi: 'Xanh ngọc', hex: '#00796B' },
-  { name: 'Green', vi: 'Xanh lá', hex: '#3B7D2C' },
-  { name: 'Lime', vi: 'Xanh chanh', hex: '#7A8B00' },
-  { name: 'Amber', vi: 'Hổ phách', hex: '#B26A00' },
-  { name: 'Orange', vi: 'Cam', hex: '#D4570A' },
-  { name: 'Deep orange', vi: 'Cam đậm', hex: '#BF360C' },
-  { name: 'Red', vi: 'Đỏ', hex: '#C62828' },
-  { name: 'Pink', vi: 'Hồng', hex: '#C2185B' },
-  { name: 'Purple', vi: 'Tím', hex: '#8E24AA' },
-  { name: 'Violet', vi: 'Tím than', hex: '#6750A4' },
   { name: 'Indigo', vi: 'Chàm', hex: '#3949AB' },
-  { name: 'Brown', vi: 'Nâu', hex: '#6D4C41' },
+  { name: 'Purple', vi: 'Tím', hex: '#8E24AA' },
+  { name: 'Pink', vi: 'Hồng', hex: '#C2185B' },
+  { name: 'Red', vi: 'Đỏ', hex: '#C62828' },
+  { name: 'Orange', vi: 'Cam', hex: '#D4570A' },
+  { name: 'Amber', vi: 'Hổ phách', hex: '#B26A00' },
+  { name: 'Green', vi: 'Xanh lá', hex: '#3B7D2C' },
+  { name: 'Teal', vi: 'Xanh ngọc', hex: '#00796B' },
+  { name: 'Cyan', vi: 'Lục lam', hex: '#00838F' },
   { name: 'Slate', vi: 'Xám xanh', hex: '#546E7A' },
 ];
 

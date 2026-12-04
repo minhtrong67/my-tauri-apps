@@ -355,7 +355,7 @@ export function ribbonDef({ openBackstage, toggleFullscreen, cycleTheme }) {
     id: 'review', l: 'tab.review',
     groups: [
       { l: 'g.proofing', items: [
-        B({ size: 'lg', ic: 'spell', l: 'rb.spelling', tip: 'tip.spelling', active: () => settings.spell, run: () => { settings.spell = !settings.spell; saveSettings(); editor.spellcheck = settings.spell; bus.emit('selection'); toast.info(t(settings.spell ? 'toast.spellOn' : 'toast.spellOff')); } }),
+        B({ size: 'lg', ic: 'spell', l: 'rb.spelling', tip: 'tip.spelling', active: () => settings.spell, run: () => { settings.spell = !settings.spell; saveSettings(); editor.spellcheck = settings.spell; bus.emit('selection'); } }),
         B({ size: 'lg', ic: 'wordcount', l: 'rb.wordCount', tip: 'tip.wordCount', run: () => D.openWordCount() }),
       ] },
       { l: 'g.speech', items: [

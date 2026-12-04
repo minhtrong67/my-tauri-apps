@@ -6,11 +6,16 @@
   <meta name="theme-color" content="#f8f9ff" />
   <title>Material Docx</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg" />
-  <link rel="stylesheet" href="fonts.css" />
   <link rel="stylesheet" href="style.css" />
   <style id="print-style"></style>
 </head>
 <body class="view-print">
+  <!-- Startup screen: shown until the first render is ready, then fades out -->
+  <div id="splash" role="status" aria-live="polite">
+    <img class="sp-logo" src="logo.svg" alt="" width="96" height="96" draggable="false" />
+    <div class="sp-loader" aria-hidden="true"><i></i></div>
+  </div>
+  <div id="busy" class="busy" hidden role="progressbar" aria-label="Loading"><i></i></div>
   <div id="app">
     <!-- Title bar: quick access, document name, search, theme, settings -->
     <header id="titlebar">

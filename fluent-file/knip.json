@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["src/main.tsx", "vite.config.ts", "scripts/*.mjs", "tools/*.mjs"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/*.mjs", "tools/*.mjs"],
+  "ignore": ["src/lib/*.generated.ts"],
+  "ignoreBinaries": ["python", "tauri"],
+  "ignoreDependencies": ["tailwindcss", "@tailwindcss/vite", "@tauri-apps/cli"]
+}

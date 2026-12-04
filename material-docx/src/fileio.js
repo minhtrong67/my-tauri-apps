@@ -5,7 +5,7 @@ import { settings, saveSettings } from './settings.js';
 import { editor, setContent, cleanHtml, sanitizeHtml, historyReset, settle, markDirty } from './editor.js';
 import { exportDocx, importDocx, bytesToB64 } from './docx.js';
 import { t, lang } from './i18n.js';
-import { toast, askConfirm } from './popup.js';
+import { toast, askConfirm, withBusy } from './popup.js';
 import { paginate, unpaginate, layout } from './paginate.js';
 import { headingList } from './cmds.js';
 import { OPEN_TYPES, OPEN_EXT, kindOf, readText, readDelimited, readMarkdown, readRtf, readOdt } from './readers.js';
@@ -205,9 +205,9 @@ export async function loadBytes(path, bytes) {
   addRecent(path);
   settle({ record: false });
   const names = (list) => list.map((k) => t('lost.' + k)).join(', ');
-  if (lostParts.length) toast.warning(t('toast.lost', { items: names(lostParts) }) + (keptParts.length ? ' ' + t('toast.keptShort', { items: names(keptParts) }) : ''), 10000);
-  else if (keptParts.length) toast.info(t('toast.kept', { items: names(keptParts) }), 8000);
-  else toast.success(t('toast.opened', { name: baseName(path) }));
+  // Only speak up when something about the file needs attention; a normal open is visible in the tab itself.
+  if (lostParts.length) toast.warning(t('toast.lost', { items: names(lostParts) }) + (keptParts.length ? ' ' + t('toast.keptShort', { items: names(keptParts) }) : ''), 6500);
+  else if (keptParts.length) toast.info(t('toast.kept', { items: names(keptParts) }), 5000);
   return true;
 }
 
@@ -216,8 +216,8 @@ export async function openDoc(pathArg) {
     const res = pathArg ? { path: pathArg, bytes: b64ToBytes(await invoke('read_file_b64', { path: pathArg })) } : await pickOpen();
     if (!res) return;
     if (!(await confirmDiscard(res.path))) return;
-    try { await loadBytes(res.path, res.bytes); } catch (err) { if (tabHooks.cleanup) tabHooks.cleanup(); throw err; }
-  } catch (err) { toast.error(t('toast.error', { msg: errMsg(err) }), 6000); }
+    try { await withBusy(() => loadBytes(res.path, res.bytes)); } catch (err) { if (tabHooks.cleanup) tabHooks.cleanup(); throw err; }
+  } catch (err) { toast.error(t('toast.error', { msg: errMsg(err) }), 5000); }
 }
 
 /* ------------------------------ export / save ------------------------------ */
@@ -238,7 +238,9 @@ function buildBytes(ext) {
   return Promise.resolve(new TextEncoder().encode(txt));
 }
 
+let saving = false;
 export async function saveDoc(forceAs = false, forceExt) {
+  if (saving) return false; // a second Ctrl+S while writing would only race the first
   try {
     let path = doc.path;
     if (forceExt && path) path = path.replace(/\.[^.\\/]+$/, '') + '.' + forceExt;
@@ -251,8 +253,8 @@ export async function saveDoc(forceAs = false, forceExt) {
       if (!extOf(path)) path += '.' + (forceExt || 'docx');
     }
     const ext = extOf(path);
-    const bytes = await buildBytes(ext);
-    await writeBytes(path, bytes);
+    saving = true;
+    await withBusy(async () => { await writeBytes(path, await buildBytes(ext)); });
     const asCopy = !!forceExt && ext !== 'docx' && ext !== extOf(doc.path || '');
     if (!asCopy) {
       doc.path = path;
@@ -264,12 +266,12 @@ export async function saveDoc(forceAs = false, forceExt) {
       updateTitle();
       bus.emit('saved');
     }
-    toast.success(t('toast.saved', { name: baseName(path) }));
+    if (asCopy) toast.success(t('toast.saved', { name: baseName(path) })); // a normal save is shown by the title bar
     return true;
   } catch (err) {
-    toast.error(t('toast.error', { msg: errMsg(err) }), 6000);
+    toast.error(t('toast.error', { msg: errMsg(err) }), 5000);
     return false;
-  }
+  } finally { saving = false; }
 }
 
 /* ------------------------------ print ------------------------------ */
@@ -300,7 +302,7 @@ ${doc.diffFirst ? '@page :first { @top-left{content:none} @top-center{content:no
 ${pageBg}`;
 }
 export async function printDoc() {
-  toast.info(t('toast.printHint'), 4200);
+  toast.info(t('toast.printHint'), 3500);
   unpaginate();
   $('#print-style').textContent = printCss();
   document.body.classList.add('printing');
@@ -319,7 +321,7 @@ export async function printDoc() {
 
 export async function exitApp() {
   if (!(await confirmExit())) return;
-  if (T) await T.window.getCurrentWindow().destroy();
+  if (T) { try { await invoke('quit_app'); } catch { await T.window.getCurrentWindow().destroy(); } }
   else window.close();
 }
 export { invoke, T, markDirty, historyReset, headingList, applyMeta, MARGIN_PRESETS, layout };

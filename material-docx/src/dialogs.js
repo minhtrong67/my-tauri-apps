@@ -3,10 +3,10 @@ import { $, el, esc, pxToCm, cmToPx, round, ptToPx, pxToPt } from './util.js';
 import { icon } from './icons.js';
 import { t, lang } from './i18n.js';
 import { doc, bus, PAPERS, MARGIN_PRESETS } from './state.js';
-import { settings, saveSettings, units, DEFAULTS } from './settings.js';
+import { settings, saveSettings, units, DEFAULTS, APP } from './settings.js';
 import { SWATCHES } from './theme.js';
 import { formDialog, closePopup, openPopover, toast, askConfirm, select as csel } from './popup.js';
-import { refreshTheme, setTheme, setSeed, refreshLanguage, applyUiFont, applyUiSize } from './appearance.js';
+import { refreshTheme, setTheme, setSeed, setAccentAuto, effectiveSeed, refreshLanguage, applyUiSize } from './appearance.js';
 import { FONTS, SIZES, SYMBOLS, insertText, setParagraph, setLink, currentLink, removeLink, formatDate, setHeaderFooter, queryState, setFont, setSize, setColor, toggle } from './cmds.js';
 import { insertTable, TABLE_STYLES, splitCell } from './tables.js';
 import { setImageSize, imageSize, setAlt } from './images.js';
@@ -306,45 +306,57 @@ export function openShortcuts() {
   dlg.showModal();
 }
 
+/* ------------------------------ about ------------------------------ */
 export function aboutNode() {
+  const row = (ic, label, val) => `<div class="about-row"><span class="ar-ic">${icon(ic)}</span><span class="ar-l">${esc(label)}</span><span class="ar-v">${val}</span></div>`;
   const w = el('div', { class: 'about' });
   w.innerHTML = `
-    <svg viewBox="0 0 32 32" class="about-logo"><rect width="32" height="32" rx="8" fill="var(--md-primary)"/><path d="M9 8h9l5 5v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" fill="var(--md-on-primary)"/><path d="M18 8v5h5z" fill="var(--md-primary-container)"/><path d="M11 17h10M11 20.500h10M11 24h6" stroke="var(--md-primary)" stroke-width="1.700" stroke-linecap="round"/></svg>
-    <h3>Material Docx</h3>
-    <p class="about-v">${esc(t('about.version'))} 2.3.0</p>
-    <p class="about-d">${esc(t('about.desc'))}</p>
-    <div class="credit"><span>${esc(t('about.by'))}</span><b class="author">minhtrong67</b><span>${esc(t('about.with'))}</span><b class="ai">Claude</b></div>`;
+    <div class="about-hero">
+      <img class="about-logo" src="logo.svg" alt="" width="88" height="88" draggable="false" />
+      <h3>${esc(APP.name)}</h3>
+      <span class="about-ver">${esc(t('about.version'))} ${esc(APP.version)}</span>
+      <p class="about-d">${esc(t('about.desc'))}</p>
+    </div>
+    <div class="about-list">
+      ${row('author', t('about.author'), `<b>${esc(APP.author)}</b>`)}
+      ${row('sparkle', t('about.ai'), `<b class="ai-chip">${esc(APP.ai)}</b>`)}
+      ${row('info', t('about.license'), esc(APP.license))}
+    </div>`;
+  const app = window.__TAURI__ && window.__TAURI__.app;
+  if (app && app.getVersion) app.getVersion().then((v) => { const n = w.querySelector('.about-ver'); if (v && n) n.textContent = `${t('about.version')} ${v}`; }).catch(() => {});
   return w;
 }
 export function openAbout() {
   const dlg = el('dialog', { class: 'dialog confirm about-dlg' });
-  dlg.append(aboutNode(), el('div', { class: 'dlg-actions' }, el('span', { class: 'spacer' }), el('button', { class: 'btn filled', type: 'button', html: icon('close') + `<span>${esc(t('btn.close'))}</span>`, onclick: () => { dlg.close(); setTimeout(() => dlg.remove(), 250); } })));
+  const done = () => { dlg.close(); setTimeout(() => dlg.remove(), 250); };
+  dlg.append(aboutNode(), el('div', { class: 'dlg-actions' }, el('span', { class: 'spacer' }), el('button', { class: 'btn filled', type: 'button', html: icon('check') + `<span>${esc(t('btn.close'))}</span>`, onclick: done })));
   document.body.append(dlg);
-  dlg.addEventListener('cancel', (e) => { e.preventDefault(); dlg.close(); setTimeout(() => dlg.remove(), 250); });
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(); });
   dlg.showModal();
 }
 
 /* ------------------------------ settings ------------------------------ */
-export const UI_FONTS = ['Roboto', 'Inter', 'Open Sans', 'Lexend', 'Noto Sans']; // bundled with the app (src/fonts)
+const SET_PAGES = ['appearance', 'window', 'language', 'editing', 'about'];
 
 export function openSettings(startPage) {
   if ($('#dlg-settings')) return;
   const dlg = el('dialog', { class: 'dialog settings', id: 'dlg-settings' });
+  let page = SET_PAGES.includes(startPage) ? startPage : 'appearance';
+  const offs = [];
 
   /* ---- small builders ---- */
   const card = (...rows) => el('div', { class: 'set-card' }, ...rows);
-  const row = (label, ctl, hint, ic) => el('div', { class: 'set-row' },
-    ic ? el('span', { class: 'set-ic', html: icon(ic) }) : null,
+  const row = (label, ctl, hint) => el('div', { class: 'set-row' },
     el('div', { class: 'set-l' }, el('span', { class: 'set-t', text: label }), hint ? el('small', { text: hint }) : null),
     el('div', { class: 'set-c' }, ctl));
   const stack = (label, hint, ctl) => el('div', { class: 'set-row stack' },
     el('div', { class: 'set-l' }, el('span', { class: 'set-t', text: label }), hint ? el('small', { text: hint }) : null), ctl);
   const segBtns = (items, get, set) => {
-    const seg = el('div', { class: 'seg' });
-    const paint = () => { for (const b of seg.children) b.classList.toggle('on', b.dataset.v === get()); };
+    const seg = el('div', { class: 'seg', role: 'radiogroup' });
+    const paint = () => { for (const b of seg.children) { const on = b.dataset.v === get(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } };
     for (const [v, label, ic] of items) {
-      const b = el('button', { type: 'button', dataset: { v }, html: (ic ? icon(ic) : '') + `<span>${esc(label)}</span>` });
-      b.onclick = () => { set(v); paint(); };
+      const b = el('button', { type: 'button', role: 'radio', dataset: { v }, html: (ic ? icon(ic) : '') + `<span>${esc(label)}</span>` });
+      b.onclick = () => { if (get() === v) return; set(v); paint(); };
       seg.append(b);
     }
     paint();
@@ -352,148 +364,180 @@ export function openSettings(startPage) {
   };
   const select = (opts, get, set) => csel({ options: opts, value: get(), onChange: set });
   const toggle = (get, set) => {
-    const i = el('input', { type: 'checkbox', class: 'switch' });
+    const i = el('input', { type: 'checkbox', class: 'switch', role: 'switch' });
     i.checked = !!get();
     i.onchange = () => set(i.checked);
     return i;
   };
 
   /* ---- appearance ---- */
-  const vi = lang() === 'vi';
-  const swatches = el('div', { class: 'swatches' });
-  const paintSw = () => { for (const b of swatches.children) b.classList.toggle('on', !!b.dataset.hex && b.dataset.hex.toLowerCase() === settings.seed.toLowerCase()); };
-  const custom = el('input', { type: 'color', class: 'custom-color', value: /^#[0-9a-f]{6}$/i.test(settings.seed) ? settings.seed : DEFAULTS.seed, 'aria-label': t('set.customColor') });
-  for (const s of SWATCHES) {
-    const name = vi ? s.vi : s.name;
-    const b = el('button', { class: 'swatch', type: 'button', dataset: { hex: s.hex }, title: name, 'aria-label': name, html: icon('check') });
-    b.style.setProperty('--c', s.hex);
-    b.onclick = () => { setSeed(s.hex); custom.value = s.hex; paintSw(); };
-    swatches.append(b);
-  }
-  custom.oninput = () => { setSeed(custom.value); paintSw(); };
-  swatches.append(el('label', { class: 'swatch custom', title: t('set.customColor') }, el('span', { html: icon('accent') }), custom));
-  paintSw();
-  const resetColor = el('button', { class: 'btn tonal sm', type: 'button', html: icon('undo') + `<span>${esc(t('set.resetColor'))}</span>`, onclick: () => { setSeed(DEFAULTS.seed); custom.value = DEFAULTS.seed; paintSw(); } });
-
-  const uiFontSel = select([['system', t('set.fontSystem')], ...UI_FONTS.map((f) => [f, f])], () => settings.uiFont || 'system', (v) => { settings.uiFont = v; saveSettings(); applyUiFont(); });
-
-  const pageAppearance = el('div', { class: 'set-page' },
-    el('h3', { class: 'set-h', text: t('set.appearance') }),
-    card(
-      row(t('set.theme'), segBtns([['light', t('theme.light'), 'sun'], ['dark', t('theme.dark'), 'moon'], ['system', t('theme.system'), 'auto']], () => settings.theme, (v) => setTheme(v)), t('set.themeD'), 'accent'),
-      row(t('set.darkPage'), toggle(() => settings.darkPage, (v) => { settings.darkPage = v; saveSettings(); refreshTheme(); }), t('set.darkPageD'), 'moon')),
-    card(stack(t('set.accent'), t('set.accentD'), swatches), el('div', { class: 'set-foot' }, resetColor)),
-    card(
-      row(t('set.uiFont'), uiFontSel, t('set.uiFontD'), 'textcolor'),
-      row(t('set.uiSize'), segBtns([['small', t('size.small'), 'fontshrink'], ['medium', t('size.medium'), 'case'], ['large', t('size.large'), 'fontgrow']], () => settings.uiSize, (v) => { settings.uiSize = v; saveSettings(); applyUiSize(); }), t('set.uiSizeD'), 'fontgrow')));
+  const buildAppearance = () => {
+    const vi = lang() === 'vi';
+    const autoSw = toggle(() => settings.accentAuto, (v) => setAccentAuto(v));
+    const dot = el('span', { class: 'auto-dot', 'aria-hidden': 'true' });
+    const swatches = el('div', { class: 'swatches', role: 'radiogroup', 'aria-label': t('set.color') });
+    const custom = el('input', { type: 'color', class: 'custom-color', value: settings.seed, 'aria-label': t('set.customColor') });
+    const customSw = el('label', { class: 'swatch custom', title: t('set.customColor') }, el('span', { html: icon('accent') }), el('span', { class: 'sw-check', html: icon('check') }), custom);
+    const isPreset = (hex) => SWATCHES.some((s) => s.hex.toLowerCase() === hex.toLowerCase());
+    const paint = () => {
+      const auto = !!settings.accentAuto;
+      autoSw.checked = auto;
+      dot.style.background = effectiveSeed();
+      swatches.classList.toggle('dim', auto);
+      for (const b of swatches.children) {
+        const on = !auto && !!b.dataset.hex && b.dataset.hex.toLowerCase() === settings.seed.toLowerCase();
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on);
+      }
+      const picked = !auto && !isPreset(settings.seed);
+      customSw.classList.toggle('on', picked);
+      customSw.style.setProperty('--c', settings.seed);
+    };
+    for (const s of SWATCHES) {
+      const name = vi ? s.vi : s.name;
+      const b = el('button', { class: 'swatch', type: 'button', role: 'radio', dataset: { hex: s.hex }, title: name, 'aria-label': name, html: icon('check') });
+      b.style.setProperty('--c', s.hex);
+      b.onclick = () => { setSeed(s.hex); custom.value = s.hex; };
+      swatches.append(b);
+    }
+    custom.oninput = () => setSeed(custom.value, true);   // live preview while dragging
+    custom.onchange = () => setSeed(custom.value);
+    swatches.append(customSw);
+    offs.push(bus.on('accent-mode', paint), bus.on('theme', paint));
+    paint();
+    return el('div', { class: 'set-page' },
+      el('h3', { class: 'set-h', text: t('set.appearance') }),
+      card(
+        row(t('set.theme'), segBtns([['light', t('theme.light'), 'sun'], ['dark', t('theme.dark'), 'moon'], ['system', t('theme.system'), 'auto']], () => settings.theme, (v) => setTheme(v))),
+        row(t('set.darkPage'), toggle(() => settings.darkPage, (v) => { settings.darkPage = v; saveSettings(); refreshTheme(); }), t('set.darkPageD'))),
+      card(
+        row(t('set.accentAuto'), el('div', { class: 'set-inline' }, dot, autoSw), t('set.accentAutoD')),
+        stack(t('set.color'), null, swatches)),
+      card(row(t('set.uiSize'), segBtns([['small', t('size.small')], ['medium', t('size.medium')], ['large', t('size.large')]], () => settings.uiSize, (v) => { settings.uiSize = v; saveSettings(); applyUiSize(); }))));
+  };
 
   /* ---- window ---- */
-  const startCards = el('div', { class: 'start-cards' });
-  const paintStart = () => { for (const b of startCards.children) { const on = b.dataset.v === settings.start; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } };
-  for (const [v, ic, title, desc] of [['remember', 'window', t('set.startRemember'), t('set.startRememberD')], ['maximized', 'fullscreen', t('set.startMax'), t('set.startMaxD')]]) {
-    const b = el('button', { class: 'start-card', type: 'button', role: 'radio', dataset: { v }, html: `<span class="sc-ic">${icon(ic)}</span><span class="sc-t"><b>${esc(title)}</b><small>${esc(desc)}</small></span><span class="sc-radio"></span>` });
-    b.onclick = () => { if (settings.start === v) return; settings.start = v; saveSettings(); bus.emit('start-changed', v); paintStart(); toast.info(t('set.startNote')); };
-    startCards.append(b);
-  }
-  paintStart();
-  const pageWindow = el('div', { class: 'set-page' },
-    el('h3', { class: 'set-h', text: t('set.window') }),
-    el('p', { class: 'set-note', text: t('set.windowD') }), startCards);
+  const buildWindow = () => {
+    const cards = el('div', { class: 'start-cards', role: 'radiogroup' });
+    const paint = () => { for (const b of cards.children) { const on = b.dataset.v === settings.start; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } };
+    for (const [v, ic, title, desc] of [['remember', 'window', t('set.startRemember'), t('set.startRememberD')], ['maximized', 'fullscreen', t('set.startMax'), t('set.startMaxD')]]) {
+      const b = el('button', { class: 'start-card', type: 'button', role: 'radio', dataset: { v }, html: `<span class="sc-ic">${icon(ic)}</span><span class="sc-t"><b>${esc(title)}</b><small>${esc(desc)}</small></span><span class="sc-radio"></span>` });
+      b.onclick = () => { if (settings.start === v) return; settings.start = v; saveSettings(); bus.emit('start-changed', v); paint(); };
+      cards.append(b);
+    }
+    paint();
+    return el('div', { class: 'set-page' }, el('h3', { class: 'set-h', text: t('set.window') }), cards);
+  };
 
   /* ---- language ---- */
-  const pageLang = el('div', { class: 'set-page' },
+  const buildLanguage = () => el('div', { class: 'set-page' },
     el('h3', { class: 'set-h', text: t('set.language') }),
     card(
-      row(t('set.uiLang'), select([['auto', t('lang.auto')], ['en', 'English'], ['vi', 'Tiếng Việt']], () => settings.lang, (v) => { settings.lang = v; saveSettings(); refreshLanguage(); }), t('set.uiLangD'), 'globe'),
-      row(t('set.units'), select([['auto', t('lang.auto')], ['cm', t('units.cm')], ['in', t('units.in')]], () => settings.units, (v) => { settings.units = v; saveSettings(); drawRuler(); }), t('set.unitsD'), 'ruler')));
+      row(t('set.uiLang'), segBtns([['en', 'English'], ['vi', 'Tiếng Việt'], ['auto', t('lang.system')]], () => settings.lang, (v) => { settings.lang = v; saveSettings(); refreshLanguage(); })),
+      row(t('set.units'), select([['auto', t('lang.system')], ['cm', t('units.cm')], ['in', t('units.in')]], () => settings.units, (v) => { settings.units = v; saveSettings(); drawRuler(); }), t('set.unitsD'))));
 
   /* ---- editing ---- */
-  const preview = el('div', { class: 'font-preview', text: t('set.previewText') });
-  const paintPreview = () => { preview.style.fontFamily = `'${settings.font}', var(--font)`; preview.style.fontSize = Math.min(24, Math.max(12, settings.fontSize * 1.4)) + 'px'; };
-  paintPreview();
-  const authorIn = el('input', { class: 'field', type: 'text', value: settings.author || '', placeholder: t('set.authorPh'), maxlength: 80 });
-  authorIn.oninput = () => { settings.author = authorIn.value; saveSettings(); };
-  const pageEditing = el('div', { class: 'set-page' },
-    el('h3', { class: 'set-h', text: t('set.editing') }),
-    card(
-      row(t('set.font'), select(FONTS.map((f) => [f, f]), () => settings.font, (v) => { settings.font = v; saveSettings(); refreshTheme(); paintPreview(); bus.emit('settings-doc'); }), null, 'textcolor'),
-      row(t('set.fontSize'), select(SIZES.map((s) => [String(s), s + ' pt']), () => String(settings.fontSize), (v) => { settings.fontSize = parseFloat(v); saveSettings(); document.documentElement.style.setProperty('--doc-size', v + 'pt'); paintPreview(); bus.emit('settings-doc'); }), null, 'fontgrow'),
-      el('div', { class: 'set-row stack' }, preview)),
-    card(
-      row(t('set.spell'), toggle(() => settings.spell, (v) => { settings.spell = v; saveSettings(); editor.spellcheck = v; })),
-      row(t('set.autocorrect'), toggle(() => settings.autocorrect, (v) => { settings.autocorrect = v; saveSettings(); }), t('set.autocorrectD')),
-      row(t('set.autosave'), toggle(() => settings.autosave, (v) => { settings.autosave = v; saveSettings(); }), t('set.autosaveD'))),
-    card(row(t('set.author'), authorIn, t('set.authorD'))));
+  const buildEditing = () => {
+    const preview = el('div', { class: 'font-preview', text: t('set.previewText') });
+    const paintPreview = () => { preview.style.fontFamily = `'${settings.font}', var(--font)`; preview.style.fontSize = Math.min(24, Math.max(12, settings.fontSize * 1.4)) + 'px'; };
+    paintPreview();
+    const authorIn = el('input', { class: 'field', type: 'text', value: settings.author || '', placeholder: t('set.authorPh'), maxlength: 80, 'aria-label': t('set.author') });
+    authorIn.oninput = () => { settings.author = authorIn.value; saveSettings(); };
+    return el('div', { class: 'set-page' },
+      el('h3', { class: 'set-h', text: t('set.editing') }),
+      card(
+        row(t('set.font'), select(FONTS.map((f) => [f, f]), () => settings.font, (v) => { settings.font = v; saveSettings(); refreshTheme(); paintPreview(); bus.emit('settings-doc'); })),
+        row(t('set.fontSize'), select(SIZES.map((s) => [String(s), s + ' pt']), () => String(settings.fontSize), (v) => { settings.fontSize = parseFloat(v); saveSettings(); document.documentElement.style.setProperty('--doc-size', v + 'pt'); paintPreview(); bus.emit('settings-doc'); })),
+        el('div', { class: 'set-row stack' }, preview)),
+      card(
+        row(t('set.spell'), toggle(() => settings.spell, (v) => { settings.spell = v; saveSettings(); editor.spellcheck = v; })),
+        row(t('set.autocorrect'), toggle(() => settings.autocorrect, (v) => { settings.autocorrect = v; saveSettings(); }), t('set.autocorrectD')),
+        row(t('set.autosave'), toggle(() => settings.autosave, (v) => { settings.autosave = v; saveSettings(); }), t('set.autosaveD'))),
+      card(row(t('set.author'), authorIn, t('set.authorD'))));
+  };
 
   /* ---- about ---- */
-  const resetAll = el('button', { class: 'btn tonal danger-soft', type: 'button', html: icon('undo') + `<span>${esc(t('set.resetAll'))}</span>`, onclick: async () => {
+  const resetAll = async () => {
     const r = await askConfirm({ title: t('set.resetAll'), msg: t('set.resetAllD'), yes: t('set.resetAll'), cancel: true, yesIcon: 'undo', tone: 'danger', badge: 'warn' });
     if (r !== 'yes') return;
-    const keep = { recent: settings.recent, migrated2: settings.migrated2 };
+    const keep = { recent: settings.recent, migrated2: settings.migrated2, migrated3: settings.migrated3 };
     Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), keep);
     saveSettings();
-    refreshLanguage(); refreshTheme();
     editor.spellcheck = !!settings.spell;
     document.documentElement.style.setProperty('--doc-size', settings.fontSize + 'pt');
-    bus.emit('start-changed', settings.start); bus.emit('settings-doc');
+    refreshTheme();
+    refreshLanguage();            // rebuilds this dialog in the new language
+    bus.emit('start-changed', settings.start); bus.emit('settings-doc'); bus.emit('accent-mode');
     drawRuler();
-    close();
-    setTimeout(() => { openSettings('about'); toast.success(t('set.resetDone')); }, 260);
-  } });
-  const pageAbout = el('div', { class: 'set-page' },
-    el('h3', { class: 'set-h', text: t('set.about') }),
-    card(el('div', { class: 'set-row stack center' }, aboutNode())),
-    card(row(t('set.resetAll'), resetAll, t('set.resetAllD'), 'undo')));
-
-  /* ---- navigation (rail on wide screens, chips on narrow ones) ---- */
-  const PAGES = [
-    ['appearance', 'accent', t('set.appearance'), pageAppearance],
-    ['window', 'window', t('set.window'), pageWindow],
-    ['language', 'globe', t('set.language'), pageLang],
-    ['editing', 'edit', t('set.editing'), pageEditing],
-    ['about', 'info', t('set.about'), pageAbout],
-  ];
-  const nav = el('nav', { class: 'set-nav', role: 'tablist', 'aria-orientation': 'vertical' });
-  const pages = el('div', { class: 'set-pages' });
-  const show = (id) => {
-    for (const b of nav.children) { const on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
-    for (const [pid, , , node] of PAGES) node.hidden = pid !== id;
-    pages.scrollTop = 0;
   };
-  for (const [id, ic, label, node] of PAGES) {
-    const b = el('button', { class: 'set-tab', type: 'button', role: 'tab', dataset: { id }, html: icon(ic) + `<span>${esc(label)}</span>` });
-    b.onclick = () => show(id);
-    nav.append(b);
-    node.hidden = true;
-    pages.append(node);
-  }
-  nav.addEventListener('keydown', (e) => {
-    const k = e.key;
-    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(k)) return;
-    e.preventDefault();
-    const tabs = [...nav.children];
-    let i = tabs.findIndex((b) => b.classList.contains('on'));
-    i = k === 'Home' ? 0 : k === 'End' ? tabs.length - 1 : (i + (k === 'ArrowDown' || k === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-    show(tabs[i].dataset.id); tabs[i].focus();
-  });
+  const buildAbout = () => el('div', { class: 'set-page' },
+    el('h3', { class: 'set-h', text: t('set.about') }),
+    aboutNode(),
+    card(row(t('set.resetAll'), el('button', { class: 'btn tonal danger-soft sm', type: 'button', html: icon('undo') + `<span>${esc(t('btn.reset'))}</span>`, onclick: resetAll }), t('set.resetAllD'))));
 
-  const head = el('div', { class: 'set-head' },
-    el('h2', { html: icon('gear') + `<span>${esc(t('settings.title'))}</span>` }),
-    el('button', { class: 'icon-btn', type: 'button', html: icon('close'), 'aria-label': t('btn.close'), onclick: () => close() }));
-  const foot = el('div', { class: 'dlg-actions' },
-    el('button', { class: 'btn text', type: 'button', html: icon('keyboard') + `<span>${esc(t('set.shortcuts'))}</span>`, onclick: () => openShortcuts() }),
-    el('span', { class: 'spacer' }),
-    el('button', { class: 'btn filled', type: 'button', html: icon('check') + `<span>${esc(t('btn.done'))}</span>`, onclick: () => close() }));
-  dlg.append(head, el('div', { class: 'set-main' }, nav, pages), foot);
-  document.body.append(dlg);
-  const close = () => { dlg.close(); setTimeout(() => dlg.remove(), 260); };
+  /* ---- shell: rail on wide windows, chips on narrow ones ---- */
+  const mount = () => {
+    for (const off of offs.splice(0)) off();
+    const NAV = [
+      ['appearance', 'accent', t('set.appearance'), buildAppearance],
+      ['window', 'window', t('set.window'), buildWindow],
+      ['language', 'globe', t('set.language'), buildLanguage],
+      ['editing', 'edit', t('set.editing'), buildEditing],
+      ['about', 'info', t('set.about'), buildAbout],
+    ];
+    const nav = el('nav', { class: 'set-nav', role: 'tablist', 'aria-orientation': 'vertical' });
+    const pages = el('div', { class: 'set-pages' });
+    const nodes = {};
+    const show = (id) => {
+      page = id;
+      for (const b of nav.children) { const on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
+      for (const [pid, , , build] of NAV) {
+        if (pid === id && !nodes[pid]) { nodes[pid] = build(); pages.append(nodes[pid]); }   // pages are built when first opened
+        if (nodes[pid]) nodes[pid].hidden = pid !== id;
+      }
+      pages.scrollTop = 0;
+    };
+    for (const [id, ic, label] of NAV) {
+      const b = el('button', { class: 'set-tab', type: 'button', role: 'tab', dataset: { id }, html: icon(ic) + `<span>${esc(label)}</span>` });
+      b.onclick = () => show(id);
+      nav.append(b);
+    }
+    nav.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(k)) return;
+      e.preventDefault();
+      const tabs = [...nav.children];
+      let i = tabs.findIndex((b) => b.classList.contains('on'));
+      i = k === 'Home' ? 0 : k === 'End' ? tabs.length - 1 : (i + (k === 'ArrowDown' || k === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      show(tabs[i].dataset.id); tabs[i].focus();
+    });
+    const head = el('div', { class: 'set-head' },
+      el('h2', { html: icon('gear') + `<span>${esc(t('settings.title'))}</span>` }),
+      el('button', { class: 'icon-btn', type: 'button', html: icon('close'), 'aria-label': t('btn.close'), onclick: () => close() }));
+    const foot = el('div', { class: 'dlg-actions' },
+      el('button', { class: 'btn text', type: 'button', html: icon('keyboard') + `<span>${esc(t('set.shortcuts'))}</span>`, onclick: () => openShortcuts() }),
+      el('span', { class: 'spacer' }),
+      el('button', { class: 'btn filled', type: 'button', html: icon('check') + `<span>${esc(t('btn.done'))}</span>`, onclick: () => close() }));
+    dlg.replaceChildren(head, el('div', { class: 'set-main' }, nav, pages), foot);
+    show(page);
+    return nav;
+  };
+
+  function close() {
+    for (const off of offs.splice(0)) off();
+    offLang();
+    dlg.close();
+    setTimeout(() => dlg.remove(), 260);
+  }
+  const offLang = bus.on('lang', () => { const keep = page; mount(); page = keep; dlg.querySelector('.set-tab.on')?.focus({ preventScroll: true }); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   dlg.addEventListener('mousedown', (e) => {
     if (e.target !== dlg) return;
     const r = dlg.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
   });
-  show(PAGES.some((p) => p[0] === startPage) ? startPage : 'appearance');
+  const nav = mount();
+  document.body.append(dlg);
   dlg.showModal();
   const cur = nav.querySelector('.on'); if (cur) cur.focus({ preventScroll: true });
 }

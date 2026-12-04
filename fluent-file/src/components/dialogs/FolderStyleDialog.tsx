@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Ban, Check, Palette, Pipette, RotateCcw, Search } from '../../lib/icons';
 import { closeModal, useUI } from '../../store/ui';
 import { useSettings } from '../../store/settings';
@@ -15,13 +15,16 @@ import { FolderIcon } from '../FolderIcon';
 
 type Tab = 'folder' | 'icon' | 'presets';
 type Coll = VecKind | 'emoji';
-const STEP = 150;
+const STEP = 96;
 const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
 
+/** property row: fixed label column, controls start at the same x in every row */
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="flex items-center justify-between gap-3 py-1"><span className="text-on-surface-variant">{label}</span>{children}</div>
+  <div className="grid min-h-9 grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-3"><span className="truncate text-on-surface-variant">{label}</span><div className="flex min-w-0 items-center gap-2">{children}</div></div>
 );
-const Title = ({ children }: { children: React.ReactNode }) => <div className="mt-3 mb-1.5 text-xs font-semibold text-on-surface-variant first:mt-0">{children}</div>;
+const Title = ({ children }: { children: React.ReactNode }) => <div className="mt-4 mb-2 text-xs font-semibold tracking-wide text-on-surface-variant uppercase first:mt-0">{children}</div>;
+/** grey placeholders with the size of the real icon cells, so nothing moves when the icon set finishes loading */
+const Skeleton = ({ n, cell }: { n: number; cell: string }) => <>{Array.from({ length: n }, (_, i) => <span key={i} className={`${cell} rounded-md bg-on-surface/6`} />)}</>;
 
 /** Colour field: swatch + native picker + hex. */
 function ColorBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
@@ -47,8 +50,8 @@ const IconGrid = memo(function IconGrid({ kind, q, current, onPick }: { kind: Ve
   const matches = useMemo(() => { if (!set) return []; const s = q.trim().toLowerCase(); return s ? set.names.filter((_, i) => set.search[i].includes(s)) : set.names; }, [set, q]);
   const tint = (hex?: string) => (hex && luminance(hex) > (dark ? 0.22 : 0.05) && luminance(hex) < (dark ? 1 : 0.92) ? hex : 'currentColor');
   return (
-    <div className="grid max-h-[17rem] grid-cols-8 content-start gap-1.5 overflow-y-auto pr-1" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 240) setLimit((l) => Math.min(l + STEP, matches.length)); }}>
-      {!set && <div className="col-span-full py-8 text-center text-on-surface-variant">…</div>}
+    <div className="grid h-[15rem] grid-cols-8 content-start gap-1.5 overflow-y-auto pr-1 [contain:content]" onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 240) setLimit((l) => Math.min(l + STEP, matches.length)); }}>
+      {!set && <Skeleton n={40} cell="h-10" />}
       {set && matches.length === 0 && <div className="col-span-full py-8 text-center text-on-surface-variant">—</div>}
       {matches.slice(0, limit).map((n) => { const v = set!.get(n); if (!v) return null; const id = kind + ':' + n; return (
         <button key={n} type="button" title={set!.label(n)} onClick={() => onPick(kind, n)} className={`ripple grid h-10 place-items-center rounded-md border ${current === id ? 'border-primary bg-primary/12' : 'border-outline-variant'}`}>
@@ -66,9 +69,9 @@ function EmojiGrid({ q, current, onPick }: { q: string; current?: string; onPick
   const list = useMemo(() => { if (!data) return []; const s = q.trim().toLowerCase(); return s ? data.all.filter((x) => x.q.includes(s)).slice(0, 400) : data.categories[cat].list; }, [data, q, cat]);
   return (
     <div>
-      {!q.trim() && <div className="mb-1.5 flex gap-1 overflow-x-auto pb-1">{(data?.categories ?? []).map((c, i) => <button key={c.icon} type="button" onClick={() => setCat(i)} className={`ripple grid h-8 min-w-8 place-items-center rounded-md border text-lg ${cat === i ? 'border-primary bg-primary/12' : 'border-outline-variant'}`} style={{ fontFamily: EMOJI_FONT }}>{c.icon}</button>)}</div>}
-      <div className="grid max-h-[15rem] grid-cols-9 content-start gap-1 overflow-y-auto pr-1">
-        {!data && <div className="col-span-full py-8 text-center text-on-surface-variant">…</div>}
+      <div className={`mb-1.5 flex h-9 gap-1 overflow-x-auto pb-1 ${q.trim() ? 'invisible' : ''}`}>{(data?.categories ?? []).map((c, i) => <button key={c.icon} type="button" onClick={() => setCat(i)} className={`ripple grid h-8 min-w-8 place-items-center rounded-md border text-lg ${cat === i ? 'border-primary bg-primary/12' : 'border-outline-variant'}`} style={{ fontFamily: EMOJI_FONT }}>{c.icon}</button>)}</div>
+      <div className="grid h-[12.25rem] grid-cols-9 content-start gap-1 overflow-y-auto pr-1 [contain:content]">
+        {!data && <Skeleton n={45} cell="h-9" />}
         {list.map((x) => <button key={x.e} type="button" title={x.q.split(' ')[0]} onClick={() => onPick(x.e)} className={`ripple grid h-9 place-items-center rounded-md border text-xl leading-none ${current === 'emoji:' + x.e ? 'border-primary bg-primary/12' : 'border-outline-variant'}`} style={{ fontFamily: EMOJI_FONT }}>{x.e}</button>)}
       </div>
     </div>
@@ -76,29 +79,41 @@ function EmojiGrid({ q, current, onPick }: { q: string; current?: string; onPick
 }
 
 /** Per-folder look, modelled on the Custom Folder Icon app: folder style, solid / gradient fills, and an icon layer
- *  (Material, Font Awesome, platform logos, emoji) with colour, badge, size, opacity and offset. Changes apply live. */
+ *  (Material, Font Awesome, platform logos, emoji) with colour, badge, size, opacity and offset. Edits are a draft until Save. */
 export function FolderStyleDialog() {
   const lang = useSettings((s) => s.lang);
   const L = (en: string, vi: string) => (lang === 'vi' ? vi : en);
   const p = useUI((s) => s.modals.folderStyle) as { paths: string[] } | undefined;
   const styles = useSettings((s) => s.folderStyles);
   const paths = p?.paths ?? [];
-  const cur: FolderDesign = (paths.length ? styles[pk(paths[0])] : undefined) ?? {};
+  // everything edited here is a draft: it reaches the folders only when the user presses Save
+  const [draft, setDraft] = useState<FolderDesign>({});
+  const [initFor, setInitFor] = useState<unknown>(null);
+  const cur: FolderDesign = draft;
   const [tab, setTab] = useState<Tab>('folder');
+  // parse the Material icon set while the dialog opens, so switching to the Icon tab does not stall
+  const isOpen = !!p;
+  useEffect(() => { if (!isOpen) return; const id = window.setTimeout(() => void loadSet('mdi'), 200); return () => window.clearTimeout(id); }, [isOpen]);
   const [coll, setColl] = useState<Coll>('mdi');
   const [q, setQ] = useState('');
-  const lastPaths = useRef<string[]>([]);
-  useEffect(() => { if (p && lastPaths.current !== paths) { lastPaths.current = paths; setQ(''); setTab('folder'); const i = cur.icon; setColl(i?.startsWith('emoji:') ? 'emoji' : i?.startsWith('fa:') ? 'fa' : i?.startsWith('brand:') ? 'brand' : 'mdi'); } }); // eslint-disable-line react-hooks/exhaustive-deps
+  if (p && initFor !== p) { // dialog just opened: start from the design of the first selected folder
+    const init: FolderDesign = (paths.length ? styles[pk(paths[0])] : undefined) ?? {};
+    setInitFor(p); setDraft({ ...init }); setQ(''); setTab('folder');
+    const i = init.icon; setColl(i?.startsWith('emoji:') ? 'emoji' : i?.startsWith('fa:') ? 'fa' : i?.startsWith('brand:') ? 'brand' : 'mdi');
+  }
 
-  /** merge a patch into every selected folder; undefined removes a key, an empty design removes the entry */
-  const apply = (patch: Partial<FolderDesign>) => {
+  /** merge a patch into the draft; undefined removes a key */
+  const apply = (patch: Partial<FolderDesign>) => setDraft((d) => {
+    const o: Record<string, unknown> = { ...d };
+    for (const [key, v] of Object.entries(patch)) { if (v === undefined || v === null || v === '') delete o[key]; else o[key] = v; }
+    return o as FolderDesign;
+  });
+  /** Save: write the draft to every selected folder (an empty draft clears their custom look) */
+  const save = () => {
     const next = { ...useSettings.getState().folderStyles };
-    for (const path of paths) {
-      const k = pk(path); const o: Record<string, unknown> = { ...(next[k] || {}) };
-      for (const [key, v] of Object.entries(patch)) { if (v === undefined || v === null || v === '') delete o[key]; else o[key] = v; }
-      if (Object.keys(o).length === 0) delete next[k]; else next[k] = o as FolderDesign;
-    }
+    for (const path of paths) { const k = pk(path); if (Object.keys(draft).length === 0) delete next[k]; else next[k] = { ...draft }; }
     useSettings.getState().set({ folderStyles: next });
+    closeModal('folderStyle');
   };
   const name = paths.length === 1 ? baseName(paths[0]) : L(`${paths.length} folders`, `${paths.length} thư mục`);
   const c1 = cur.color || DEFAULT_C1; const c2 = cur.color2 || (cur.color ? shadeHex(cur.color, -0.2) : DEFAULT_C2);
@@ -122,56 +137,61 @@ export function FolderStyleDialog() {
   const colorMode = !cur.iconColor || cur.iconColor === 'auto' ? 'auto' : cur.iconColor === 'brand' ? 'brand' : 'custom';
 
   return (
-    <Modal open={!!p} onClose={() => closeModal('folderStyle')} title={L('Customize folder', 'Tùy chỉnh thư mục')} icon={Palette} width={880}
-      footer={<><Button tone="tonal" icon={RotateCcw} label={L('Reset to default', 'Đặt lại mặc định')} onClick={() => apply({ style: undefined, color: undefined, color2: undefined, fill: undefined, angle: undefined, icon: undefined, vec: undefined, emoji: undefined, iconColor: undefined, badge: undefined, badgeColor: undefined, size: undefined, x: undefined, y: undefined, opacity: undefined })} /><Button tone="filled" icon={Check} label={L('Done', 'Xong')} onClick={() => closeModal('folderStyle')} data-autofocus /></>}>
-      <div className="grid gap-5 px-6 pb-5 md:grid-cols-[15rem_1fr]">
-        <div>
-          <div className="grid place-items-center rounded-lg border border-outline-variant bg-surface p-4"><FolderIcon size={150} design={cur} /></div>
-          <div className="mt-2 truncate text-center text-base font-semibold">{name}</div>
-          <div className="mt-3 grid grid-cols-5 gap-1">
-            {PRESETS.slice(0, 10).map((pr) => <button key={pr.id} type="button" title={L(pr.en, pr.vi)} onClick={() => applyPreset(pr.id)} className="ripple grid place-items-center rounded-md border border-outline-variant p-1"><FolderIcon size={34} design={pr.design} /></button>)}
+    <Modal open={!!p} onClose={() => closeModal('folderStyle')} title={L('Customize folder', 'Tùy chỉnh thư mục')} icon={Palette} width={900}
+      footer={<><Button tone="tonal" icon={RotateCcw} label={L('Reset to default', 'Đặt lại mặc định')} onClick={() => setDraft({})} /><span className="flex-1" /><Button tone="tonal" label={L('Cancel', 'Hủy')} onClick={() => closeModal('folderStyle')} /><Button tone="filled" icon={Check} label={L('Save', 'Lưu')} onClick={save} data-autofocus /></>}>
+      {/* fixed height: switching tabs or loading icons never resizes the dialog */}
+      <div className="grid h-[min(35rem,calc(100vh-12rem))] gap-6 px-6 pb-5 md:grid-cols-[14.5rem_minmax(0,1fr)]">
+        <aside className="flex min-h-0 flex-col gap-3">
+          <div className="grid h-44 flex-none place-items-center rounded-lg border border-outline-variant bg-surface"><FolderIcon size={128} design={cur} /></div>
+          <div className="truncate text-center text-base font-semibold" title={name}>{name}</div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {PRESETS.slice(0, 10).map((pr) => <button key={pr.id} type="button" title={L(pr.en, pr.vi)} onClick={() => applyPreset(pr.id)} className="ripple grid aspect-square place-items-center rounded-md border border-outline-variant"><FolderIcon size={30} design={pr.design} /></button>)}
           </div>
-          <Button tone="tonal" small className="mt-2 w-full" label={L(`All presets (${PRESETS.length})`, `Tất cả mẫu (${PRESETS.length})`)} onClick={() => setTab('presets')} />
-        </div>
+          <Button tone="tonal" small className="w-full" label={L(`All presets (${PRESETS.length})`, `Tất cả mẫu (${PRESETS.length})`)} onClick={() => setTab('presets')} />
+        </aside>
 
-        <div className="min-w-0">
+        <section className="flex min-h-0 min-w-0 flex-col">
           <Segmented ariaLabel="tab" value={tab} onChange={setTab} options={[{ value: 'folder', label: L('Folder', 'Thư mục') }, { value: 'icon', label: L('Icon', 'Biểu tượng') }, { value: 'presets', label: L('Presets', 'Mẫu') }]} />
-          <div className="mt-3 max-h-[30rem] overflow-y-auto pr-1">
+          <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-2 [scrollbar-gutter:stable]">
             {tab === 'presets' && (
-              <div className="grid grid-cols-5 gap-1.5 max-[760px]:grid-cols-4">
+              <div className="grid grid-cols-5 gap-2 max-[760px]:grid-cols-4">
                 {PRESETS.map((pr) => <button key={pr.id} type="button" onClick={() => applyPreset(pr.id)} className="ripple flex flex-col items-center gap-0.5 rounded-md border border-outline-variant p-1.5 text-center text-xs"><FolderIcon size={56} design={pr.design} /><span className="w-full truncate">{L(pr.en, pr.vi)}</span></button>)}
               </div>
             )}
             {tab === 'folder' && (<>
               <Title>{L('Style', 'Kiểu')}</Title>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-2">
                 {STYLES.map((s) => <button key={s.id} type="button" onClick={() => apply({ style: s.id === 'win11' ? undefined : s.id })} className={`ripple flex flex-col items-center gap-0.5 rounded-md border p-1.5 text-xs ${(cur.style ?? 'win11') === s.id ? 'border-primary bg-primary/12' : 'border-outline-variant'}`}><FolderIcon size={40} design={{ ...cur, style: s.id, vec: undefined, emoji: undefined }} />{L(s.en, s.vi)}</button>)}
               </div>
               <Title>{L('Fill', 'Tô màu')}</Title>
-              <Segmented ariaLabel="fill" value={solid ? 'solid' : fill} onChange={(v) => setFill(v as FillMode)} options={[{ value: 'solid', label: L('Solid', 'Đặc') }, { value: 'linear', label: L('Linear', 'Tuyến tính') }, { value: 'radial', label: L('Radial', 'Tỏa tròn') }]} />
-              <Row label={solid ? L('Color', 'Màu') : L('Color 1', 'Màu 1')}><ColorBox label="color 1" value={c1} onChange={pickColor} /></Row>
-              {!solid && <Row label={L('Color 2', 'Màu 2')}><ColorBox label="color 2" value={c2} onChange={(v) => apply({ color2: v, color: c1, fill: fill })} /></Row>}
-              {!solid && fill === 'linear' && <Row label={L('Angle', 'Góc')}><Slider label="angle" value={cur.angle ?? 90} min={0} max={360} step={5} width={200} format={(v) => v + '°'} onChange={(v) => apply({ angle: v, color: c1, color2: c2, fill: 'linear' })} /></Row>}
+              <div className="space-y-1">
+                <Segmented ariaLabel="fill" value={solid ? 'solid' : fill} onChange={(v) => setFill(v as FillMode)} options={[{ value: 'solid', label: L('Solid', 'Đặc') }, { value: 'linear', label: L('Linear', 'Tuyến tính') }, { value: 'radial', label: L('Radial', 'Tỏa tròn') }]} />
+                <div className="pt-1">
+                  <Row label={solid ? L('Color', 'Màu') : L('Color 1', 'Màu 1')}><ColorBox label="color 1" value={c1} onChange={pickColor} /></Row>
+                  {!solid && <Row label={L('Color 2', 'Màu 2')}><ColorBox label="color 2" value={c2} onChange={(v) => apply({ color2: v, color: c1, fill: fill })} /></Row>}
+                  {!solid && fill === 'linear' && <Row label={L('Angle', 'Góc')}><Slider label="angle" value={cur.angle ?? 90} min={0} max={360} step={5} width={220} format={(v) => v + '°'} onChange={(v) => apply({ angle: v, color: c1, color2: c2, fill: 'linear' })} /></Row>}
+                </div>
+              </div>
               <Title>{L('Colors', 'Màu có sẵn')}</Title>
-              <div className="flex flex-wrap gap-1.5" role="radiogroup">
-                {SOLID_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={c1.toLowerCase() === c.toLowerCase()} title={c} onClick={() => pickColor(c)} className={`swatch !size-7 ${c1.toLowerCase() === c.toLowerCase() ? 'on' : ''}`} style={{ background: c }} />)}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(1.75rem,1fr))] gap-2" role="radiogroup">
+                {SOLID_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={c1.toLowerCase() === c.toLowerCase()} title={c} onClick={() => pickColor(c)} className={`swatch !h-7 !w-full ${c1.toLowerCase() === c.toLowerCase() ? 'on' : ''}`} style={{ background: c }} />)}
               </div>
               <Title>{L('Gradients', 'Gradient')}</Title>
-              <div className="grid grid-cols-9 gap-1.5">
-                {GRADIENTS.map((g) => <button key={g.name} type="button" title={g.name} onClick={() => apply({ fill: 'linear', color: g.c1, color2: g.c2, angle: cur.angle ?? 90 })} className="swatch !size-7" style={{ background: `linear-gradient(135deg, ${g.c1}, ${g.c2})` }} />)}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(1.75rem,1fr))] gap-2">
+                {GRADIENTS.map((g) => <button key={g.name} type="button" title={g.name} onClick={() => apply({ fill: 'linear', color: g.c1, color2: g.c2, angle: cur.angle ?? 90 })} className="swatch !h-7 !w-full" style={{ background: `linear-gradient(135deg, ${g.c1}, ${g.c2})` }} />)}
               </div>
             </>)}
 
             {tab === 'icon' && (<>
               <Segmented ariaLabel="collection" value={coll} onChange={(v) => { setColl(v); setQ(''); }} options={[{ value: 'mdi', label: 'Material' }, { value: 'fa', label: 'Font Awesome' }, { value: 'brand', label: L('Logos', 'Logo') }, { value: 'emoji', label: 'Emoji' }]} />
-              <div className="relative mt-2">
+              <div className="relative mt-3">
                 <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-on-surface-variant" />
                 <input className="field !pl-8" value={q} placeholder={L('Search…', 'Tìm…')} aria-label="search" onChange={(e) => setQ(e.target.value)} />
               </div>
-              <div className="mt-2">
+              <div className="mt-3">
                 {coll === 'emoji' ? <EmojiGrid q={q} current={cur.icon} onPick={pickEmoji} /> : <IconGrid kind={coll} q={q} current={cur.icon} onPick={(k, n) => void pickVec(k, n)} />}
               </div>
-              <div className="mt-3 border-t border-outline-variant pt-2">
+              <div className="mt-4 space-y-0.5 border-t border-outline-variant pt-3">
                 <Row label={L('Icon', 'Biểu tượng')}><Button tone="tonal" small icon={Ban} label={L('Remove icon', 'Bỏ biểu tượng')} disabled={!hasIcon} onClick={() => apply({ icon: undefined, vec: undefined, emoji: undefined })} /></Row>
                 {!cur.emoji && <Row label={L('Icon color', 'Màu biểu tượng')}>
                   <span className="flex items-center gap-2">
@@ -192,9 +212,8 @@ export function FolderStyleDialog() {
               </div>
             </>)}
           </div>
-        </div>
+        </section>
       </div>
     </Modal>
   );
 }
-

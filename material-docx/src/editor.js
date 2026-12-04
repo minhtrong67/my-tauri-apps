@@ -262,11 +262,13 @@ export const flushSettle = () => { settleSoon.cancel(); if (hist.pending) settle
 export function run(fn, { keepSel = false } = {}) {
   restoreSel();
   settleSoon.cancel();
+  const top = workspace.scrollTop;           // formatting a big selection must not scroll the page away
   unpaginate();
   if (hist.pending) historyRecord();
   const out = fn();
   markDirty();
   settle();
+  if (Math.abs(workspace.scrollTop - top) > 1) workspace.scrollTop = top;
   bus.emit('selection');
   void keepSel;
   return out;

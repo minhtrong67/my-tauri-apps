@@ -1,8 +1,8 @@
 {
   "name": "material-pdf",
   "private": true,
-  "version": "1.1.0",
-  "description": "Material PDF - a fast, beautiful PDF reader and editor built with Tauri and Material Design 3",
+  "version": "1.2.0",
+  "description": "Material PDF - a fast, beautiful PDF reader and editor built with Tauri and Material Design 3 Expressive",
   "author": "minhtrong67",
   "license": "MIT",
   "type": "module",
@@ -12,17 +12,14 @@
     "web:dev": "vite",
     "web:build": "tsc --noEmit && vite build",
     "tauri": "tauri",
+    "icons": "tauri icon public/icon.svg",
     "postinstall": "node scripts/copy-pdfjs-assets.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.0",
-    "@fontsource-variable/noto-sans": "^5.3.0",
-    "@fontsource-variable/open-sans": "^5.3.0",
-    "@fontsource-variable/roboto": "^5.3.0",
     "@material/material-color-utilities": "^0.4.0",
-    "@tauri-apps/api": "^2.12.4",
-    "@tauri-apps/plugin-dialog": "^2.8.3",
-    "@tauri-apps/plugin-opener": "^2.7.2",
+    "@tauri-apps/api": "~2.12.5",
+    "@tauri-apps/plugin-dialog": "~2.8.3",
+    "@tauri-apps/plugin-opener": "~2.7.2",
     "lucide-react": "^1.61.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
@@ -32,12 +29,21 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2.12.3",
+    "@tauri-apps/cli": "~2.12.5",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
     "vite": "^5.4.21"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

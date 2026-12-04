@@ -646,16 +646,17 @@ function closeFind() {
 
 // ───────────────────────── dialogs ─────────────────────────
 function seg(options, value, onPick) {
+  // Built once (not re-rendered) so the shape morph can animate; a check mark marks the selected segment (not colour alone).
   const box = el("div", "seg"); box.setAttribute("role", "radiogroup");
-  const draw = (val) => {
-    box.innerHTML = "";
-    for (const [v, text, ico] of options) {
-      const b = el("button"); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", v === val);
-      b.innerHTML = (ico ? icon(ico) : "") + "<span></span>"; b.querySelector("span").textContent = text;
-      b.addEventListener("click", (e) => { onPick(v, e); draw(v); }); box.appendChild(b);
-    }
-  };
-  draw(value); return box;
+  const btns = options.map(([v, text, ico]) => {
+    const b = el("button"); b.type = "button"; b.setAttribute("role", "radio");
+    b.innerHTML = `<span class="ck">${icon("check")}</span>${ico ? `<span class="ic">${icon(ico)}</span>` : ""}<span class="tx"></span>`; b.querySelector(".tx").textContent = text;
+    b.addEventListener("click", (e) => { set(v); onPick(v, e); });
+    b.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const i = (btns.indexOf(b) + d + btns.length) % btns.length; btns[i].focus(); btns[i].click(); });
+    box.appendChild(b); return b;
+  });
+  const set = (val) => btns.forEach((b, i) => { const on = options[i][0] === val; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; });
+  set(value); return box;
 }
 function srow(title, desc, control) {
   const r = el("div", "srow"), g = el("div", "grow"); g.innerHTML = '<div class="tt"></div><div class="muted"></div>';
@@ -681,7 +682,7 @@ function settingsDialog() {
     const auto = el("input", "switch"); auto.type = "checkbox"; auto.checked = S.autoColor && accentOk; auto.disabled = !accentOk; auto.setAttribute("aria-label", t("set.autocolor"));
     ap.body.appendChild(srow(t("set.autocolor"), accentOk ? t("set.autocolordesc") : t("set.autocolorna"), auto));
 
-    const sw = el("div", "swatches grid"), hex = el("input", "field hex");
+    const sw = el("div", "swatches grid"); sw.setAttribute("role", "radiogroup"); sw.setAttribute("aria-label", t("set.color")); const hex = el("input", "field hex");
     hex.maxLength = 7; hex.value = S.seed; hex.spellcheck = false; hex.setAttribute("aria-label", t("set.hex"));
     const drawSw = () => {
       sw.replaceChildren(); let matched = false;
@@ -713,7 +714,7 @@ function settingsDialog() {
     const langSeg = seg([["system", t("set.lang.system")], ["en", "English"], ["vi", "Tiếng Việt"]], S.lang, (v) => {
       if (v === S.lang) return;
       changeLang(v); first = false; render();   // rebuild in place: no close / reopen flicker
-      dlg.el.querySelector("h2").textContent = t("cmd.settings"); dlg.el.querySelector(".actions .btn span").textContent = t("btn.close");
+      dlg.el.querySelector("h2").textContent = t("cmd.settings"); dlg.el.querySelector(".actions .btn").lastChild.textContent = t("btn.close");
     });
     langSeg.classList.add("full"); lg.body.appendChild(langSeg); box.appendChild(lg.card);
 
@@ -735,7 +736,7 @@ function settingsDialog() {
     box.querySelectorAll(".set-card").forEach((c, i) => c.style.setProperty("--n", i));
   };
   render(); first = false;
-  dlg = W.dialog({ title: t("cmd.settings"), size: "md", scroll: true, content: box, actions: [{ label: t("btn.close"), icon: "close", primary: true }] });
+  dlg = W.dialog({ title: t("cmd.settings"), size: "md", scroll: true, content: box, actions: [{ label: t("btn.close") }] });
 }
 
 async function aboutDialog() {
@@ -748,7 +749,7 @@ async function aboutDialog() {
     `;
   box.querySelector(".tag").textContent = t("about.tag");
   FS.appVersion().then((v) => { const e = box.querySelector("#ver"); if (e) e.textContent = t("about.version", { v }); });
-  W.dialog({ title: "", size: "sm", content: box, actions: [{ label: t("btn.close"), icon: "close", primary: true }] });
+  W.dialog({ title: "", size: "sm", content: box, actions: [{ label: t("btn.close") }] });
 }
 function shortcutsDialog() {
   const rows = [["Ctrl+N / O / S", "cmd.new|cmd.open|cmd.save"], ["Ctrl+Shift+S", "cmd.saveAs"], ["Ctrl+Z / Y", "cmd.undo|cmd.redo"], ["Ctrl+C / X / V", "cmd.copy|cmd.cut|cmd.paste"], ["Ctrl+B / I / U", "cmd.bold|cmd.italic|cmd.underline"], ["Ctrl+F / H", "cmd.find|cmd.replace"], ["Ctrl+A", "cmd.selectAll"], ["Ctrl+D / R", "sc.fill"], ["Ctrl+←↑→↓", "sc.jump"], ["Ctrl+Space / Shift+Space", "sc.selcolrow"], ["F2", "sc.edit"], ["Alt+Enter", "sc.newline"], ["Enter / Tab", "sc.move"], ["Delete", "cmd.clearContents"], ["Alt+=", "cmd.autosum"], ["Ctrl+= / − / 0", "sc.zoom"], ["Ctrl+P", "cmd.print"], ["F11", "cmd.fullscreen"], ["Ctrl+,", "cmd.settings"], ["F1", "cmd.shortcuts"], ["Ctrl+K", "cmd.link"], ["Shift+F2", "cmd.note"], ["Ctrl+Alt+V", "cmd.pasteSpecial"], ["Ctrl+Shift+L", "cmd.filter"], ["Ctrl+; / Ctrl+Shift+;", "x.sc.stamp"], ["Ctrl+`", "cmd.showFormulas"]];

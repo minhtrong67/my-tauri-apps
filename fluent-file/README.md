@@ -104,6 +104,9 @@ pnpm web:build      # type-check and build the frontend
 pnpm build              # tsc + vite build + tauri build → NSIS installer
 pnpm build:portable     # single .exe → download/Fluent-File-Portable.exe
 pnpm icons              # regenerate the app, installer and uninstaller icons (Python + Pillow)
+pnpm clean              # remove build output, caches, junk files, empty folders and leftovers of older versions
+pnpm clean:deep         # the same + node_modules and the Rust target folder
+pnpm unused             # report unused files, exports and dependencies (knip)
 ```
 
 The installer is written to `target/release/bundle/nsis/`. Copy it to `download/Fluent-File-Setup.exe` for the landing page. If a build fails with `ERR_PNPM_IGNORED_BUILDS`, keep the provided `pnpm-workspace.yaml`.

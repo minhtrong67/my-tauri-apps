@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0
+
+### Added
+- **System accent color**: the theme follows the device accent color; on by default and can be turned off to pick one of 12 colors.
+- Language choice is now System, English or Tiếng Việt.
+- Global loading bar for long jobs (open, save, print, export).
+- New app icon set (app, installer, uninstaller) built on the Material 3 Expressive cookie shape. The uninstaller now has its own icon (via an NSIS hook).
+
+### Changed
+- Settings reorganized into Appearance, Reading and General, with shorter, clearer text.
+- Redesigned About dialog; AI assistant listed as Claude Sonnet 5.5.
+- App now always uses the system font (font picker and bundled fonts removed).
+- Window size, position and maximized state are restored by the Rust side before the window is shown.
+- Toasts only for results the user cannot see (saved, exported, errors); shorter text and timing, at most two at once.
+- Lower memory use: smaller page bitmap cache, freed when a document is closed; no backdrop blur on dialogs.
+- Tauri npm packages and Rust crates pinned to the same minor versions to avoid the "version mismatched Tauri packages" error.
+- Color settings: one tonal card; changing the accent no longer lags.
+- Switched to pnpm; frontend moved to the project root.
+
+### Removed
+- Landing page, screenshots, bundled font packages and other unused files.
+- Fixed icons inside organic shapes not rendering on the welcome screen.
+
 ## 1.1.0
 
 ### Added

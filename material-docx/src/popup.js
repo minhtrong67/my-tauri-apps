@@ -215,9 +215,15 @@ export function select({ options, value, onChange, block = false, label = '' }) 
 let toastTimer;
 const TOAST_ICON = { info: 'info', success: 'ok', warning: 'warn', error: 'err' };
 /** Snackbar toast. type: info | success | warning | error — each has its own colour in light and dark themes. */
-export function toast(msg, ms = 3200, action, type = 'info') {
+let lastToast = { msg: '', at: 0 };
+export function toast(msg, ms, action, type = 'info') {
   const s = $('#snackbar');
-  if (type === 'error') ms = Math.max(ms, 5200);
+  if (!ms) ms = type === 'warning' ? 4500 : type === 'error' ? 5000 : 2600;
+  if (type === 'error') ms = Math.max(ms, 4000);
+  // the same message twice in a row is just noise
+  const now = Date.now();
+  if (lastToast.msg === msg && now - lastToast.at < 1200 && s.classList.contains('show')) return;
+  lastToast = { msg, at: now };
   s.dataset.type = type;
   s.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
   s.innerHTML = `<span class="sn-ic">${icon(TOAST_ICON[type] || 'info')}</span><span class="sn-msg">${esc(msg)}</span>`;
@@ -367,4 +373,20 @@ export function formDialog({ title, fields, ok, cancel, onOk, width, extra, okIc
     const first = Object.values(inputs)[0];
     if (first) { first.focus(); if (first.select) first.select(); }
   });
+}
+
+/* ------------------------------ busy bar ------------------------------ */
+let busyCount = 0, busyTimer = 0;
+/** Runs `fn` while a thin progress bar is shown. The bar only appears if the work takes longer than ~180 ms (no flicker). */
+export async function withBusy(fn) {
+  const bar = $('#busy');
+  busyCount++;
+  if (busyCount === 1) busyTimer = setTimeout(() => { if (bar) { bar.hidden = false; requestAnimationFrame(() => bar.classList.add('on')); } }, 180);
+  try { return await fn(); } finally {
+    busyCount--;
+    if (busyCount === 0) {
+      clearTimeout(busyTimer);
+      if (bar && !bar.hidden) { bar.classList.remove('on'); setTimeout(() => { if (!busyCount) bar.hidden = true; }, 220); }
+    }
+  }
 }

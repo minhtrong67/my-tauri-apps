@@ -3,7 +3,7 @@ import { $, esc, extOf, b64ToBytes, baseName } from './util.js';
 import { t } from './i18n.js';
 import { bus } from './state.js';
 import { settings } from './settings.js';
-import { openContextMenu, popupOpen, closePopup, toast } from './popup.js';
+import { openContextMenu, popupOpen, closePopup, toast, withBusy } from './popup.js';
 import { editor, workspace, run, getRange, anchorEl, selInEditor, restoreSel, closestBlock, flushSettle, exec } from './editor.js';
 import * as C from './cmds.js';
 import * as D from './dialogs.js';
@@ -253,13 +253,13 @@ export function initClipboard() {
   const handlePath = async (path) => {
     const ext = extOf(path);
     if (isOpenable(ext)) {
-      if (await confirmDiscard(path)) { try { await loadBytes(path, b64ToBytes(await invoke('read_file_b64', { path }))); } catch (err) { toast.error(t('toast.error', { msg: String(err) }), 6000); } }
+      if (await confirmDiscard(path)) { try { await withBusy(async () => loadBytes(path, b64ToBytes(await invoke('read_file_b64', { path })))); } catch (err) { toast.error(t('toast.error', { msg: String(err) }), 5000); } }
     } else if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'].includes(ext)) {
       try {
         const bytes = b64ToBytes(await invoke('read_file_b64', { path }));
         const f = new File([bytes], baseName(path), { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) });
         await insertImages([f]);
-      } catch (err) { toast.error(t('toast.error', { msg: String(err) }), 6000); }
+      } catch (err) { toast.error(t('toast.error', { msg: String(err) }), 5000); }
     } else toast.warning(t('toast.unsupported'));
   };
   if (T && T.event) {

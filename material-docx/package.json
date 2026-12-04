@@ -1,14 +1,16 @@
 {
   "name": "material-docx",
-  "version": "2.3.0",
-  "description": "A Word-style, Material Design 3 word processor with .docx support.",
+  "version": "2.4.0",
+  "description": "A Word-style word processor with Material Design 3 Expressive and real .docx support.",
   "author": "minhtrong67",
   "license": "MIT",
   "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "engines": { "node": ">=20" },
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "icons": "python3 tools/make-icons.py"
+    "icons": "node tools/make-icons.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
