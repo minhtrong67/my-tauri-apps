@@ -13,10 +13,8 @@ export interface Settings {
   theme: 'light' | 'dark' | 'system';
   seed: string;
   font: string;
-  /** window effect behind the app */
   /** how drive capacity is drawn on This PC and Home */
   driveStyle: 'bar' | 'line' | 'ring' | 'gauge' | 'blocks' | 'tile';
-  windowFx: 'mica' | 'acrylic' | 'acrylicAlt' | 'liquid' | 'frosted' | 'glass';
   /** app icon set: solid / outline (Fluent) or thin outline (Lucide); colourful sidebar icons */
   iconStyle: 'filled' | 'regular' | 'lucide';
   colorIcons: boolean;
@@ -86,13 +84,13 @@ export interface Settings {
 }
 
 /** the Windows display language, reduced to a language the app has */
-export function systemLang(): 'en' | 'vi' {
+function systemLang(): 'en' | 'vi' {
   return typeof navigator !== 'undefined' && (navigator.language || 'en').toLowerCase().startsWith('vi') ? 'vi' : 'en';
 }
 export const resolveLang = (mode: 'system' | 'en' | 'vi'): 'en' | 'vi' => (mode === 'system' ? systemLang() : mode);
 
 export const DEFAULTS: Settings = {
-  theme: 'system', seed: AUTO_SEED, font: 'system', windowFx: 'mica', driveStyle: 'bar', iconStyle: 'filled', colorIcons: true, unpinned: [], dateFmt: 'auto', dateCustom: 'dd/MM/yyyy HH:mm', timeFmt: 'auto', showSeconds: false, autoFitCols: false, sidebarW: 240, quickOrder: [], uiFont: 14, listFont: 14, startTab: 'home', startPath: '', folderSizes: true, menu: {}, customMenu: [], openApps: [], appsHidden: [], randomStyles: [], density: 'comfortable',
+  theme: 'system', seed: AUTO_SEED, font: 'system', driveStyle: 'bar', iconStyle: 'filled', colorIcons: true, unpinned: [], dateFmt: 'auto', dateCustom: 'dd/MM/yyyy HH:mm', timeFmt: 'auto', showSeconds: false, autoFitCols: false, sidebarW: 240, quickOrder: [], uiFont: 14, listFont: 14, startTab: 'home', startPath: '', folderSizes: true, menu: {}, customMenu: [], openApps: [], appsHidden: [], randomStyles: [], density: 'comfortable',
   lang: systemLang(), langMode: 'system',
   view: 'details', sortKey: 'name', sortDir: 'asc', groupBy: 'none',
   showHidden: false, showExt: true, showChecks: false, showNav: true, showDetails: false, autoExpandTree: false,
@@ -114,7 +112,6 @@ function load(): Settings {
     s.uiFont = Math.max(11, Math.min(20, Number(s.uiFont) || 14)); s.listFont = Math.max(11, Math.min(22, Number(s.listFont) || 14));
     s.menu = { ...(raw.menu || {}) };
     if (!['system', 'arial', 'tahoma', 'verdana', 'calibri', 'trebuchet', 'bahnschrift', 'georgia', 'inter', 'roboto'].includes(s.font)) s.font = 'system'; // fonts that were removed fall back to the system font
-    if (!['mica', 'acrylic', 'acrylicAlt', 'liquid', 'frosted', 'glass'].includes(s.windowFx)) s.windowFx = 'mica';
     if (!['bar', 'line', 'ring', 'gauge', 'blocks', 'tile'].includes(s.driveStyle)) s.driveStyle = 'bar';
     // the accent used to default to Windows blue (#0078D4); Automatic (follow Windows) is the default now
     if (!raw.seed || String(raw.seed).toLowerCase() === DEFAULT_SEED.toLowerCase()) s.seed = AUTO_SEED;

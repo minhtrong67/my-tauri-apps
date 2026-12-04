@@ -1,7 +1,6 @@
 /** "Random rename": a style is a pattern with tokens. Built-in styles plus the user's own (Settings > Context menu).
  *    {l:8} lowercase letters   {u:8} UPPERCASE   {d:6} digits   {a:10} lowercase letters + digits   {A:10} mixed-case letters + digits
  *    {guid} UUID v4   {date} yyyyMMdd   {time} HHmmss   {ts} unix seconds   {n} / {n:3} running number   {name} original name   {word} random word */
-export interface RandomStyle { id: string; label: string; pattern: string }
 export const BUILTIN_STYLES: { id: string; key: string; pattern: string }[] = [
   { id: 'letters', key: 'rr.letters', pattern: '{l:8}' },
   { id: 'alnum', key: 'rr.alnum', pattern: '{a:10}' },

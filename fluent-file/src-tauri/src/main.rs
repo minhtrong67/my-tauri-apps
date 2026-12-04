@@ -349,18 +349,25 @@ fn dir_stats(p: &Path, files: &mut u64, folders: &mut u64, size: &mut u64) {
 
 #[tauri::command]
 async fn list_dir(path: String) -> Result<Vec<Entry>, String> {
-    let rd = fs::read_dir(&path).map_err(|e| e.to_string())?;
-    let mut out = Vec::new();
-    for item in rd.flatten() {
-        let p = item.path();
-        // follow links/junctions so they show up as folders
-        let md = match fs::metadata(&p).or_else(|_| item.metadata()) {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
-        out.push(make_entry(&p, &md));
-    }
-    Ok(out)
+    // blocking disk work belongs on the blocking pool, not on the async workers that also serve the UI
+    tauri::async_runtime::spawn_blocking(move || {
+        let rd = fs::read_dir(&path).map_err(|e| e.to_string())?;
+        let mut out = Vec::with_capacity(512);
+        for item in rd.flatten() {
+            // DirEntry::metadata comes with the directory listing itself; only links and junctions need a second look to resolve their target
+            let md = match item.metadata() {
+                Ok(m) if !m.file_type().is_symlink() => m,
+                _ => match fs::metadata(item.path()).or_else(|_| item.metadata()) {
+                    Ok(m) => m,
+                    Err(_) => continue,
+                },
+            };
+            out.push(make_entry(&item.path(), &md));
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -646,8 +653,7 @@ fn reveal_item(path: String) -> Result<(), String> {
 
 /// Extract an archive. Tries WinRAR, then 7-Zip, then PowerShell (zip) and tar.
 /// With `to_folder` the files go into a new folder named after the archive.
-#[tauri::command]
-async fn extract_archive(path: String, dest: String, to_folder: bool) -> Result<String, String> {
+fn extract_archive_blocking(path: String, dest: String, to_folder: bool) -> Result<String, String> {
     let src = PathBuf::from(&path);
     let mut stem = src
         .file_stem()
@@ -669,47 +675,62 @@ async fn extract_archive(path: String, dest: String, to_folder: bool) -> Result<
     let mut ok = false;
 
     if let Some(w) = find_winrar() {
-        // WinRAR needs a trailing separator to treat the destination as a folder
+        // WinRAR needs a trailing separator to treat the destination as a folder; -or renames a file that already exists instead of overwriting it
         let dest_arg = format!("{}{}", out_s.trim_end_matches(['\\', '/']), std::path::MAIN_SEPARATOR);
         let mut c = Command::new(w);
-        c.args(["x", "-ibck", "-y", "-o+"]).arg(&path).arg(&dest_arg);
+        c.args(["x", "-ibck", "-y", "-or"]).arg(&path).arg(&dest_arg);
         ok = run_ok(c, &[0, 1]);
     }
     if !ok {
         if let Some(z) = find_7z() {
             let mut c = quiet(Command::new(z));
-            c.args(["x", "-y"]).arg(format!("-o{}", out_s)).arg(&path);
+            c.args(["x", "-y", "-aou"]).arg(format!("-o{}", out_s)).arg(&path); // -aou: auto-rename files that already exist
             ok = run_ok(c, &[0, 1]);
         }
     }
-    if !ok && ext == "zip" {
-        let script = format!(
-            "Expand-Archive -LiteralPath {} -DestinationPath {} -Force",
-            ps_quote(&path),
-            ps_quote(&out_s)
-        );
+    if ok {
+        return Ok(out_s);
+    }
+    // Without WinRAR / 7-Zip the built-in tools are used. They overwrite silently, so they always extract into a brand new folder.
+    let safe_dir = if to_folder { out_dir.clone() } else { free_name(Path::new(&dest), &stem, true, false) };
+    fs::create_dir_all(&safe_dir).map_err(|e| e.to_string())?;
+    let safe_s = safe_dir.to_string_lossy().into_owned();
+    if ext == "zip" {
+        let script = format!("Expand-Archive -LiteralPath {} -DestinationPath {}", ps_quote(&path), ps_quote(&safe_s));
         let mut c = quiet(Command::new("powershell"));
         c.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
         ok = run_ok(c, &[0]);
     }
     if !ok {
         let mut c = quiet(Command::new("tar"));
-        c.arg("-xf").arg(&path).arg("-C").arg(&out_s);
+        c.arg("-xf").arg(&path).arg("-C").arg(&safe_s);
         ok = run_ok(c, &[0]);
     }
+    if !to_folder {
+        let _ = fs::remove_dir(&out_dir); // the destination itself already existed: nothing to remove
+    }
     if ok {
-        Ok(out_s)
+        Ok(safe_s)
     } else {
-        if to_folder {
-            let _ = fs::remove_dir(&out_dir); // remove the empty folder we created
-        }
+        let _ = fs::remove_dir(&safe_dir); // remove the empty folder we created
         Err("no-extractor".into())
     }
+}
+
+/// Extract `path` into `dest` ("here"), or into a new folder named after the archive when `to_folder` is set.
+/// Files that already exist are kept: the extracted copy gets a new name.
+#[tauri::command]
+async fn extract_archive(path: String, dest: String, to_folder: bool) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || extract_archive_blocking(path, dest, to_folder)).await.map_err(|e| e.to_string())?
 }
 
 /// Create an archive from `paths` inside `dest_dir`. `kind` is "zip" or "rar".
 #[tauri::command]
 async fn compress_items(paths: Vec<String>, dest_dir: String, name: String, kind: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || compress_items_blocking(paths, dest_dir, name, kind)).await.map_err(|e| e.to_string())?
+}
+
+fn compress_items_blocking(paths: Vec<String>, dest_dir: String, name: String, kind: String) -> Result<String, String> {
     if paths.is_empty() {
         return Err("empty".into());
     }
@@ -756,7 +777,6 @@ async fn preview_text(path: String) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 
-/// Start folder: a path queued for a new window, or the folder passed on the command line.
 /// Command-line path as Windows hands it over: strips stray quotes (a quoted drive root arrives as `D:"`) and turns `D:` into `D:\`.
 fn clean_arg(a: &str) -> String {
     let mut s = a.trim().trim_matches('"').to_string();
@@ -766,6 +786,40 @@ fn clean_arg(a: &str) -> String {
     s
 }
 
+/// Up to `limit` bytes (max 2 MB) of a text file for the quick look; binary files are refused.
+#[tauri::command]
+async fn read_text(path: String, limit: usize) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::Read;
+        let f = fs::File::open(&path).map_err(|e| e.to_string())?;
+        let mut buf = Vec::new();
+        f.take(limit.clamp(1, 2 * 1024 * 1024) as u64).read_to_end(&mut buf).map_err(|e| e.to_string())?;
+        if buf[..buf.len().min(4096)].contains(&0) {
+            return Err("binary".into());
+        }
+        Ok(String::from_utf8_lossy(&buf).into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Names inside an archive (zip, 7z, tar, rar, iso, cab ...), read with the `tar` that ships with Windows 10 / 11. At most 3000 entries.
+#[tauri::command]
+async fn list_archive(path: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut c = quiet(Command::new("tar"));
+        c.arg("-tf").arg(&path);
+        let out = c.output().map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err("unsupported".into());
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).lines().map(|l| l.trim_end().to_string()).filter(|l| !l.is_empty()).take(3000).collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Start folder: a path queued for a new window, or the folder passed on the command line.
 #[tauri::command]
 fn startup_path(window: tauri::WebviewWindow, state: State<'_, OpState>) -> Option<String> {
     if let Some(p) = state.pending.lock().ok().and_then(|mut m| m.remove(window.label())) {
@@ -979,6 +1033,8 @@ fn main() {
             extract_archive,
             compress_items,
             preview_text,
+            read_text,
+            list_archive,
             startup_path,
             cancel_op,
             new_window,

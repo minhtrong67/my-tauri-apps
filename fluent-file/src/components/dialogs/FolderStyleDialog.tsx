@@ -120,7 +120,8 @@ export function FolderStyleDialog() {
   const fill: FillMode = cur.color2 ? cur.fill || 'linear' : cur.color ? 'linear' : 'linear';
   const solid = cur.fill === 'solid' && !!cur.color2;
   const setFill = (m: FillMode) => { if (m === 'solid') apply({ fill: 'solid', color: c1, color2: c1 }); else apply({ fill: m, color: c1, color2: cur.color2 && cur.color2 !== c1 ? cur.color2 : shadeHex(c1, -0.25) }); };
-  const pickColor = (c: string) => { if (solid) apply({ color: c, color2: c, fill: 'solid' }); else apply({ color: c, color2: cur.color2 && cur.color2 !== cur.color ? cur.color2 : undefined, fill: cur.color2 ? cur.fill : undefined }); };
+  // a swatch always gives a clean pair: the same colour twice for Solid, the colour + a darker shade of it for Linear / Radial (never a leftover second colour)
+  const pickColor = (c: string) => { if (solid) apply({ color: c, color2: c, fill: 'solid' }); else apply({ color: c, color2: shadeHex(c, -0.25), fill: cur.fill === 'radial' ? 'radial' : 'linear' }); };
 
   const pickVec = async (kind: VecKind, nm: string) => {
     const v = (await loadSet(kind)).get(nm); if (!v) return;
@@ -178,7 +179,7 @@ export function FolderStyleDialog() {
               </div>
               <Title>{L('Gradients', 'Gradient')}</Title>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(1.75rem,1fr))] gap-2">
-                {GRADIENTS.map((g) => <button key={g.name} type="button" title={g.name} onClick={() => apply({ fill: 'linear', color: g.c1, color2: g.c2, angle: cur.angle ?? 90 })} className="swatch !h-7 !w-full" style={{ background: `linear-gradient(135deg, ${g.c1}, ${g.c2})` }} />)}
+                {GRADIENTS.map((g) => <button key={g.name} type="button" title={g.name} onClick={() => apply({ fill: cur.fill === 'radial' ? 'radial' : 'linear', color: g.c1, color2: g.c2, angle: cur.angle ?? 90 })} className="swatch !h-7 !w-full" style={{ background: `linear-gradient(135deg, ${g.c1}, ${g.c2})` }} />)}
               </div>
             </>)}
 

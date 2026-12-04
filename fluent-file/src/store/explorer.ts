@@ -11,8 +11,8 @@ import { getSettings, useSettings, type Layout } from './settings';
 import { t } from '../lib/i18n';
 import { dialog, openModal, patchOp, setLoading, setOp, toast } from './ui';
 
-export interface Tab { id: number; path: string | null; back: string[]; fwd: string[]; isNew?: boolean }
-export interface PaneState {
+interface Tab { id: number; path: string | null; back: string[]; fwd: string[]; isNew?: boolean }
+interface PaneState {
   path: string | null;
   entries: Entry[];
   search: { query: string } | null;
@@ -30,8 +30,8 @@ export interface PaneState {
   reveal: { path: string; n: number } | null;
   navDir: 1 | -1;
 }
-export interface TreeNode { name: string; path: string; hidden: boolean }
-export type UndoOp =
+interface TreeNode { name: string; path: string; hidden: boolean }
+type UndoOp =
   | { type: 'rename'; from: string; to: string }
   | { type: 'rename-many'; pairs: { from: string; to: string }[] }
   | { type: 'move'; pairs: { from: string; to: string }[] }
@@ -86,10 +86,6 @@ export function getView(id: PaneId): ViewResult {
   viewCache[id] = { deps, res };
   return res;
 }
-export const entryOf = (id: PaneId, path: string) => {
-  const v = getView(id); const i = v.index.get(path);
-  return i === undefined ? undefined : v.list[i];
-};
 export const selectedEntries = (id: PaneId): Entry[] => {
   const p = pane(id); const v = getView(id);
   return v.list.filter((e) => p.selected.has(e.path));
@@ -106,7 +102,7 @@ export function setLayout(path: string | null, patchL: Partial<Layout>) {
     s.set({ layouts });
   } else s.set(patchL as never);
 }
-export function bumpFrequent(path: string) {
+function bumpFrequent(path: string) {
   if (parentOf(path) === '') return;
   const s = getSettings();
   const frequent = { ...s.frequent, [path]: (s.frequent[path] || 0) + 1 };
@@ -114,7 +110,7 @@ export function bumpFrequent(path: string) {
   if (keys.length > 60) keys.sort((a, b) => frequent[b] - frequent[a]).slice(40).forEach((k) => delete frequent[k]);
   s.set({ frequent });
 }
-export function addRecent(path: string) {
+function addRecent(path: string) {
   const s = getSettings();
   s.set({ recent: [{ path, t: Date.now() }, ...s.recent.filter((r) => !samePath(r.path, path))].slice(0, 20) });
 }
@@ -141,7 +137,7 @@ export function clearTags(paths: string[]) {
 }
 
 /* ------------------------------------------------------------ navigation */
-export async function loadDrives() {
+async function loadDrives() {
   try { S.setState({ drives: await api.getDrives() }); } catch { S.setState({ drives: [] }); }
 }
 export const errText = (err: unknown): string => {
@@ -177,12 +173,7 @@ export async function toggleTree(path: string) {
   open.add(k); S.setState({ treeOpen: open });
   if (!st().treeCache[k]) await loadTreeChildren(path);
 }
-export async function expandNode(path: string) {
-  const k = pk(path);
-  if (!st().treeOpen.has(k)) S.setState({ treeOpen: new Set(st().treeOpen).add(k) });
-  if (!st().treeCache[k]) await loadTreeChildren(path);
-}
-export async function revealInTree(path: string) {
+async function revealInTree(path: string) {
   const parts = crumbsOf(path);
   const open = new Set(st().treeOpen);
   const need: string[] = [];
@@ -192,13 +183,13 @@ export async function revealInTree(path: string) {
 }
 
 let nextDir: 1 | -1 = 1; // direction of the page transition for the next navigation (-1 = going back / up)
-export interface NavOpts { push?: boolean; silent?: boolean; select?: string[] | null }
+interface NavOpts { push?: boolean; silent?: boolean; select?: string[] | null }
 /** Recycle Bin items as list entries (path = BIN_PREFIX + id, `origin` = folder it was deleted from, `modified` = when) */
 async function loadRecycle(): Promise<Entry[]> {
   const items = await api.recycleList();
   return items.map((i) => ({ name: i.name, path: BIN_PREFIX + i.id, isDir: i.isDir, size: i.size ?? 0, modified: i.deleted * 1000, created: null, hidden: false, readonly: false, origin: i.parent, binReal: i.real ?? undefined }));
 }
-export const isBinEntry = (e: Entry) => e.path.startsWith(BIN_PREFIX);
+const isBinEntry = (e: Entry) => e.path.startsWith(BIN_PREFIX);
 const binIds = (list: Entry[]) => list.filter(isBinEntry).map((e) => e.path.slice(BIN_PREFIX.length));
 
 /** puts the selected Recycle Bin items back where they were deleted from */
@@ -246,7 +237,8 @@ export async function navigate(id: PaneId, path: string, { push = true, silent =
     const i = cur.active;
     if (push && cur.path !== null && changed) tabs = tabs.map((tb, k) => (k === i ? { ...tb, back: [...tb.back, cur.path as string], fwd: [] } : tb));
     tabs = tabs.map((tb, k) => (k === i ? { ...tb, path } : tb));
-    const keep = changed ? {} : { selected: new Set([...cur.selected].filter((p) => entries.some((e) => e.path === p))) };
+    const have = new Set(entries.map((e) => e.path));
+    const keep = changed ? {} : { selected: new Set([...cur.selected].filter((p) => have.has(p))) };
     patch(id, {
       path, entries, search: null, sig, tabs, loading: false, ...(changed ? { navDir: dir } : {}),
       ...(changed ? { selected: new Set<string>(), anchor: null, focus: null, filter: '', kind: 'all' as Kind, renaming: null } : keep)
@@ -264,7 +256,7 @@ export async function navigate(id: PaneId, path: string, { push = true, silent =
   }
 }
 export const refresh = (id: PaneId, select?: string[]) => { const p = pane(id).path; return p === null ? Promise.resolve(false) : navigate(id, p, { push: false, silent: true, select }); };
-export const refreshAll = () => { (['a', 'b'] as PaneId[]).forEach((id) => { if (id === 'a' || getSettings().dualPane) void refresh(id); }); };
+const refreshAll = () => { (['a', 'b'] as PaneId[]).forEach((id) => { if (id === 'a' || getSettings().dualPane) void refresh(id); }); };
 
 export async function goBack(id: PaneId) {
   const tb = activeTab(pane(id));
@@ -343,7 +335,7 @@ export function selectIndex(id: PaneId, i: number, { ctrl = false, shift = false
   } else { selected = new Set([e.path]); anchor = e.path; }
   patch(id, { selected, anchor, focus: e.path });
 }
-export function selectPaths(id: PaneId, paths: string[]) {
+function selectPaths(id: PaneId, paths: string[]) {
   const set = new Set(paths); const v = getView(id);
   const selected = new Set<string>(); let first: string | null = null;
   v.list.forEach((e) => { if (set.has(e.path)) { selected.add(e.path); if (!first) first = e.path; } });
@@ -383,8 +375,8 @@ export function typeAhead(id: PaneId, ch: string) {
 export const setFilter = (id: PaneId, filter: string) => patch(id, { filter });
 export const setKind = (id: PaneId, kind: Kind) => patch(id, { kind });
 let searchSeq = 0;
-export interface DeepSearchOpts { regex: boolean; exts: string[]; minSize?: number; maxSize?: number; after?: number; before?: number }
-export function rememberSearch(q: string) {
+interface DeepSearchOpts { regex: boolean; exts: string[]; minSize?: number; maxSize?: number; after?: number; before?: number }
+function rememberSearch(q: string) {
   const s = getSettings(); const v = q.trim();
   if (v.length < 2) return;
   s.set({ searchHistory: [v, ...s.searchHistory.filter((x) => x !== v)].slice(0, 12) });
@@ -426,8 +418,6 @@ export async function openRecent(path: string) {
 export const openNewWindow = (path: string | null) => api.newWindow(path).catch((err) => toast(errText(err), 'error'));
 export const revealItem = (path: string) => api.revealItem(path).catch((err) => toast(errText(err), 'error'));
 export const openWith = (tool: string, path: string) => api.openWith(tool, path).catch((err) => toast(errText(err), 'error'));
-/** the app's own Recycle Bin manager (not Explorer's) */
-export const openRecycle = () => navigate(st().activePane, RECYCLE);
 export async function setWallpaper(path: string) { try { await api.setWallpaper(path); toast(t('msg.wallpaper'), 'success'); } catch (err) { toast(errText(err), 'error'); } }
 
 export function copyToClipboard(id: PaneId, cut: boolean) {
@@ -552,7 +542,7 @@ export async function deleteSelection(id: PaneId, permanent: boolean) {
   } catch (err) { toast(errText(err), 'error'); } finally { setLoading(false); refreshAll(); }
 }
 
-export const NEW_NAMES: Record<string, string> = { folder: 'name.newFolder', text: 'name.newText', markdown: 'name.newMarkdown', json: 'name.newJson', html: 'name.newHtml', csv: 'name.newCsv' };
+const NEW_NAMES: Record<string, string> = { folder: 'name.newFolder', text: 'name.newText', markdown: 'name.newMarkdown', json: 'name.newJson', html: 'name.newHtml', csv: 'name.newCsv' };
 export async function newItem(id: PaneId, kind: string) {
   const p = pane(id).path;
   if (!p || isVirtual(p)) return;
@@ -564,7 +554,7 @@ export async function newItem(id: PaneId, kind: string) {
     patch(id, { renaming: path });
   } catch (err) { toast(errText(err), 'error'); }
 }
-export const beginRename = (id: PaneId, path: string) => patch(id, { renaming: path, reveal: { path, n: Date.now() } });
+const beginRename = (id: PaneId, path: string) => patch(id, { renaming: path, reveal: { path, n: Date.now() } });
 export const cancelRename = (id: PaneId) => patch(id, { renaming: null });
 export async function commitRename(id: PaneId, path: string, newName: string) {
   patch(id, { renaming: null });

@@ -45,6 +45,8 @@ export const api = {
   extractArchive: (path: string, dest: string, toFolder: boolean) => call<string>('extract_archive', { path, dest, toFolder }),
   compressItems: (paths: string[], destDir: string, name: string, kind: string) => call<string>('compress_items', { paths, destDir, name, kind }),
   previewText: (path: string) => call<string>('preview_text', { path }),
+  readText: (path: string, limit = 262144) => call<string>('read_text', { path, limit }),
+  listArchive: (path: string) => call<string[]>('list_archive', { path }),
   startupPath: () => call<string | null>('startup_path'),
   cancelOp: () => call<void>('cancel_op'),
   newWindow: (path: string | null) => call<void>('new_window', { path }),

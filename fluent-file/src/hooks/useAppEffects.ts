@@ -44,40 +44,22 @@ export function useAppEffects() {
     window.addEventListener('focus', f); return () => window.removeEventListener('focus', f);
   }, []);
 
-  // `data-modal` on <html> while any dialog is open: the effects below blur the app behind a translucent dialog
-  useEffect(() => useUI.subscribe((st) => { document.documentElement.toggleAttribute('data-modal', Object.values(st.modals).some(Boolean)); }), []);
-
-  // window effect behind the app (Settings > Appearance). Each change first clears the previous effect (otherwise Windows keeps both
-  // and they pile up), and changes are applied one after another. Without support the window just stays solid.
-  const windowFx = useSettings((s) => s.windowFx);
+  // Mica behind the window (Windows 11). Clear whatever effect is active first, then ask Windows for the Mica system backdrop; if that is not
+  // available the legacy Mica effect is tried, and without any support the window stays solid (data-fx = none).
   useEffect(() => {
     const root = document.documentElement; const win = appWindow;
     if (!win) { root.dataset.fx = 'none'; return; }
     const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const seq = ++fxSeq;
-    const base: [number, number, number] = dark ? [32, 32, 32] : [243, 243, 243];
-    const tint = (a: number): [number, number, number, number] => [...base, a];
-    const cool: [number, number, number] = dark ? [26, 30, 46] : [238, 243, 255];
-    const fx: Record<string, { effects: Effect[]; color?: [number, number, number, number] }> = {
-      mica: { effects: [Effect.Mica] }, // follows the window theme (set from the Theme setting)
-      acrylic: { effects: [Effect.Acrylic], color: tint(95) },
-      acrylicAlt: { effects: [Effect.Acrylic], color: tint(215) },
-      liquid: { effects: [Effect.Acrylic], color: [...cool, 28] },
-      frosted: { effects: [Effect.Acrylic], color: tint(165) },
-      glass: { effects: [Effect.Acrylic], color: [...cool, 14] }
-    };
-    const pick = fx[windowFx] || fx.mica;
     fxChain = fxChain.then(async () => {
-      if (seq !== fxSeq) return; // a newer choice is already queued
+      if (seq !== fxSeq) return;
       try {
         await win.clearEffects();
-        // Windows 11: the system backdrop (clean edges, rounded corners). Older Windows: the legacy effect with a tint colour.
-        try { await api.setBackdrop(windowFx === 'mica' ? 'mica' : 'acrylic', dark); }
-        catch { await win.setEffects({ effects: pick.effects, state: EffectState.Active, ...(pick.color ? { color: pick.color } : {}) }); }
-        if (seq === fxSeq) root.dataset.fx = windowFx;
+        try { await api.setBackdrop('mica', dark); } catch { await win.setEffects({ effects: [Effect.Mica], state: EffectState.Active }); }
+        if (seq === fxSeq) root.dataset.fx = 'mica';
       } catch { if (seq === fxSeq) root.dataset.fx = 'none'; }
     });
-  }, [windowFx, theme]);
+  }, [theme]);
 
   // window title follows the active folder
   const path = useExplorer((s) => s.panes[s.activePane].path);

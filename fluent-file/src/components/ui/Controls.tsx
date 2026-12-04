@@ -8,7 +8,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   return <input type="checkbox" role="switch" aria-label={label} className="sw" checked={checked} onChange={(e) => onChange(e.target.checked)} />;
 }
 
-export interface SegOption<T extends string> { value: T; label: string; icon?: LucideIcon }
+interface SegOption<T extends string> { value: T; label: string; icon?: LucideIcon }
 /** Segmented button group (single choice) with a sliding highlight. */
 export function Segmented<T extends string>({ value, options, onChange, ariaLabel }: { value: T; options: SegOption<T>[]; onChange: (v: T) => void; ariaLabel?: string }) {
   const idx = Math.max(0, options.findIndex((o) => o.value === value));

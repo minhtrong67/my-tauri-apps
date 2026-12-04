@@ -3,7 +3,7 @@ import { pk } from './paths';
 import type { Place } from './types';
 
 /** One entry of Quick access: a default place ("p:desktop") or a pinned folder ("d:<path key>"). */
-export interface QuickItem { key: string; path: string; placeId?: string }
+interface QuickItem { key: string; path: string; placeId?: string }
 
 /** The Quick access list in the user's own order (new items go to the end). */
 export function quickItems(places: Place[], pinned: string[], unpinned: string[], order: string[]): QuickItem[] {

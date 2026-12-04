@@ -24,8 +24,8 @@ import type { LucideIcon } from '../lib/icons';
 export const PLACE_ICON: Record<string, LucideIcon> = { home: Home, desktop: Monitor, documents: FileText, downloads: Download, pictures: ImageIcon, music: Music, videos: Video };
 export const driveLabel = (d: Drive, t: (k: string) => string) => `${d.name || t('drive.local')} (${d.path.replace(/[\\/]+$/, '')})`;
 
-export type DriveStyle = 'bar' | 'line' | 'ring' | 'gauge' | 'blocks' | 'tile';
-export const DRIVE_STYLES: DriveStyle[] = ['bar', 'line', 'ring', 'gauge', 'blocks', 'tile'];
+type DriveStyle = 'bar' | 'line' | 'ring' | 'gauge' | 'blocks' | 'tile';
+const DRIVE_STYLES: DriveStyle[] = ['bar', 'line', 'ring', 'gauge', 'blocks', 'tile'];
 
 /** The capacity of a drive drawn in the style the user picked (This PC page > style switch). */
 function UsageMeter({ style, used, full }: { style: DriveStyle; used: number; full: boolean }) {
@@ -57,7 +57,7 @@ function UsageMeter({ style, used, full }: { style: DriveStyle; used: number; fu
   return <span className="my-1.5 block h-1.5 overflow-hidden rounded-full bg-on-surface/15" aria-hidden><span className="block h-full rounded-full transition-[width] duration-500 ease-fast" style={{ width: used + '%', background: col }} /></span>;
 }
 
-export function DriveCard({ id, d, i = 0 }: { id: PaneId; d: Drive; i?: number }) {
+function DriveCard({ id, d, i = 0 }: { id: PaneId; d: Drive; i?: number }) {
   const t = useT(); const style = useSettings((s) => s.driveStyle);
   const used = d.total ? Math.round(((d.total - d.free) / d.total) * 100) : 0;
   const full = used >= 90;

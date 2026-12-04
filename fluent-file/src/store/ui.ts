@@ -3,14 +3,12 @@ import type { LucideIcon } from '../lib/icons';
 
 /* ----------------------------------------------------------------- toasts */
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
-export interface ToastItem { id: number; kind: ToastKind; msg: string; leaving?: boolean; count?: number }
+interface ToastItem { id: number; kind: ToastKind; msg: string; leaving?: boolean; count?: number }
 
 /* ------------------------------------------------------------------- menu */
 export interface MenuItem {
   label?: string; icon?: LucideIcon; kbd?: string; check?: boolean; disabled?: boolean; danger?: boolean;
   sep?: boolean; items?: MenuItem[]; run?: () => void; swatch?: string;
-  /** colour of the icon (so entries are easier to tell apart) */
-  tint?: string;
   /** real program icon (url); replaces `icon` */
   img?: string;
   /** a row of icon-only quick actions (cut / copy / rename / delete) */
@@ -18,9 +16,9 @@ export interface MenuItem {
 }
 
 /* ----------------------------------------------------------------- dialogs */
-export type Tone = 'primary' | 'tonal' | 'text' | 'danger' | 'success';
-export interface DialogButton { id: string; label: string; icon?: LucideIcon; tone: Tone }
-export interface DialogSpec {
+type Tone = 'primary' | 'tonal' | 'text' | 'danger' | 'success';
+interface DialogButton { id: string; label: string; icon?: LucideIcon; tone: Tone }
+interface DialogSpec {
   kind: 'confirm' | 'prompt';
   title: string; message?: string; icon?: LucideIcon; tone?: 'info' | 'warning' | 'danger';
   buttons: DialogButton[];

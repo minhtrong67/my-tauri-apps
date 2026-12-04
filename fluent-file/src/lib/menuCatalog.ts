@@ -3,7 +3,7 @@ import { api } from './api';
 import { baseName, parentOf } from './paths';
 
 /** Context menu entries the user can show or hide (Settings > Context menu). `def` is the default visibility. */
-export interface MenuDef { id: string; key: string; group: 'file' | 'folder' | 'bg'; def: boolean }
+interface MenuDef { id: string; key: string; group: 'file' | 'folder' | 'bg'; def: boolean }
 export const MENU_DEFS: MenuDef[] = [
   { id: 'f.open', key: 'cmd.open', group: 'file', def: true },
   { id: 'f.preview', key: 'cmd.preview', group: 'file', def: true },

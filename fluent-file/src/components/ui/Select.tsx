@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from '../../lib/icons';
 
-export interface Option<T extends string> { value: T; label: string; hint?: string; style?: React.CSSProperties }
+interface Option<T extends string> { value: T; label: string; hint?: string; style?: React.CSSProperties }
 /** Custom dropdown (no native <select>), themed for light/dark, limited height with scrolling. */
 export function Select<T extends string>({ value, options, onChange, width = 220, ariaLabel }: { value: T; options: Option<T>[]; onChange: (v: T) => void; width?: number; ariaLabel?: string }) {
   const [open, setOpen] = useState(false);

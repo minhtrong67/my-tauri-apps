@@ -11,7 +11,7 @@ export const DEFAULT_RENAME: RenameOpts = { mode: 'pattern', pattern: '{name} ({
 const ILLEGAL = /[<>:"/\\|?*\u0000-\u001f]/;
 const title = (s: string) => s.replace(/\p{L}[\p{L}\p{N}']*/gu, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
 
-export interface RenamePlan { from: Entry; to: string; error: string | null }
+interface RenamePlan { from: Entry; to: string; error: string | null }
 /** Computes the new name of every selected entry (extensions of files are always kept). */
 export function planRename(items: Entry[], o: RenameOpts, siblings: Set<string>): RenamePlan[] {
   let re: RegExp | null = null; let reErr = false;

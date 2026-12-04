@@ -1,6 +1,6 @@
 import { FolderIcon } from './FolderIcon';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Copy, Filter, History, FolderClosed, HardDrive, Home, LayoutGrid, List, Monitor, PanelRight, Columns2, Plus, RefreshCw, Search, X, Trash2 } from '../lib/icons';
+import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Copy, Filter, History, FolderClosed, HardDrive, Home, LayoutGrid, List, Monitor, PanelRight, Columns2, Plus, RefreshCw, Search, X, Trash2, Pencil } from '../lib/icons';
 import { useExplorer, moveTab, activeTab, goBack, goForward, goUp, refresh, navigate, newTab, closeTab, switchTab, setFilter, deepSearch, clearSearch, copyText, getView, setLayout, setActivePane } from '../store/explorer';
 import { useSettings } from '../store/settings';
 import { openModal, showMenu } from '../store/ui';
@@ -116,14 +116,17 @@ export function NavBar({ id }: { id: PaneId }) {
                   <button type="button" data-drop-path={c.path} onClick={() => void navigate(id, c.path)} className="ripple rounded-md px-2 py-0.5">{c.label}</button>
                 </span>
               ))}
+            {/* blank strip after the last crumb: a long path scrolls to its end, this keeps a spot to click for typing a path */}
+            <span className="h-6 min-w-8 flex-1 cursor-text self-stretch" aria-hidden />
           </div>
         )}
+        {real && !editing && <IconButton icon={Pencil} label={t('address.edit')} kbd="Ctrl+L" small onClick={beginEdit} />}
         {real && !editing && <IconButton icon={Copy} label={t('cmd.copyPathBtn')} small onClick={() => void copyText(path as string)} />}
       </div>
       <div className="input-box relative !w-[min(17rem,28%)] min-w-[9rem] !pl-2.5">
         <Search className="mr-2 size-4 flex-none text-on-surface-variant" strokeWidth={1.75} />
-        <input data-search={id} value={q} disabled={!real} onChange={(e) => onSearch(e.target.value)} spellCheck={false}
-          placeholder={real ? t('search.in', { folder: baseName(path as string) }) : t('search.placeholder')} aria-label={t('search.placeholder')}
+        <input data-search={id} value={q} disabled={!real && path !== RECYCLE} onChange={(e) => onSearch(e.target.value)} spellCheck={false}
+          placeholder={real ? t('search.in', { folder: baseName(path as string) }) : path === RECYCLE ? t('bin.search') : t('search.placeholder')} aria-label={t('search.placeholder')}
           className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-on-surface-variant/80" onFocus={() => setFocus(true)} onBlur={() => window.setTimeout(() => setFocus(false), 120)}
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); window.clearTimeout(timer.current); void deepSearch(id, q.trim()); } else if (e.key === 'Escape') { e.preventDefault(); setQ(''); clearSearch(id); (e.currentTarget.closest('[data-pane]')?.querySelector('[data-list]') as HTMLElement | null)?.focus(); } }} />
         {focus && !q && history.length > 0 && (

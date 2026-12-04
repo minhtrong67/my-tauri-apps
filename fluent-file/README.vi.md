@@ -39,7 +39,7 @@ Fluent File giữ lại những gì bạn dùng hằng ngày trong File Explorer
 - **Thẻ, breadcrumb, cây thư mục và lịch sử**, thanh bên đổi được độ rộng, Truy cập nhanh sắp xếp được.
 - **Hai ngăn (`F9`)** với kéo thả giữa hai ngăn.
 - **Kiểu chi tiết, biểu tượng nhỏ, vừa, lớn**, nhóm, lọc theo loại, nhớ kiểu xem từng thư mục, tự vừa cột, dung lượng thư mục.
-- Ảnh thu nhỏ hiện **trọn vẹn bức ảnh**, biểu tượng thật cho `.exe` và `.lnk`, xem nhanh bằng Space cho ảnh, video, âm thanh, PDF, Markdown và văn bản.
+- Ảnh thu nhỏ hiện **trọn vẹn bức ảnh**, biểu tượng thật cho `.exe` và `.lnk`, xem nhanh bằng Space cho ảnh, video, âm thanh, PDF, Markdown, JSON, bảng CSV / TSV, nội dung tệp nén, phông chữ, văn bản và code.
 - Danh sách **tự làm mới** khi tệp thay đổi.
 
 ### Thao tác với tệp
@@ -57,7 +57,7 @@ Fluent File giữ lại những gì bạn dùng hằng ngày trong File Explorer
 - Lọc khi gõ, tìm đệ quy, **tìm nâng cao** với regex, loại, kích thước, ngày và tìm kiếm đã lưu.
 
 ### Tuỳ biến
-- Sáng, tối hoặc theo hệ thống, màu nhấn của Windows (hoặc màu riêng), **hiệu ứng cửa sổ** có ảnh xem trước (mặc định Mica, Acrylic, Acrylic Alt, Liquid Glass, Frosted Glass, Glassmorphism) và mười phông dễ đọc, gồm Inter và Roboto đi kèm app (mặc định phông hệ thống).
+- Sáng, tối hoặc theo hệ thống, màu nhấn của Windows (hoặc màu riêng), chất liệu Mica của Windows 11 với menu, dialog và dropdown theo đúng các lớp Mica của WinUI, và mười phông dễ đọc gồm Inter và Roboto đi kèm app (mặc định phông hệ thống).
 - Biểu tượng đặc, viền hoặc mảnh, cỡ chữ giao diện và tên tệp, định dạng ngày giờ.
 - **Ngôn ngữ: Hệ thống, English hoặc Tiếng Việt.**
 - **Menu chuột phải** có màu, chia nhóm hợp lý (thao tác nhanh, mở, nén, sắp xếp, thuộc tính) và thêm lệnh riêng được.
@@ -111,7 +111,16 @@ pnpm unused             # báo cáo tệp, export và thư viện không dùng (
 
 Bộ cài nằm ở `target/release/bundle/nsis/`. Chép vào `download/Fluent-File-Setup.exe` để trang giới thiệu dùng. Nếu build lỗi `ERR_PNPM_IGNORED_BUILDS`, giữ nguyên tệp `pnpm-workspace.yaml` đi kèm.
 
-Bản release bật `lto`, `opt-level 3`, `panic = "abort"` và xoá symbol để tệp thực thi nhỏ và khởi động nhanh hơn.
+Muốn tệp thực thi nhỏ và khởi động nhanh hơn, thêm đoạn sau vào `Cargo.toml` ở **thư mục gốc** (cargo bỏ qua `[profile]` trong package con và còn báo cảnh báo). Không bắt buộc:
+
+```toml
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+```
 
 ## Công nghệ
 

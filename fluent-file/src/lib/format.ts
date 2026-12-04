@@ -61,4 +61,3 @@ export function fmtDate(ms: number | null | undefined, lang: string): string {
   return formatPattern(ms, S.dateFmt + ' ' + (time ?? (sec ? 'hh:mm:ss a' : 'hh:mm a')), lang);
 }
 export const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));

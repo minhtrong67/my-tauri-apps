@@ -284,43 +284,25 @@ kbd { font: inherit; font-size: .75rem; color: var(--on-surface-variant); }
 /* flat command bar */
 .toolbar-float { background: transparent; }
 
-/* ================================================================ window effect
-   --flyout = menus, dropdowns, tooltips, toasts; --dialog = dialogs. Every effect sets both (see below); these defaults only guard against a missing one. */
-:root { --flyout: rgb(252 252 252 / .97); --dialog: rgb(243 243 243 / .96); }
-:root[data-scheme="dark"] { --flyout: rgb(44 44 44 / .97); --dialog: rgb(32 32 32 / .96); }
-   The window is transparent and Windows draws Mica behind it, so the chrome (title bar, sidebar, toolbars) stays see-through and only
-   the content layer, flyouts (menus, dropdowns, palette, tooltips) and dialogs carry a tint. Without support the app falls back to solid colours. */
-:root[data-fx]:not([data-fx="none"]),
-:root[data-fx]:not([data-fx="none"]) body { background: transparent; }
-:root[data-fx]:not([data-fx="none"]) { --surface-container: transparent; --surface-container-high: var(--flyout); --surface-container-highest: rgb(128 128 128 / .22); --control-hover: rgb(255 255 255 / .8); }
-:root[data-fx]:not([data-fx="none"])[data-scheme="dark"] { --control-hover: rgb(255 255 255 / .084); }
-:root[data-fx]:not([data-fx="none"]) .bg-surface-container-high, :root[data-fx]:not([data-fx="none"]) .bg-surface-high, :root[data-fx]:not([data-fx="none"]) [role="menu"], :root[data-fx]:not([data-fx="none"]) [data-select-pop] {
-  backdrop-filter: blur(28px) saturate(1.5); /* only effective where the webview can blend; menus stay readable without it because their layer is nearly opaque */
-}
+/* ================================================================ Mica (the only window effect)
+   The window is transparent and Windows draws Mica behind it. The layers follow the WinUI 3 Mica recipe: title bar and sidebar stay
+   see-through, the content area is a "layer on Mica" (white 50% in light, #3A3A3A 30% in dark), cards are white 70% / white 5%, dividers are
+   black 8% / white 8%, flyouts are #F9F9F9 / #2C2C2C with a hairline and shadow, and dialogs use the solid base colours #F3F3F3 / #202020.
+   Where Mica is not available (older Windows) the same tokens are simply used as solid fills. */
+:root { --flyout: #F9F9F9; --dialog: #F3F3F3; }
+:root[data-scheme="dark"] { --flyout: #2C2C2C; --dialog: #202020; }
+:root[data-fx="mica"], :root[data-fx="mica"] body { background: transparent; }
+:root[data-fx="mica"] { --surface: rgb(255 255 255 / .5); --surface-container-low: rgb(255 255 255 / .7); --surface-container: transparent; --surface-container-high: var(--flyout); --surface-container-highest: rgb(128 128 128 / .22); --outline-variant: rgb(0 0 0 / .08); --control-hover: rgb(255 255 255 / .8); }
+:root[data-fx="mica"][data-scheme="dark"] { --surface: rgb(58 58 58 / .3); --surface-container-low: rgb(255 255 255 / .051); --outline-variant: rgb(255 255 255 / .084); --control-hover: rgb(255 255 255 / .084); }
+/* menus, dropdowns, tooltips: flyout layer with a hairline edge and the Fluent flyout shadow */
+:root[data-fx="mica"] :is([role="menu"], [data-select-pop]) { border: 1px solid rgb(0 0 0 / .1); box-shadow: 0 8px 16px rgb(0 0 0 / .14), 0 0 2px rgb(0 0 0 / .12); }
+:root[data-fx="mica"][data-scheme="dark"] :is([role="menu"], [data-select-pop]) { border-color: rgb(255 255 255 / .08); box-shadow: 0 8px 16px rgb(0 0 0 / .26), 0 0 2px rgb(0 0 0 / .24); }
 
-/* Mica (default): Windows tints the window with the wallpaper; flat, quiet layers on top */
-:root[data-fx="mica"] { --surface: rgb(255 255 255 / .55); --surface-container-low: rgb(255 255 255 / .65); --flyout: rgb(252 252 252 / .97); --dialog: rgb(243 243 243 / .96); }
-:root[data-fx="mica"][data-scheme="dark"] { --surface: rgb(255 255 255 / .045); --surface-container-low: rgb(255 255 255 / .065); --flyout: rgb(44 44 44 / .97); --dialog: rgb(32 32 32 / .96); }
-/* Acrylic: clear blur of whatever is behind the window, thin veil on the layers */
-:root[data-fx="acrylic"] { --surface: rgb(255 255 255 / .3); --surface-container-low: rgb(255 255 255 / .42); --flyout: rgb(252 252 252 / .9); --dialog: rgb(243 243 243 / .74); }
-:root[data-fx="acrylic"][data-scheme="dark"] { --surface: rgb(255 255 255 / .03); --surface-container-low: rgb(255 255 255 / .05); --flyout: rgb(40 40 40 / .9); --dialog: rgb(30 30 30 / .72); }
-/* Acrylic Alt: the same material, but thick and calm: a dense tint with much less see-through */
-:root[data-fx="acrylicAlt"] { --surface: rgb(255 255 255 / .7); --surface-container-low: rgb(255 255 255 / .8); --flyout: rgb(252 252 252 / .95); --dialog: rgb(243 243 243 / .88); }
-:root[data-fx="acrylicAlt"][data-scheme="dark"] { --surface: rgb(255 255 255 / .06); --surface-container-low: rgb(255 255 255 / .08); --flyout: rgb(44 44 44 / .95); --dialog: rgb(32 32 32 / .87); }
-:root[data-fx="acrylicAlt"] body { background: rgb(243 243 243 / .5) !important; }
-:root[data-fx="acrylicAlt"][data-scheme="dark"] body { background: rgb(32 32 32 / .55) !important; }
-/* Glassmorphism: frosted panels with a glowing edge on a soft colour glow */
-:root[data-fx="glass"] { --surface: rgb(255 255 255 / .16); --surface-container-low: rgb(255 255 255 / .24); --outline-variant: rgb(255 255 255 / .4); --flyout: rgb(250 250 252 / .95); --dialog: rgb(244 245 250 / .96); }
-:root[data-fx="glass"][data-scheme="dark"] { --surface: rgb(255 255 255 / .05); --surface-container-low: rgb(255 255 255 / .08); --outline-variant: rgb(255 255 255 / .16); --flyout: rgb(36 38 52 / .95); --dialog: rgb(28 30 44 / .96); }
-:root[data-fx="glass"] body { background: radial-gradient(760px 460px at 8% -8%, color-mix(in oklab, var(--primary) 42%, transparent), transparent 64%), radial-gradient(700px 460px at 102% 104%, color-mix(in oklab, #b04fd0 36%, transparent), transparent 64%), radial-gradient(520px 340px at 70% 8%, color-mix(in oklab, #00b7c3 26%, transparent), transparent 62%) !important; }
-:root[data-fx="glass"] .card, :root[data-fx="glass"] .pane-surface, :root[data-fx="glass"] [role="menu"] { backdrop-filter: blur(18px) saturate(1.5); border: 1px solid rgb(255 255 255 / .25); box-shadow: 0 8px 32px rgb(31 38 135 / .22); }
-:root[data-fx="glass"][data-scheme="dark"] .card, :root[data-fx="glass"][data-scheme="dark"] .pane-surface, :root[data-fx="glass"][data-scheme="dark"] [role="menu"] { border-color: rgb(255 255 255 / .12); box-shadow: 0 8px 32px rgb(0 0 0 / .4); }
-/* dialogs: opaque without Mica, otherwise Mica's dialog recipe on top of a blur */
+/* dialogs (settings, confirm, rename, customize ...): solid base colour, so text is always on a calm surface */
 .solid { --surface: #FBFBFB; --surface-container-low: #F7F7F7; --surface-container: #F3F3F3; --control-hover: #F7F7F7; }
-:root[data-scheme="dark"] .solid { --surface: #272727; --surface-container-low: #2D2D2D; --surface-container: #202020; --control-hover: rgb(255 255 255 / .084); }
-:root[data-fx]:not([data-fx="none"]) .solid { --surface-container: var(--dialog); --surface: color-mix(in srgb, var(--on-surface) 5%, transparent); --surface-container-low: color-mix(in srgb, var(--on-surface) 8%, transparent); --outline-variant: color-mix(in srgb, var(--on-surface) 16%, transparent); --control-hover: color-mix(in srgb, var(--on-surface) 10%, transparent); backdrop-filter: blur(30px) saturate(1.4); }
-:root[data-fx]:not([data-fx="none"])[data-scheme="dark"] .solid { --surface: color-mix(in srgb, var(--on-surface) 5%, transparent); --surface-container-low: color-mix(in srgb, var(--on-surface) 8%, transparent); }
-/* inside dialogs the layers are always a few percent of the text colour over the dialog, so they read the same on every window effect */
+:root[data-scheme="dark"] .solid { --surface: #272727; --surface-container-low: #2D2C2C; --surface-container: #202020; --control-hover: rgb(255 255 255 / .084); }
+:root[data-fx="mica"] .solid { --outline-variant: rgb(0 0 0 / .08); border: 1px solid rgb(0 0 0 / .1); box-shadow: 0 32px 64px rgb(0 0 0 / .26), 0 0 8px rgb(0 0 0 / .18); }
+:root[data-fx="mica"][data-scheme="dark"] .solid { --outline-variant: rgb(255 255 255 / .084); border-color: rgb(255 255 255 / .1); box-shadow: 0 32px 64px rgb(0 0 0 / .5), 0 0 8px rgb(0 0 0 / .3); }
 
 /* Fluent slider */
 .f-range { appearance: none; -webkit-appearance: none; background: transparent; height: 1.25rem; width: 100%; cursor: default; }
@@ -328,80 +310,3 @@ kbd { font: inherit; font-size: .75rem; color: var(--on-surface-variant); }
 .f-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; border: 1px solid var(--stroke); background: radial-gradient(circle, var(--primary) 0 5px, var(--surface-container-high) 5.5px); box-shadow: var(--shadow-1); transition: background .1s linear; }
 .f-range:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--primary) 0 6px, var(--surface-container-high) 6.5px); }
 .f-range:active::-webkit-slider-thumb { background: radial-gradient(circle, var(--primary) 0 4px, var(--surface-container-high) 4.5px); }
-
-/* ================================================================ Frosted glass: stronger tint + fine grain over Acrylic */
-:root[data-fx="frosted"] { --surface: rgb(255 255 255 / .62); --surface-container-low: rgb(255 255 255 / .7); --flyout: rgb(250 250 252 / .95); --dialog: rgb(246 246 250 / .96); }
-:root[data-fx="frosted"][data-scheme="dark"] { --surface: rgb(38 38 44 / .58); --surface-container-low: rgb(52 52 60 / .5); --flyout: rgb(46 46 54 / .95); --dialog: rgb(36 36 44 / .96); }
-:root[data-fx="frosted"] body { background: rgb(246 247 250 / .34) !important; }
-:root[data-fx="frosted"][data-scheme="dark"] body { background: rgb(40 40 46 / .4) !important; }
-:root[data-fx="frosted"] { --outline-variant: rgb(255 255 255 / .55); }
-:root[data-fx="frosted"][data-scheme="dark"] { --outline-variant: rgb(255 255 255 / .12); }
-:root[data-fx="frosted"] body::after {
-  content: ""; position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-:root[data-fx="frosted"] .card, :root[data-fx="frosted"] .pane-surface { backdrop-filter: blur(12px); }
-
-/* ================================================================ Liquid glass: clear, saturated panes with bright edges */
-:root[data-fx="liquid"] { --surface: rgb(255 255 255 / .26); --surface-container-low: rgb(255 255 255 / .34); --surface-container-high: rgb(255 255 255 / .78); --control: rgb(255 255 255 / .5); --control-hover: rgb(255 255 255 / .7); --outline-variant: rgb(255 255 255 / .45); --surface-solid: rgb(246 247 252 / .92); --flyout: rgb(255 255 255 / .95); --dialog: rgb(246 248 253 / .96); }
-:root[data-fx="liquid"][data-scheme="dark"] { --surface: rgb(255 255 255 / .06); --surface-container-low: rgb(255 255 255 / .09); --surface-container-high: rgb(40 40 52 / .78); --control: rgb(255 255 255 / .09); --control-hover: rgb(255 255 255 / .14); --outline-variant: rgb(255 255 255 / .16); --surface-solid: rgb(34 34 44 / .94);  --flyout: rgb(40 42 58 / .95); --dialog: rgb(30 32 46 / .96); }
-:root[data-fx="liquid"] body, :root[data-fx="liquid"] html {
-  background: radial-gradient(900px 520px at 8% -8%, color-mix(in oklab, var(--primary) 22%, transparent), transparent 62%), radial-gradient(800px 480px at 105% 105%, color-mix(in oklab, var(--primary) 14%, transparent), transparent 60%);
-}
-:root[data-fx="liquid"] .rounded-lg { border-radius: 16px; }
-:root[data-fx="liquid"] .rounded-md, :root[data-fx="liquid"] .btn, :root[data-fx="liquid"] .field, :root[data-fx="liquid"] .input-box, :root[data-fx="liquid"] .chip { border-radius: 10px; }
-:root[data-fx="liquid"] .card, :root[data-fx="liquid"] .pane-surface, :root[data-fx="liquid"] [role="menu"], :root[data-fx="liquid"] .solid, :root[data-fx="liquid"] .bg-surface-container-high, :root[data-fx="liquid"] [data-select-pop] {
-  backdrop-filter: blur(22px) saturate(1.7);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), inset 0 0 0 1px rgb(255 255 255 / .16), 0 10px 30px rgb(0 0 0 / .14);
-}
-:root[data-fx="liquid"][data-scheme="dark"] .card, :root[data-fx="liquid"][data-scheme="dark"] .pane-surface, :root[data-fx="liquid"][data-scheme="dark"] [role="menu"], :root[data-fx="liquid"][data-scheme="dark"] .solid, :root[data-fx="liquid"][data-scheme="dark"] .bg-surface-container-high, :root[data-fx="liquid"][data-scheme="dark"] [data-select-pop] {
-  backdrop-filter: blur(22px) saturate(1.7);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 0 1px rgb(255 255 255 / .08), 0 10px 30px rgb(0 0 0 / .4);
-}
-:root[data-fx="liquid"] .row-item.sel { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); }
-
-/* coloured navigation icons (sidebar, Quick access) */
-:root { --pc-home: #2F7DE1; --pc-desktop: #2D8CEB; --pc-documents: #5E7CE2; --pc-downloads: #2EA26A; --pc-pictures: #B04FD0; --pc-music: #F0604B; --pc-videos: #D6409F; --pc-thispc: #2D8CEB; --pc-drive: #6B7A90; --pc-recycle: #3AA05A; }
-:root[data-scheme="dark"] { --pc-home: #5AA6FF; --pc-desktop: #54B0FF; --pc-documents: #8FA6FF; --pc-downloads: #4FD08B; --pc-pictures: #D58AF0; --pc-music: #FF8A78; --pc-videos: #FF74C0; --pc-thispc: #54B0FF; --pc-drive: #9FB0C8; --pc-recycle: #62D184; }
-
-.ibtn:active, .cmd:active { transform: scale(.94); }
-.ibtn, .cmd { transition: transform .1s var(--ease-fast), background-color .1s linear, color .1s linear; }
-.tile-thumb img, .row-item img { transition: opacity .2s linear; }
-
-/* document previews are always opaque so text stays crisp on every window material */
-:root { --preview-bg: #FFFFFF; --preview-fg: #1A1A1A; }
-:root[data-scheme="dark"] { --preview-bg: #1E1E1E; --preview-fg: #E8E8E8; }
-
-
-/* ================================================================ window effect previews (Settings > Appearance) */
-.fxp { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px; background: radial-gradient(circle at 18% 28%, #ff7eb3 0, transparent 46%), radial-gradient(circle at 82% 26%, #6ee7f9 0, transparent 46%), radial-gradient(circle at 56% 96%, #ffd86f 0, transparent 52%), linear-gradient(135deg, #4f6bed, #8e44ad); }
-.fxp-win { position: absolute; inset: 15% 11% 11% 11%; display: grid; grid-template-columns: 27% 1fr; overflow: hidden; border-radius: 7px; border: 1px solid rgb(255 255 255 / .4); background: rgb(255 255 255 / .55); backdrop-filter: blur(14px) saturate(1.3); }
-.fxp-side { background: rgb(0 0 0 / .06); }
-.fxp-main { display: flex; flex-direction: column; gap: 5px; padding: 8px 8px 0; }
-.fxp-main i { display: block; height: 5px; border-radius: 3px; background: rgb(0 0 0 / .22); }
-.fxp-main i:nth-child(1) { width: 70%; } .fxp-main i:nth-child(2) { width: 52%; } .fxp-main i:nth-child(3) { width: 62%; }
-:root[data-scheme="dark"] .fxp-win { background: rgb(32 32 32 / .6); border-color: rgb(255 255 255 / .18); }
-:root[data-scheme="dark"] .fxp-side { background: rgb(255 255 255 / .06); }
-:root[data-scheme="dark"] .fxp-main i { background: rgb(255 255 255 / .3); }
-.fxp-win[data-m="mica"] { background: rgb(243 243 246 / .86); backdrop-filter: none; border-color: rgb(0 0 0 / .08); }
-:root[data-scheme="dark"] .fxp-win[data-m="mica"] { background: rgb(36 36 40 / .9); border-color: rgb(255 255 255 / .1); }
-.fxp-win[data-m="acrylic"] { background: rgb(255 255 255 / .3); backdrop-filter: blur(16px) saturate(1.4); }
-:root[data-scheme="dark"] .fxp-win[data-m="acrylic"] { background: rgb(30 30 30 / .38); }
-.fxp-win[data-m="acrylicAlt"] { background: rgb(255 255 255 / .8); backdrop-filter: blur(24px); }
-:root[data-scheme="dark"] .fxp-win[data-m="acrylicAlt"] { background: rgb(28 28 28 / .84); }
-:root[data-scheme="dark"] .fxp-win[data-m="liquid"] { border-radius: 12px; border-color: rgb(255 255 255 / .75); background: linear-gradient(135deg, rgb(255 255 255 / .5), rgb(255 255 255 / .12)); backdrop-filter: blur(16px) saturate(1.9); box-shadow: inset 0 1px 0 rgb(255 255 255 / .85), 0 8px 20px rgb(0 0 0 / .22); }
-:root[data-scheme="dark"] .fxp-win[data-m="liquid"] { background: linear-gradient(135deg, rgb(255 255 255 / .22), rgb(255 255 255 / .05)); border-color: rgb(255 255 255 / .35); }
-.fxp-win[data-m="frosted"] { background: rgb(255 255 255 / .66); backdrop-filter: blur(28px); }
-:root[data-scheme="dark"] .fxp-win[data-m="frosted"] { background: rgb(40 40 46 / .68); }
-.fxp-win[data-m="glass"] { background: linear-gradient(135deg, rgb(255 255 255 / .34), rgb(255 255 255 / .06)); backdrop-filter: blur(8px); border: 1px solid rgb(255 255 255 / .6); border-radius: 10px; box-shadow: 0 8px 32px rgb(31 38 135 / .45); }
-:root[data-scheme="dark"] .fxp-win[data-m="glass"] { background: linear-gradient(135deg, rgb(255 255 255 / .16), rgb(255 255 255 / .03)); border-color: rgb(255 255 255 / .3); }
-
-
-/* ================================================================ dialogs, menus and dropdowns on the glass-like effects
-   backdrop-filter cannot see through the transparent window, so while a dialog is open the app behind it is blurred with a plain
-   filter and the dialog itself is translucent: it reads as acrylic and the text behind it stays unreadable. */
-:root:is([data-fx="acrylic"], [data-fx="acrylicAlt"], [data-fx="liquid"], [data-fx="frosted"], [data-fx="glass"])[data-modal] #root { filter: blur(7px) saturate(1.1); transition: filter .16s ease; }
-:root:is([data-fx="acrylic"], [data-fx="acrylicAlt"], [data-fx="liquid"], [data-fx="frosted"], [data-fx="glass"]):not([data-modal]) #root { transition: filter .12s ease; }
-/* menus and dropdowns: dense layer with a clear edge and shadow, so they separate from the window on every effect */
-:root[data-fx]:not([data-fx="none"]) :is([role="menu"], [data-select-pop]) { border: 1px solid color-mix(in srgb, var(--on-surface) 14%, transparent); box-shadow: 0 10px 28px rgb(0 0 0 / .3), 0 0 0 .5px rgb(0 0 0 / .12); }
-:root[data-fx]:not([data-fx="none"]) .solid { border: 1px solid color-mix(in srgb, var(--on-surface) 12%, transparent); box-shadow: 0 24px 60px rgb(0 0 0 / .38); }

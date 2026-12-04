@@ -51,11 +51,3 @@ export function loadEmoji(): Promise<EmojiData> {
   return emojiCache;
 }
 
-/** Resolves an icon id ("mdi:mdiStar", "brand:siGithub", "fa:star", "emoji:😀") to what a folder design stores. */
-export async function resolveIcon(id: string): Promise<{ vec?: { p: string; w: number; h: number; hex?: string }; emoji?: string } | null> {
-  const i = id.indexOf(':'); if (i < 0) return null;
-  const kind = id.slice(0, i), name = id.slice(i + 1);
-  if (kind === 'emoji') return { emoji: name };
-  if (kind === 'mdi' || kind === 'fa' || kind === 'brand') { const v = (await loadSet(kind)).get(name); return v ? { vec: { p: v.path, w: v.w, h: v.h, hex: v.hex } } : null; }
-  return null;
-}

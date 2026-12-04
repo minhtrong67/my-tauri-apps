@@ -11,7 +11,7 @@ const dict: Record<string, Record<string, string>> = {
   vi: { ...viBase, ...viExtra, ...viShort }
 };
 
-export type Vars = Record<string, string | number>;
+type Vars = Record<string, string | number>;
 export function translate(lang: string, key: string, vars?: Vars): string {
   let s = dict[lang]?.[key] ?? dict.en[key] ?? key;
   if (vars) for (const k of Object.keys(vars)) s = s.split('{' + k + '}').join(String(vars[k]));

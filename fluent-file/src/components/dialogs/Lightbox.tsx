@@ -6,13 +6,12 @@ import { closeModal, openModal, useUI } from '../../store/ui';
 import { useT } from '../../lib/i18n';
 import { api, convertFileSrc } from '../../lib/api';
 import type { Entry } from '../../lib/types';
-import { extOf } from '../../lib/paths';
-import { IMG, VID, AUD, TXT } from '../../lib/fileTypes';
+import { previewKind } from '../../lib/fileTypes';
 import { getView, useExplorer, openEntry } from '../../store/explorer';
 import { IconButton } from '../ui/Buttons';
 import { createPortal } from 'react-dom';
 
-const kindOf = (e: Entry) => { const x = extOf(e.name); return IMG.has(x) ? 'img' : VID.has(x) ? 'vid' : AUD.has(x) ? 'aud' : x === 'pdf' ? 'pdf' : x === 'md' ? 'md' : TXT.has(x) ? 'txt' : 'none'; };
+const kindOf = previewKind;
 
 function ImageView({ src }: { src: string }) {
   const [z, setZ] = useState(1); const [p, setP] = useState({ x: 0, y: 0 }); const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
@@ -31,15 +30,87 @@ function ImageView({ src }: { src: string }) {
     </div>
   );
 }
-function TextView({ e, md }: { e: Entry; md: boolean }) {
+function useText(path: string, limit = 262144) {
   const [txt, setTxt] = useState<string | null>(null);
-  useEffect(() => { let live = true; setTxt(null); api.previewText(e.path).then((r) => live && setTxt(r)).catch(() => live && setTxt('')); return () => { live = false; }; }, [e.path]);
+  useEffect(() => { let live = true; setTxt(null); api.readText(path, limit).then((r) => live && setTxt(r)).catch(() => live && setTxt('')); return () => { live = false; }; }, [path, limit]);
+  return txt;
+}
+function TextView({ e, md, json }: { e: Entry; md: boolean; json?: boolean }) {
+  const raw = useText(e.path);
+  const txt = useMemo(() => { if (raw && json) { try { return JSON.stringify(JSON.parse(raw), null, 2); } catch { return raw; } } return raw; }, [raw, json]);
   const html = useMemo(() => (md && txt ? DOMPurify.sanitize(marked.parse(txt, { async: false }) as string) : ''), [md, txt]);
   if (txt === null) return <div className="skeleton m-6 h-40" />;
   return md ? <article className="prose-md mx-auto max-w-3xl p-8 select-text" dangerouslySetInnerHTML={{ __html: html }} /> : <pre className="m-0 h-full overflow-auto p-6 font-mono text-[0.8125rem] leading-5 whitespace-pre-wrap break-words select-text">{txt}</pre>;
 }
 
-/** Quick preview (Space): images with zoom/pan, video, audio, PDF, Markdown and text. ← → browse the folder. */
+/** csv / tsv as a table: quoted fields, the delimiter is picked from the first line, first row is the header; 500 rows are shown */
+function parseCsv(text: string, tab: boolean): string[][] {
+  const first = text.split('\n', 1)[0]; const d = tab ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+  const rows: string[][] = []; let row: string[] = [], cell = '', q = false;
+  for (let i = 0; i < text.length && rows.length < 501; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === d) { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function CsvView({ e }: { e: Entry }) {
+  const txt = useText(e.path);
+  const rows = useMemo(() => (txt ? parseCsv(txt, e.name.toLowerCase().endsWith('.tsv')) : []), [txt, e.name]);
+  if (txt === null) return <div className="skeleton m-6 h-40" />;
+  if (!rows.length) return <div className="p-6 text-center opacity-70">—</div>;
+  const cols = Math.min(60, Math.max(...rows.map((r) => r.length)));
+  return (
+    <div className="h-full overflow-auto select-text">
+      <table className="min-w-full border-collapse text-[0.8125rem]">
+        <thead className="sticky top-0 bg-[var(--preview-bg)]"><tr><th className="w-10 border-b border-black/15 px-2 py-1.5 text-right font-normal opacity-50">#</th>{Array.from({ length: cols }, (_, c) => <th key={c} className="border-b border-black/15 px-3 py-1.5 text-left font-semibold whitespace-nowrap">{rows[0][c] ?? ''}</th>)}</tr></thead>
+        <tbody>{rows.slice(1).map((r, i) => <tr key={i} className="odd:bg-black/[.03]"><td className="px-2 py-1 text-right opacity-50 tabular-nums">{i + 1}</td>{Array.from({ length: cols }, (_, c) => <td key={c} className="max-w-[28rem] truncate px-3 py-1 whitespace-nowrap">{r[c] ?? ''}</td>)}</tr>)}</tbody>
+      </table>
+      {rows.length > 500 && <div className="p-3 text-center text-xs opacity-60">500+</div>}
+    </div>
+  );
+}
+
+/** what is inside an archive (read by the tar that ships with Windows) */
+function ArchiveView({ e }: { e: Entry }) {
+  const [names, setNames] = useState<string[] | null>(null);
+  useEffect(() => { let live = true; setNames(null); api.listArchive(e.path).then((r) => live && setNames(r)).catch(() => live && setNames([])); return () => { live = false; }; }, [e.path]);
+  if (names === null) return <div className="skeleton m-6 h-40" />;
+  if (!names.length) return <div className="grid h-full place-items-center p-6 text-center opacity-70">—</div>;
+  return (
+    <div className="h-full overflow-auto p-4 select-text">
+      <div className="mb-2 text-xs opacity-60">{names.length >= 3000 ? '3000+' : names.length}</div>
+      <ul className="m-0 list-none p-0 font-mono text-[0.8125rem] leading-6">{names.map((n, i) => { const dir = n.endsWith('/'); const depth = n.replace(/\/$/, '').split('/').length - 1; return <li key={i} className="truncate" style={{ paddingLeft: Math.min(depth, 8) * 14 }} title={n}><span className="opacity-50">{dir ? '▸ ' : '· '}</span>{n.replace(/\/$/, '').split('/').pop()}</li>; })}</ul>
+    </div>
+  );
+}
+
+/** a font file drawn with the font itself: sizes, upper / lower case, digits and Vietnamese */
+function FontView({ e, src }: { e: Entry; src: string }) {
+  const [fam, setFam] = useState<string | null>(null); const [bad, setBad] = useState(false);
+  useEffect(() => {
+    let live = true; setFam(null); setBad(false);
+    const name = 'pv-' + Math.abs([...e.path].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7));
+    const f = new FontFace(name, `url("${src}")`);
+    f.load().then((ff) => { document.fonts.add(ff); if (live) setFam(name); }).catch(() => live && setBad(true));
+    return () => { live = false; };
+  }, [e.path, src]);
+  if (bad) return <div className="grid size-full place-items-center text-white/80">—</div>;
+  return (
+    <div className="mx-auto h-full max-w-4xl overflow-auto rounded-t-lg bg-[var(--preview-bg)] p-8 text-[var(--preview-fg)] shadow-[var(--shadow-3)] select-text" style={{ fontFamily: fam ? `"${fam}"` : undefined, opacity: fam ? 1 : 0.4 }}>
+      <div className="text-6xl leading-tight">Aa Bb Cc</div>
+      <div className="mt-4 text-3xl leading-snug">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br />abcdefghijklmnopqrstuvwxyz<br />0123456789 !?&amp;@#%</div>
+      <div className="mt-4 text-2xl leading-snug">Tiếng Việt: Quá khứ, hiện tại và tương lai.</div>
+      {[12, 16, 20, 28].map((px) => <p key={px} className="mt-3" style={{ fontSize: px }}>{px}px · The quick brown fox jumps over the lazy dog</p>)}
+    </div>
+  );
+}
+
+/** Quick preview (Space): images with zoom/pan, video, audio, PDF, Markdown, JSON, csv tables, archive contents, fonts and text. ← → browse the folder. */
 export function Lightbox() {
   const t = useT(); const e = useUI((s) => s.modals.lightbox) as Entry | undefined; const id = useExplorer((s) => s.activePane);
   const list = useMemo(() => (e ? getView(id).list.filter((x) => !x.isDir && kindOf(x) !== 'none') : []), [e, id]);
@@ -69,7 +140,10 @@ export function Lightbox() {
           {k === 'vid' && <div className="grid size-full place-items-center p-4"><video src={src} controls autoPlay className="max-h-full max-w-full rounded-lg" /></div>}
           {k === 'aud' && <div className="grid size-full place-items-center"><audio src={src} controls autoPlay className="w-[min(32rem,90%)]" /></div>}
           {k === 'pdf' && <iframe src={src} title={e.name} className="size-full rounded-t-lg border-0 bg-white" />}
-          {(k === 'txt' || k === 'md') && <div className="mx-auto h-full max-w-4xl overflow-auto rounded-t-lg bg-[var(--preview-bg)] text-[var(--preview-fg)] shadow-[var(--shadow-3)]"><TextView e={e} md={k === 'md'} /></div>}
+          {(k === 'txt' || k === 'md' || k === 'json') && <div className="mx-auto h-full max-w-4xl overflow-auto rounded-t-lg bg-[var(--preview-bg)] text-[var(--preview-fg)] shadow-[var(--shadow-3)]"><TextView e={e} md={k === 'md'} json={k === 'json'} /></div>}
+          {k === 'csv' && <div className="mx-auto h-full max-w-6xl overflow-hidden rounded-t-lg bg-[var(--preview-bg)] text-[var(--preview-fg)] shadow-[var(--shadow-3)]"><CsvView e={e} /></div>}
+          {k === 'arc' && <div className="mx-auto h-full max-w-3xl overflow-hidden rounded-t-lg bg-[var(--preview-bg)] text-[var(--preview-fg)] shadow-[var(--shadow-3)]"><ArchiveView e={e} /></div>}
+          {k === 'font' && <FontView e={e} src={src} />}
           {k === 'none' && <div className="grid size-full place-items-center text-white"><div className="text-center"><FileQuestion className="mx-auto mb-3 size-14 opacity-70" />{t('preview.none')}</div></div>}
         </div>
         {list.length > 1 && <>

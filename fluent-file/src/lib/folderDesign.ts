@@ -35,7 +35,6 @@ export function shadeHex(hex: string, amt: number): string {
 }
 export const luminance = (hex: string) => { const [r, g, b] = rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
 export const onColor = (hex: string) => (luminance(hex) > 0.62 ? 'rgba(40,28,0,.8)' : 'rgba(255,255,255,.96)');
-export const validHex6 = (s: unknown): s is string => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s);
 
 export const STYLES: { id: FolderStyleId; en: string; vi: string }[] = [
   { id: 'win11', en: 'Windows 11', vi: 'Windows 11' }, { id: 'win10', en: 'Windows 10', vi: 'Windows 10' }, { id: 'classic', en: 'Classic', vi: 'Cổ điển' },

@@ -13,13 +13,13 @@ export function AppDialog() {
   const tone = d?.tone === 'danger' ? 'text-error' : d?.tone === 'warning' ? 'text-warning' : 'text-primary';
   const cancel = () => closeDialog({ id: 'cancel' });
   return (
-    <Modal open={!!d} onClose={cancel} width={440} footer={d?.buttons.map((b) => (
-      <Button key={b.id} tone={b.tone === 'primary' ? 'filled' : b.tone} icon={b.icon} label={b.label} data-autofocus={b.tone !== 'text' && b.id !== 'cancel' && d.kind === 'confirm' ? true : undefined} onClick={() => closeDialog({ id: b.id, value: val })} />
+    <Modal open={!!d} onClose={cancel} width={(d?.buttons.length ?? 0) > 3 ? 600 : 460} footer={d?.buttons.map((b) => (
+      <Button key={b.id} className={b.id === 'cancel' ? 'mr-auto' : ''} tone={b.tone === 'primary' ? 'filled' : b.tone} icon={b.icon} label={b.label} data-autofocus={b.tone !== 'text' && b.id !== 'cancel' && d.kind === 'confirm' ? true : undefined} onClick={() => closeDialog({ id: b.id, value: val })} />
     ))}>
       {d && (
         <div className="px-6 pt-6 pb-2">
           <div className="mb-3 flex items-center gap-3"><Icon className={`size-6 ${tone}`} strokeWidth={1.75} /><h2 className="text-xl font-semibold">{d.title}</h2></div>
-          {d.message && <p className="break-words text-on-surface-variant">{d.message}</p>}
+          {d.message && <p className="break-words whitespace-pre-line text-on-surface-variant">{d.message}</p>}
           {d.input && (
             <label className="mt-3 block">
               <span className="mb-1.5 block text-xs text-on-surface-variant">{d.input.label}</span>

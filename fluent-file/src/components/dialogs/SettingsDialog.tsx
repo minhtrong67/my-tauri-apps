@@ -1,6 +1,6 @@
 import { ScrollArea } from '../ui/ScrollTop';
 import { useEffect, useState } from 'react';
-import { FolderOpen, Shuffle, Clock, ArrowLeftRight, AppWindow, Pin, HardDrive, Plus, Check, Columns2, Eye, EyeOff, FileText, FolderTree, Globe, ImageIcon, Info, Languages, LayoutGrid, Maximize2, Monitor, Moon, Palette, Pipette, RotateCcw, Ruler, Save, Settings as Gear, Sparkles, Sun, Trash2, Type, History, Keyboard, TextCursorInput, Rows3, Rows4, ListChecks, Check as CheckIcon, PanelRight, AppWindowMac, Copy } from '../../lib/icons';
+import { FolderOpen, Shuffle, Clock, ArrowLeftRight, AppWindow, Pin, HardDrive, Plus, Check, Columns2, Eye, EyeOff, FileText, FolderTree, Globe, ImageIcon, Info, Languages, LayoutGrid, Maximize2, Monitor, Moon, Palette, Pipette, RotateCcw, Ruler, Save, Settings as Gear, Sparkles, Sun, Trash2, Type, History, Keyboard, TextCursorInput, Rows3, Rows4, ListChecks, Check as CheckIcon, PanelRight, AppWindowMac } from '../../lib/icons';
 import { useSettings, resolveLang } from '../../store/settings';
 import { useUI, toast } from '../../store/ui';
 import { useT } from '../../lib/i18n';
@@ -63,24 +63,6 @@ function Appearance() {
               const on = !auto && p.hex.toLowerCase() === S.seed.toLowerCase(); const name = lang === 'vi' ? p.vi : p.en;
               return <button key={p.hex} type="button" role="radio" aria-checked={on} aria-label={t('settings.swatch', { name, hex: p.hex })} title={`${name} (${p.hex})`} onClick={() => pick(p.hex)} className={`swatch !h-9 !w-full ${on ? 'on' : ''}`} style={{ background: p.hex }}>
                 {on && <Check className="size-4" strokeWidth={2.5} style={{ color: LIGHT_SWATCH.has(p.hex.toLowerCase()) ? '#222' : '#fff' }} />}</button>;
-            })}
-          </div>
-        </div>
-      </SectionCard>
-      <SectionCard title={t('settings.material')} reset={["windowFx"]}>
-        <div className="rounded-md border border-outline-variant bg-surface p-4">
-          <p className="mb-3 text-xs text-on-surface-variant">{t('settings.d.material')}</p>
-          <div className="grid grid-cols-3 gap-3 max-[640px]:grid-cols-2" role="radiogroup" aria-label={t('settings.material')}>
-            {(['mica', 'acrylic', 'acrylicAlt', 'liquid', 'frosted', 'glass'] as const).map((m) => {
-              const on = S.windowFx === m;
-              return (
-                <button key={m} type="button" role="radio" aria-checked={on} onClick={() => S.set({ windowFx: m })}
-                  className={`group rounded-lg border p-1.5 text-left transition-colors duration-100 ${on ? 'border-primary bg-primary/10' : 'border-outline-variant hover:bg-on-surface/5'}`}>
-                  <div className="fxp"><div className="fxp-win" data-m={m}><div className="fxp-side" /><div className="fxp-main"><i /><i /><i /></div></div>
-                    {on && <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-primary text-on-primary"><Check className="size-3.5" strokeWidth={3} /></span>}</div>
-                  <div className="flex items-center gap-1.5 px-1 pt-1.5 pb-0.5 text-[0.8125rem]"><span className="truncate">{t('fx.' + m)}</span>{m === 'mica' && <span className="rounded bg-primary/15 px-1.5 text-[0.6875rem] text-primary">{t('fx.default')}</span>}</div>
-                </button>
-              );
             })}
           </div>
         </div>
@@ -392,7 +374,6 @@ function MenuPrefs() {
 
 function About() {
   const t = useT();
-  const copyInfo = () => { void navigator.clipboard.writeText(`Fluent File ${APP_VERSION}\n${navigator.userAgent}`).then(() => toast(t('about.copied'), 'success')).catch(() => {}); };
   const rows: [string, string][] = [
     [t('about.version'), APP_VERSION],
     [t('about.author'), 'minhtrong67'],
@@ -412,7 +393,6 @@ function About() {
       <dl className="card divide-y divide-outline-variant overflow-hidden">
         {rows.map(([k, v]) => <div key={k} className="flex items-center justify-between gap-6 px-4 py-3"><dt className="text-on-surface-variant">{k}</dt><dd className="min-w-0 text-right">{v}</dd></div>)}
       </dl>
-      <Button tone="tonal" small icon={Copy} label={t('about.copy')} onClick={copyInfo} />
     </div>
   );
 }

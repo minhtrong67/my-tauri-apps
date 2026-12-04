@@ -39,7 +39,7 @@ It is built with Tauri and the system WebView, so it starts fast, stays smooth w
 - **Tabs, breadcrumbs, folder tree and history**, with a resizable sidebar and a reorderable Quick access list.
 - **Dual pane (`F9`)** with drag and drop between the panes.
 - **Details, small, medium and large icon views**, grouping, type filters, per-folder view memory, auto-fit columns, folder sizes.
-- Thumbnails that show the **whole picture**, real icons for `.exe` and `.lnk`, and a Space **quick look** for images, video, audio, PDF, Markdown and text.
+- Thumbnails that show the **whole picture**, real icons for `.exe` and `.lnk`, and a Space **quick look** for images, video, audio, PDF, Markdown, JSON, CSV / TSV tables, archive contents, fonts, text and code.
 - The list **refreshes by itself** when files change.
 
 ### Work with files
@@ -57,7 +57,7 @@ It is built with Tauri and the system WebView, so it starts fast, stays smooth w
 - Filter as you type, recursive search, and **advanced search** with regex, type, size and date filters plus saved searches.
 
 ### Make it yours
-- Light, dark or system mode, Windows accent colour (or your own), a **window effect** picker with previews (Mica by default, Acrylic, Acrylic Alt, Liquid Glass, Frosted Glass, Glassmorphism), and ten readable fonts including bundled Inter and Roboto (system font by default).
+- Light, dark or system mode, Windows accent colour (or your own), Mica window material (Windows 11) with flyouts, dialogs and menus that follow the WinUI Mica layers, and ten readable fonts including bundled Inter and Roboto (system font by default).
 - Solid, outline or thin icons, UI and file-name text size, date and time formats.
 - **Language: System, English or Tiếng Việt.**
 - An editable **context menu**: colour-coded and grouped (quick actions, open, archives, organise, properties), with your own commands.
@@ -111,7 +111,16 @@ pnpm unused             # report unused files, exports and dependencies (knip)
 
 The installer is written to `target/release/bundle/nsis/`. Copy it to `download/Fluent-File-Setup.exe` for the landing page. If a build fails with `ERR_PNPM_IGNORED_BUILDS`, keep the provided `pnpm-workspace.yaml`.
 
-Release builds use `lto`, `opt-level 3`, `panic = "abort"` and symbol stripping for a smaller, faster-starting executable.
+For a smaller, faster-starting executable add this to the **root** `Cargo.toml` (cargo ignores `[profile]` in a member package, and warns about it). It is optional:
+
+```toml
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+```
 
 ## Tech stack
 
