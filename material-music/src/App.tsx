@@ -16,7 +16,6 @@ import { AlbumView, AlbumsView, ArtistView, ArtistsView, HomeView, LikedView, Pl
 
 // heavy screens are loaded on demand so the app opens faster
 const SettingsView = lazy(() => import('./views/Settings').then((m) => ({ default: m.SettingsView })));
-const DiscoverView = lazy(() => import('./views/Discover').then((m) => ({ default: m.DiscoverView })));
 const StatsView = lazy(() => import('./views/Extra').then((m) => ({ default: m.StatsView })));
 const DuplicatesView = lazy(() => import('./views/Extra').then((m) => ({ default: m.DuplicatesView })));
 const SmartListView = lazy(() => import('./views/Extra').then((m) => ({ default: m.SmartListView })));
@@ -24,7 +23,7 @@ const NowPlaying = lazy(() => import('./components/NowPlaying').then((m) => ({ d
 const Dialogs = lazy(() => import('./components/Dialogs').then((m) => ({ default: m.Dialogs })));
 import { useCurrent, useStore } from './lib/store';
 import { engine } from './lib/audio';
-import { applyFont, applyTheme } from './lib/theme';
+import { applyFont, applyTheme, useSystemAccent } from './lib/theme';
 import { runThemeTransition } from './lib/themeTransition';
 import { seedFromCover } from './lib/cover';
 import { launchArgs, setCloseToTray } from './lib/tauri';
@@ -50,7 +49,6 @@ function CurrentView() {
     case 'recent': return <RecentView />;
     case 'smart': return <SmartView id={view.id} />;
     case 'smartlist': return <Suspense fallback={null}><SmartListView id={view.id} /></Suspense>;
-    case 'discover': return <Suspense fallback={null}><DiscoverView /></Suspense>;
     case 'stats': return <Suspense fallback={null}><StatsView /></Suspense>;
     case 'duplicates': return <Suspense fallback={null}><DuplicatesView /></Suspense>;
     case 'settings': return <Suspense fallback={null}><SettingsView /></Suspense>;
@@ -78,6 +76,7 @@ export default function App() {
   const isPlaying = useStore((s) => s.isPlaying);
   const duration = useStore((s) => s.duration);
   const current = useCurrent();
+  const accent = useSystemAccent();
   // the window title (taskbar / Alt+Tab) shows what is playing
   useEffect(() => {
     win().setTitle(current ? `${current.title} — ${current.artist}` : 'Material Music').catch(() => undefined);
@@ -104,18 +103,19 @@ export default function App() {
       runThemeTransition(() => applyTheme(seed, settings.themeMode), animate && themeApplied.current);
       themeApplied.current = true;
     };
-    try { localStorage.setItem('app-theme', JSON.stringify({ seed: settings.seedColor, mode: settings.themeMode, font: settings.fontFamily })); } catch { /* ignore */ }
-    const key = `${settings.seedColor}|${settings.themeMode}`;
+    const base = settings.materialYou && accent ? accent : settings.seedColor;
+    try { localStorage.setItem('app-theme', JSON.stringify({ seed: base, mode: settings.themeMode, font: settings.fontFamily })); } catch { /* ignore */ }
+    const key = `${base}|${settings.themeMode}`;
     const dynamic = settings.dynamicColor && !!current;
-    // with dynamic colour the previous song's colour stays until the new artwork has been read (online artwork takes a moment)
-    if (!dynamic || key !== lastKey.current || !themeApplied.current) apply(settings.seedColor, key !== lastKey.current);
+    // with dynamic colour the previous song's colour stays until the new artwork has been read
+    if (!dynamic || key !== lastKey.current || !themeApplied.current) apply(base, key !== lastKey.current);
     lastKey.current = key;
-    if (dynamic) seedFromCover(current!).then((hex) => alive && (hex ? apply(hex, true) : apply(settings.seedColor, true)));
+    if (dynamic) seedFromCover(current!).then((hex) => alive && (hex ? apply(hex, true) : apply(base, true)));
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => settings.themeMode === 'system' && apply(settings.seedColor);
+    const onChange = () => settings.themeMode === 'system' && apply(base);
     mq.addEventListener('change', onChange);
     return () => { alive = false; mq.removeEventListener('change', onChange); };
-  }, [settings.themeMode, settings.seedColor, settings.dynamicColor, current?.id]);
+  }, [settings.themeMode, settings.seedColor, settings.materialYou, accent, settings.dynamicColor, current?.id]);
 
   // Phông chữ
   useEffect(() => { applyFont(settings.fontFamily); }, [settings.fontFamily]);
@@ -173,27 +173,31 @@ export default function App() {
     return () => { unsubs.forEach((p) => p.then((u) => u()).catch(() => undefined)); };
   }, []);
 
-  // Hẹn giờ tắt nhạc & lưu vị trí định kỳ
+  // Sleep timer: ticks only while a timer is set, so an idle app does not wake up needlessly
+  const sleepActive = useStore((s) => s.sleepAt !== null);
   useEffect(() => {
+    if (!sleepActive) return;
     const FADE_MS = 20000;
     const i = window.setInterval(() => {
       const s = useStore.getState();
-      if (s.sleepAt) {
-        const left = s.sleepAt - Date.now();
-        if (left <= 0) {
-          engine.pause();
-          engine.setMaster(1);
-          s.set({ sleepAt: null, isPlaying: false });
-          s.showToast(tr('sleepDone'), undefined, undefined, 'success');
-        } else if (s.settings.sleepFade && left < FADE_MS) {
-          engine.setMaster(left / FADE_MS); // fade out over the last seconds
-        } else engine.setMaster(1);
+      if (!s.sleepAt) { engine.setMaster(1); return; }
+      const left = s.sleepAt - Date.now();
+      if (left <= 0) {
+        engine.pause();
+        engine.setMaster(1);
+        s.set({ sleepAt: null, isPlaying: false });
+      } else if (s.settings.sleepFade && left < FADE_MS) {
+        engine.setMaster(left / FADE_MS); // fade out over the last seconds
       } else engine.setMaster(1);
     }, 250);
+    return () => { clearInterval(i); engine.setMaster(1); };
+  }, [sleepActive]);
+  // Save the playback position now and then
+  useEffect(() => {
     const save = window.setInterval(() => {
       if (useStore.getState().isPlaying) useStore.getState().saveSession();
     }, 15000);
-    return () => { clearInterval(i); clearInterval(save); };
+    return () => clearInterval(save);
   }, []);
 
   // Phím media của Windows + Media Session
@@ -214,9 +218,9 @@ export default function App() {
     if (!('mediaSession' in navigator) || !current) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: current.title, artist: current.artist, album: current.album,
-      artwork: current.coverUrl ? [{ src: current.coverUrl, sizes: '512x512' }] : current.cover ? [{ src: convertFileSrc(current.cover), sizes: '512x512' }] : [],
+      artwork: current.cover ? [{ src: convertFileSrc(current.cover), sizes: '512x512' }] : [],
     });
-  }, [current?.id, current?.cover, current?.coverUrl]);
+  }, [current?.id, current?.cover]);
   // the Windows media overlay / lock screen follows the play state and shows the progress bar
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;

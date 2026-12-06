@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  ArrowSync20Regular, Box48Regular, ChevronDown16Regular, Filter20Regular, CheckmarkCircle20Filled, Clock20Regular, Dismiss16Regular, Globe20Regular, Grid20Regular, Timer20Filled, Home20Filled, Home20Regular, Navigation20Regular, Open16Regular, Search20Regular, SearchInfo24Regular, Settings20Filled, Settings20Regular, Sparkle20Regular, TextBulletListLtr20Regular,
+  ArrowSync20Regular, Box48Regular, Filter20Regular, CheckmarkCircle20Filled, Clock20Regular, Dismiss16Regular, Globe20Regular, Grid20Regular, Timer20Filled, Home20Filled, Home20Regular, Navigation20Regular, Open16Regular, Search20Regular, SearchInfo24Regular, Settings20Filled, Settings20Regular, Sparkle20Regular, TextBulletListLtr20Regular,
 } from "@fluentui/react-icons";
 import type { AppData, ChromeProfile, Histories, Settings, WindowMode } from "./types";
 import { AccountState, accountTitle, analyze, errText, fmtClock, fmtCountdown, fmtDay, plural, sortViews, tickFor } from "./lib";
@@ -257,8 +257,7 @@ function Shell({ prefs, setPrefs, lang, ready }: { prefs: Prefs; setPrefs: (p: P
       } else if (k === "f") {
         e.preventDefault();
         setTab("dashboard");
-        keys.current.setPrefs({ filtersOpen: true });
-        setTimeout(() => searchRef.current?.focus(), 280);
+        setTimeout(() => searchRef.current?.focus(), 30);
       } else if (k === ",") {
         e.preventDefault();
         setTab("settings");
@@ -323,7 +322,7 @@ function Shell({ prefs, setPrefs, lang, ready }: { prefs: Prefs; setPrefs: (p: P
           <Boot error={loadErr} onRetry={boot} />
         ) : (
           <div className="scroll">
-            <main className="page" key={tab}>
+            <main className={`page ${tab === "settings" ? "narrow" : ""}`} key={tab}>
               <div className="page-head">
                 <div className="titles">
                   <h1>{tab === "dashboard" ? t("dash.title") : t("nav.settings")}</h1>
@@ -374,29 +373,34 @@ function Shell({ prefs, setPrefs, lang, ready }: { prefs: Prefs; setPrefs: (p: P
                   )}
 
                   <div className="cmdbar" role="toolbar" aria-label={t("filters.title")}>
-                    <button className={`btn filter-toggle ${prefs.filtersOpen ? "open" : ""}`} aria-expanded={prefs.filtersOpen} aria-controls="filter-panel" onClick={() => setPrefs({ filtersOpen: !prefs.filtersOpen })}>
-                      <Filter20Regular aria-hidden="true" />
-                      {t("filters.title")}
-                      {filtersActive && <span className="count">{(filter !== "all" ? 1 : 0) + (q.trim() ? 1 : 0)}</span>}
-                      <ChevronDown16Regular className="chev" aria-hidden="true" />
-                    </button>
-                    {filtersActive && !prefs.filtersOpen && (
-                      <div className="fsummary" aria-live="polite">
-                        {filter !== "all" && (
-                          <button className="fpill" onClick={() => setFilter("all")} aria-label={`${t("filters.clear")}: ${t(FILTERS.find((f) => f.key === filter)!.label)}`}>
-                            {t(FILTERS.find((f) => f.key === filter)!.label)}
-                            <Dismiss16Regular aria-hidden="true" />
-                          </button>
+                    <div className="cmd-filters">
+                      <label className="search">
+                        <Search20Regular aria-hidden="true" />
+                        <input ref={searchRef} placeholder={t("search.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} aria-label={t("filters.search")} />
+                        {q && (
+                          <Tip label={t("search.clear")}>
+                            <button className="clear" onClick={() => setQ("")} aria-label={t("search.clear")}>
+                              <Dismiss16Regular />
+                            </button>
+                          </Tip>
                         )}
-                        {q.trim() && (
-                          <button className="fpill" onClick={() => setQ("")} aria-label={`${t("search.clear")}: ${q}`}>
-                            “{q.trim()}”
+                      </label>
+                      <div className="chips" role="group" aria-label={t("filters.status")}>
+                        {FILTERS.map((f) => (
+                          <button key={f.key} className={`fchip st-${f.key} ${filter === f.key ? "on" : ""}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+                            {f.key !== "all" && <span className="sd" aria-hidden="true" />}
+                            {t(f.label)} <span className="n">{counts[f.key]}</span>
+                          </button>
+                        ))}
+                        {filtersActive && (
+                          <button className="btn subtle sm" onClick={clearFilters}>
                             <Dismiss16Regular aria-hidden="true" />
+                            {t("filters.clear")}
                           </button>
                         )}
                       </div>
-                    )}
-                    <span className="cmd-spacer" />
+                    </div>
+                    <div className="cmd-actions">
                     <button className="btn" onClick={() => setConfirmAll(true)} disabled={openDirs.length === 0}>
                       <Globe20Regular aria-hidden="true" />
                       <span className="btn-label">{t("dash.openAll")}</span>
@@ -417,37 +421,6 @@ function Shell({ prefs, setPrefs, lang, ready }: { prefs: Prefs; setPrefs: (p: P
                         <span className="btn-label">{refreshing ? t("refreshing") : t("refresh")}</span>
                       </button>
                     </Tip>
-                  </div>
-
-                  <div id="filter-panel" className={`fpanel ${prefs.filtersOpen ? "open" : ""}`}>
-                    <div>
-                      <div className="fbox">
-                        <label className="search">
-                          <Search20Regular aria-hidden="true" />
-                          <input ref={searchRef} placeholder={t("search.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} aria-label={t("filters.search")} />
-                          {q && (
-                            <Tip label={t("search.clear")}>
-                              <button className="clear" onClick={() => setQ("")} aria-label={t("search.clear")}>
-                                <Dismiss16Regular />
-                              </button>
-                            </Tip>
-                          )}
-                        </label>
-                        <div className="chips" role="group" aria-label={t("filters.status")}>
-                          {FILTERS.map((f) => (
-                            <button key={f.key} className={`fchip st-${f.key} ${filter === f.key ? "on" : ""}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
-                              {f.key !== "all" && <span className="sd" aria-hidden="true" />}
-                              {t(f.label)} <span className="n">{counts[f.key]}</span>
-                            </button>
-                          ))}
-                        </div>
-                        {filtersActive && (
-                          <button className="btn subtle sm" onClick={clearFilters}>
-                            <Dismiss16Regular aria-hidden="true" />
-                            {t("filters.clear")}
-                          </button>
-                        )}
-                      </div>
                     </div>
                   </div>
 

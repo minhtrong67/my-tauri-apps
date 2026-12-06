@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Material Calculator",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "identifier": "com.minhtrong67.material-calculator",
   "build": {
-    "beforeDevCommand": "npm run dev:web",
+    "beforeDevCommand": "pnpm dev:web",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build:web",
+    "beforeBuildCommand": "pnpm build:web",
     "frontendDist": "../dist"
   },
   "app": {
@@ -22,7 +22,8 @@
         "center": true,
         "resizable": true,
         "visible": false,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "backgroundColor": "#FEF7FF"
       }
     ],
     "security": {
@@ -32,10 +33,12 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "app", "dmg", "deb", "rpm", "appimage"],
+    "targets": [
+      "nsis"
+    ],
     "category": "Utility",
-    "shortDescription": "A Material Design 3 calculator",
-    "longDescription": "Standard, scientific, programmer, unit converter and date calculator in one fast, beautiful Material Design 3 desktop app. Built with Tauri 2.",
+    "shortDescription": "A fast Material 3 Expressive calculator",
+    "longDescription": "Standard, scientific, programmer, converter and date calculators in one fast, lightweight desktop app.",
     "copyright": "Copyright (c) 2026 minhtrong67",
     "license": "MIT",
     "icon": [
@@ -53,7 +56,10 @@
         "headerImage": "installer/header.bmp",
         "uninstallerHeaderImage": "installer/header.bmp",
         "installMode": "currentUser",
-        "languages": ["English", "Vietnamese"],
+        "languages": [
+          "English",
+          "Vietnamese"
+        ],
         "displayLanguageSelector": true,
         "compression": "lzma"
       }

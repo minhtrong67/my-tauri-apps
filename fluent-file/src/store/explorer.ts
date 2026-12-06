@@ -468,7 +468,8 @@ const startOp = (labelKey: string) => {
   opTimer = window.setTimeout(() => patchOp({ visible: true }), 350);
   return () => { window.clearTimeout(opTimer); setOp(null); };
 };
-export const onFileOp = (p: { done: number; total: number; name: string }) => patchOp({ name: p.name, done: p.done, total: p.total });
+export interface FileOpEvent { done: number; total: number; name: string; phase: string; items_done: number; items_total: number }
+export const onFileOp = (p: FileOpEvent) => patchOp({ name: p.name, done: p.done, total: p.total, phase: p.phase, itemsDone: p.items_done, itemsTotal: p.items_total });
 
 export const pushUndoOp = (op: UndoOp) => pushUndo(op);
 function pushUndo(op: UndoOp) { S.setState((s) => ({ undo: [...s.undo, op].slice(-30) })); }
@@ -493,7 +494,7 @@ export async function runPaste(sources: string[], dest: string, mv: boolean) {
     }
   } catch { /* keep both */ }
   setLoading(true);
-  const stop = startOp(mv ? 'op.moving' : 'op.copying');
+  const stop = startOp(policy === 'replace' ? 'op.replacing' : mv ? 'op.moving' : 'op.copying');
   try {
     const created = await api.pasteItems(sources, dest, mv, policy);
     pushUndo(mv ? { type: 'move', pairs: sources.map((s, i) => ({ from: s, to: created[i] })).filter((p) => p.to && p.to !== p.from) } : { type: 'create', paths: created });

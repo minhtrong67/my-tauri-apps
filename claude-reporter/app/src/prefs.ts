@@ -12,12 +12,11 @@ export interface Prefs {
   lang: LangPref;
   view: ViewMode;
   navOpen: boolean;
-  filtersOpen: boolean;
 }
 
 const KEY = "claude-reporter.prefs";
 const FX_KEY = "claude-reporter.fx";
-const DEFAULTS: Prefs = { theme: "system", lang: "system", view: "grid", navOpen: true, filtersOpen: false };
+const DEFAULTS: Prefs = { theme: "system", lang: "system", view: "grid", navOpen: true };
 
 function loadPrefs(): Prefs {
   try {

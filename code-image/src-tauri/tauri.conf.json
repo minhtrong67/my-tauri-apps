@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "identifier": "com.minhtrong67.code-image",
   "build": {
-    "beforeDevCommand": "npm run web:dev",
+    "beforeDevCommand": "pnpm web:dev",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "npm run web:build",
+    "beforeBuildCommand": "pnpm web:build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -20,7 +20,8 @@
         "minHeight": 560,
         "center": true,
         "visible": false,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "transparent": true
       }
     ],
     "security": {
@@ -54,7 +55,8 @@
         "languages": [
           "English",
           "Vietnamese"
-        ]
+        ],
+        "compression": "lzma"
       }
     }
   }

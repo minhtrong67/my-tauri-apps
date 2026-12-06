@@ -4,5 +4,3 @@ target/
 src-tauri/gen/
 *.log
 .DS_Store
-download/*.exe
-download/*.msi

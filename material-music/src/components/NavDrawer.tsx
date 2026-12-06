@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Icon, IconButton, openMenuAt } from './ui';
 import { tr } from '../lib/i18n';
 import { useStore } from '../lib/store';
@@ -5,7 +6,6 @@ import type { View } from '../lib/types';
 
 const getItems = (): { icon: string; label: string; view: View }[] => [
   { icon: 'home', label: tr('navHome'), view: { name: 'home' } },
-  { icon: 'explore', label: tr('navDiscover'), view: { name: 'discover' } },
   { icon: 'music_note', label: tr('navSongs'), view: { name: 'songs' } },
   { icon: 'album', label: tr('navAlbums'), view: { name: 'albums' } },
   { icon: 'person', label: tr('navArtists'), view: { name: 'artists' } },
@@ -19,7 +19,51 @@ const activeFor = (v: View, t: View) =>
   (t.name === 'albums' && v.name === 'album') ||
   (t.name === 'artists' && v.name === 'artist');
 
+const NAV_MIN = 200;
+const NAV_MAX = 360;
+const NAV_DEFAULT = 256;
+
+/** Thin grab bar on the right edge of the sidebar: drag to resize, double-click to reset */
+function ResizeHandle({ nav }: { nav: React.RefObject<HTMLElement> }) {
+  const [drag, setDrag] = useState(false);
+  const start = useRef({ x: 0, w: 0 });
+  const clamp = (w: number) => Math.min(NAV_MAX, Math.max(NAV_MIN, Math.round(w)));
+  const commit = (w: number) => useStore.getState().set({ navWidth: clamp(w) });
+  return (
+    <div
+      role="separator" aria-orientation="vertical" aria-label={tr('resizeNav')} title={tr('resizeNav')} tabIndex={0}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { x: e.clientX, w: nav.current?.getBoundingClientRect().width ?? NAV_DEFAULT };
+        if (nav.current) nav.current.style.transition = 'none';
+        setDrag(true);
+      }}
+      onPointerMove={(e) => {
+        if (!drag || !nav.current) return;
+        nav.current.style.width = `${clamp(start.current.w + e.clientX - start.current.x)}px`; // no re-render while dragging
+      }}
+      onPointerUp={(e) => {
+        setDrag(false);
+        if (nav.current) nav.current.style.transition = '';
+        e.currentTarget.releasePointerCapture(e.pointerId);
+        commit(start.current.w + e.clientX - start.current.x);
+      }}
+      onDoubleClick={() => commit(NAV_DEFAULT)}
+      onKeyDown={(e) => {
+        const w = useStore.getState().navWidth;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); commit(w - 16); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); commit(w + 16); }
+      }}
+      className="absolute top-0 -right-1 bottom-2 w-3 z-10 cursor-col-resize group flex justify-center focus-visible:outline-none"
+    >
+      <span className={`w-0.5 h-full rounded-full transition-all duration-200 ${drag ? 'bg-primary w-1' : 'bg-transparent group-hover:bg-primary/60 group-focus-visible:bg-primary'}`} />
+    </div>
+  );
+}
+
 export function NavDrawer() {
+  const ref = useRef<HTMLElement>(null);
+  const width = useStore((s) => s.navWidth);
   const view = useStore((s) => s.view);
   const collapsed = useStore((s) => s.navCollapsed);
   const playlists = useStore((s) => s.playlists);
@@ -39,7 +83,8 @@ export function NavDrawer() {
   );
 
   return (
-    <nav className={`${collapsed ? 'w-20' : 'w-64'} shrink-0 flex flex-col pl-3 pr-2 pb-2 transition-[width] duration-300 ease-emphasized`}>
+    <nav ref={ref} style={{ width: collapsed ? 80 : width }} className="relative shrink-0 flex flex-col pl-3 pr-2 pb-2 [transition:width_300ms_cubic-bezier(.2,0,0,1)]">
+      {!collapsed && <ResizeHandle nav={ref} />}
       <div className="space-y-1">{getItems().map((i) => item(i.icon, i.label, activeFor(view, i.view), () => nav(i.view)))}</div>
       <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between pl-4 pr-1'} mt-4 mb-1`}>
         {!collapsed && <button className="text-title-sm text-on-surface-variant hover:text-on-surface" onClick={() => nav({ name: 'playlists' })}>{tr('playlists')}</button>}

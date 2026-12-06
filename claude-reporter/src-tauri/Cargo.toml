@@ -10,7 +10,7 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2.13", features = ["tray-icon"] }
+tauri = { version = "~2.12", features = ["tray-icon"] }
 tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
@@ -24,14 +24,3 @@ base64 = "0.22"
 # Mica window material (Windows only)
 [target.'cfg(windows)'.dependencies]
 window-vibrancy = "0.8"
-
-# Smaller, faster-starting release binary
-[profile.release]
-codegen-units = 1
-lto = true
-opt-level = "s"
-panic = "abort"
-strip = true
-
-# Standalone project: keeps it out of any parent Cargo workspace (own lockfile and release profile).
-[workspace]

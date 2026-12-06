@@ -64,7 +64,7 @@ export function Preview({ canvasRef, busy, flashKey }: { canvasRef: RefObject<HT
       </div>
 
       {cut && (
-        <div className="absolute inset-x-4 bottom-3 flex animate-toastIn items-center gap-2 rounded-m3 bg-warning-container px-3 py-2 text-xs text-on-warning-container">
+        <div className="absolute inset-x-4 bottom-3 flex animate-toast items-center gap-2 rounded-m3 bg-warning-container px-3 py-2 text-xs text-on-warning-container">
           <TriangleAlert size={16} className="shrink-0" /> {t("cutOff")}
         </div>
       )}

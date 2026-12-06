@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { argbFromHex, themeFromSourceColor } from "@material/material-color-utilities";
+import { useApp } from "./store";
+import { useEnv } from "./env";
 
 const rgb = (argb: number) => `${(argb >> 16) & 255} ${(argb >> 8) & 255} ${argb & 255}`;
 
@@ -29,4 +32,28 @@ export function applyMaterial(seed: string, dark: boolean) {
   root.style.colorScheme = dark ? "dark" : "light";
 }
 
-export const prefersDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
+const mq = () => window.matchMedia("(prefers-color-scheme: dark)");
+export const prefersDark = () => mq().matches;
+
+/** True when the UI is currently dark (follows the OS when the mode is "system"). */
+export function useIsDark() {
+  const mode = useApp((s) => s.themeMode);
+  const [sys, setSys] = useState(prefersDark);
+  useEffect(() => {
+    const m = mq();
+    const on = () => setSys(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return mode === "system" ? sys : mode === "dark";
+}
+
+/** The colour the theme is built from: the Windows accent in automatic mode, otherwise the chosen colour. */
+export function useSeed() {
+  const autoColor = useApp((s) => s.autoColor);
+  const seed = useApp((s) => s.seed);
+  const cached = useApp((s) => s.autoSeed);
+  const live = useEnv((s) => s.accent);
+  const system = live ?? cached;
+  return autoColor && system ? system : seed;
+}

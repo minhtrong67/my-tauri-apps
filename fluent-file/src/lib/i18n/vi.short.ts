@@ -107,6 +107,13 @@ export const viShort: Record<string, string> = {
   "about.builtTitle": "Xây dựng bằng",
   "conflict.msg": "{n} mục trùng tên đã có ở thư mục đích:\n{names}",
   "address.edit": "Sửa đường dẫn",
+  "op.scan": "Đang chuẩn bị",
+  "op.copy": "Đang chép",
+  "op.move": "Đang chuyển",
+  "op.clean": "Đang dọn nguồn",
+  "op.found": "Đã đếm {n} tệp",
+  "op.items": "{done} / {total} mục",
+  "op.replacing": "Đang ghi đè…",
   'search.deep': 'Trong thư mục con',
   'search.here': 'Trong thư mục này'
 };

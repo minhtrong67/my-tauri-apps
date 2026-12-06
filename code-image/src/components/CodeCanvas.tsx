@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Minus, Square, X } from "lucide-react";
 import { useApp } from "../lib/store";
-import { CODE_THEMES, FONTS, MONO_FALLBACK, RATIOS } from "../lib/constants";
+import { CODE_FONT, CODE_THEMES, RATIOS } from "../lib/constants";
 import { highlightCode, parseLines } from "../lib/highlight";
 
 const lum = (hex: string) => {
@@ -18,7 +18,6 @@ export const themeVars = (theme: (typeof CODE_THEMES)[number]) => ({
 export const CodeCanvas = forwardRef<HTMLDivElement, { onCut?: (cut: boolean) => void }>(function CodeCanvas({ onCut }, ref) {
   const d = useApp((s) => s.design);
   const theme = CODE_THEMES.find((t) => t.id === d.themeId) ?? CODE_THEMES[0];
-  const font = FONTS.find((f) => f.id === d.fontId) ?? FONTS[0];
   const ratio = RATIOS.find((r) => r.id === d.ratio) ?? RATIOS[0];
   const fixed = ratio.w > 0;
   const availW = ratio.w - 2 * d.padding;
@@ -107,7 +106,7 @@ export const CodeCanvas = forwardRef<HTMLDivElement, { onCut?: (cut: boolean) =>
         )}
         <div
           ref={bodyRef} className="ci-code"
-          style={{ fontFamily: `${font.family}, ${MONO_FALLBACK}`, fontSize: d.fontSize, lineHeight: 1.65, fontVariantLigatures: d.ligatures ? "normal" : "none", padding: "18px 22px 20px", width: "max-content", minWidth: "100%", boxSizing: "border-box" }}
+          style={{ fontFamily: CODE_FONT, fontSize: d.fontSize, lineHeight: 1.65, fontVariantLigatures: d.ligatures ? "normal" : "none", padding: "18px 22px 20px", width: "max-content", minWidth: "100%", boxSizing: "border-box" }}
         >
           {hl.lines.map((html, i) => {
             const raw = hl.raw[i] ?? "";

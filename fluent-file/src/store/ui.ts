@@ -27,7 +27,7 @@ interface DialogSpec {
 }
 
 export type ModalName = 'settings' | 'about' | 'props' | 'search' | 'palette' | 'lightbox' | 'rename' | 'folderStyle';
-interface OpState { title: string; name: string; done: number; total: number; visible: boolean }
+interface OpState { title: string; name: string; done: number; total: number; visible: boolean; /** scan | copy | move | clean */ phase?: string; itemsDone?: number; itemsTotal?: number }
 
 interface UI {
   toasts: ToastItem[];

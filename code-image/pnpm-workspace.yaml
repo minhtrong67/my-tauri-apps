@@ -1,0 +1,5 @@
+# Allow esbuild's install script (needed by Vite). Both keys cover pnpm 10 and newer.
+onlyBuiltDependencies:
+  - esbuild
+allowBuilds:
+  esbuild: true

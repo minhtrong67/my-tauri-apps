@@ -96,7 +96,7 @@ def save_png(im, name, size=1024):
 app = app_icon()
 save_png(app, "app-icon.png", 1024)
 setup = badge(app, "setup"); uninstall = badge(app, "uninstall")
-ico_sizes = [(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)]
+ico_sizes = [(s, s) for s in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)]
 for name, im in (("setup", setup), ("uninstall", uninstall)):
     big = im.resize((256,256), Image.LANCZOS)
     big.save(os.path.join(INST, f"{name}.ico"), sizes=ico_sizes)

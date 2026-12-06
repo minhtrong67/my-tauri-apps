@@ -1,5 +1,7 @@
 import type { GetFn, SetFn, UiSlice } from './types';
 
+let toastTimer: number | undefined;
+
 export const createUiSlice = (set: SetFn, get: GetFn): UiSlice => {
   return {
     view: { name: 'home' },
@@ -8,6 +10,7 @@ export const createUiSlice = (set: SetFn, get: GetFn): UiSlice => {
     showQueue: false,
     showNowPlaying: false,
     navCollapsed: false,
+    navWidth: 256,
     miniMode: false,
     viewModes: {},
     dragOver: false,
@@ -32,9 +35,13 @@ export const createUiSlice = (set: SetFn, get: GetFn): UiSlice => {
     setQuery: (q) => set({ query: q }),
     showToast: (text, actionLabel, action, kind = 'info') => {
       const id = Date.now();
-      const dur = actionLabel ? 6000 : kind === 'error' ? 5000 : 3500;
+      // short and to the point: 2.5 s for a confirmation, a little longer when there is a button or something went wrong
+      const dur = actionLabel ? 5000 : kind === 'error' ? 4000 : kind === 'warning' ? 3200 : 2500;
+      const cur = get().toast;
+      if (cur && cur.text === text && cur.kind === kind) return; // the same message is already on screen
       set({ toast: { id, text, kind, dur, actionLabel, action } });
-      window.setTimeout(() => {
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
         if (get().toast?.id === id) set({ toast: null });
       }, dur);
     },

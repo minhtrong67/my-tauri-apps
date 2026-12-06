@@ -2,8 +2,8 @@ import { useState } from "react";
 import { AppWindow, Bookmark, BookmarkPlus, Check, Droplet, Highlighter, ImageDown, Layers, Palette, RotateCcw, Stamp, Trash2, Type, X } from "lucide-react";
 import { useApp, type Design } from "../lib/store";
 import { useT } from "../lib/i18n";
-import { BUILTIN_PRESETS, CODE_THEMES, FONTS, GRADIENTS, RATIOS } from "../lib/constants";
-import { Btn, Chip, ColorField, ConfirmDialog, Field, PromptDialog, Section, Segmented, SelectBox, Slider, Switch, Tooltip, cx } from "./ui";
+import { BUILTIN_PRESETS, CODE_THEMES, GRADIENTS, RATIOS } from "../lib/constants";
+import { Btn, Chip, ColorField, ConfirmDialog, Field, PromptDialog, Section, Segmented, Slider, Switch, Tooltip, cx } from "./ui";
 
 function Presets() {
   const t = useT();
@@ -136,10 +136,6 @@ export function StylePanel() {
       </Section>
 
       <Section icon={<Type size={20} />} title={t("textSection")}>
-        <Field label={t("font")}>
-          <SelectBox label={t("font")} value={d.fontId} onChange={(v) => up({ fontId: v })}
-            options={FONTS.map((f) => ({ value: f.id, label: f.label, family: f.family }))} />
-        </Field>
         <Slider label={t("fontSize")} value={d.fontSize} min={10} max={28} unit="px" onChange={(v) => up({ fontSize: v })} />
         <Field label={t("lineNumbers")} right={<Switch label={t("lineNumbers")} checked={d.lineNumbers} onChange={(v) => up({ lineNumbers: v })} />} />
         <Field label={t("highlightLines")} right={<Highlighter size={18} className="text-on-surface-variant" />}>

@@ -90,6 +90,10 @@ struct Progress {
     done: u64,
     total: u64,
     name: String,
+    /// "scan" (counting), "copy", "move" or "clean" (removing the source after a cross-volume move)
+    phase: &'static str,
+    items_done: u64,
+    items_total: u64,
 }
 
 /// Tracks bytes copied and emits `fileop` events (throttled) for the progress card.
@@ -100,6 +104,9 @@ struct Tracker {
     total: u64,
     last: Instant,
     name: String,
+    phase: &'static str,
+    items_done: u64,
+    items_total: u64,
 }
 
 impl Tracker {
@@ -108,7 +115,14 @@ impl Tracker {
             self.last = Instant::now();
             let _ = self.app.emit(
                 "fileop",
-                Progress { done: self.done, total: self.total, name: self.name.clone() },
+                Progress {
+                    done: self.done,
+                    total: self.total,
+                    name: self.name.clone(),
+                    phase: self.phase,
+                    items_done: self.items_done,
+                    items_total: self.items_total,
+                },
             );
         }
     }
@@ -257,13 +271,40 @@ fn free_name(dir: &Path, name: &str, is_dir: bool, copy_style: bool) -> PathBuf 
     }
 }
 
-fn tree_size(p: &Path) -> u64 {
-    match fs::metadata(p) {
-        Ok(md) if md.is_dir() => fs::read_dir(p)
-            .map(|rd| rd.flatten().map(|e| tree_size(&e.path())).sum())
-            .unwrap_or(0),
-        Ok(md) => md.len(),
-        Err(_) => 0,
+/// Bytes and file count of a tree. `DirEntry::metadata` comes with the directory listing (no extra stat per file) and links are not followed,
+/// so a junction loop cannot trap the scan. Reports the folder it is in, so the card can show that something is happening.
+fn scan_tree(p: &Path, tr: &mut Tracker) -> (u64, u64) {
+    let Ok(md) = fs::symlink_metadata(p) else { return (0, 0) };
+    if !md.is_dir() {
+        return (md.len(), 1);
+    }
+    let (mut bytes, mut files) = (0u64, 0u64);
+    let mut stack = vec![p.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        if tr.cancelled() {
+            break;
+        }
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        for item in rd.flatten() {
+            let Ok(m) = item.metadata() else { continue };
+            if m.is_dir() {
+                stack.push(item.path());
+            } else {
+                bytes += m.len();
+                files += 1;
+            }
+        }
+        tr.name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        tr.emit(false);
+    }
+    (bytes, files)
+}
+
+fn remove_any(p: &Path) -> std::io::Result<()> {
+    if p.is_dir() {
+        fs::remove_dir_all(p)
+    } else {
+        fs::remove_file(p)
     }
 }
 
@@ -282,7 +323,7 @@ fn copy_tracked(src: &Path, dst: &Path, tr: &mut Tracker) -> std::io::Result<()>
     }
     tr.name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let md = fs::metadata(src)?;
-    if md.len() < 8 * 1024 * 1024 {
+    if md.len() < 64 * 1024 * 1024 {
         // small files: the OS copy keeps timestamps and attributes
         fs::copy(src, dst)?;
         tr.done += md.len();
@@ -291,7 +332,7 @@ fn copy_tracked(src: &Path, dst: &Path, tr: &mut Tracker) -> std::io::Result<()>
     }
     let mut r = fs::File::open(src)?;
     let mut w = fs::File::create(dst)?;
-    let mut buf = vec![0u8; 1 << 20];
+    let mut buf = vec![0u8; 4 << 20];
     loop {
         if tr.cancelled() {
             drop(w);
@@ -486,6 +527,7 @@ async fn check_conflicts(sources: Vec<String>, dest: String) -> Vec<String> {
 
 /// Copy (`mv = false`) or move (`mv = true`) items into `dest`. `policy` decides what happens
 /// when a name already exists: "rename" (keep both), "replace" or "skip". Returns the new paths.
+/// The work runs on the blocking pool so the app stays responsive, and progress is reported per phase.
 #[tauri::command]
 async fn paste_items(
     app: AppHandle,
@@ -496,57 +538,144 @@ async fn paste_items(
     policy: String,
 ) -> Result<Vec<String>, String> {
     state.cancel.store(false, Ordering::SeqCst);
-    let mut tr = Tracker { app, cancel: state.cancel.clone(), done: 0, total: 0, last: Instant::now(), name: String::new() };
-    if !mv {
-        tr.total = sources.iter().map(|s| tree_size(Path::new(s))).sum();
-    }
+    let cancel = state.cancel.clone();
+    tauri::async_runtime::spawn_blocking(move || paste_blocking(app, cancel, sources, dest, mv, policy))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn paste_blocking(
+    app: AppHandle,
+    cancel: Arc<AtomicBool>,
+    sources: Vec<String>,
+    dest: String,
+    mv: bool,
+    policy: String,
+) -> Result<Vec<String>, String> {
+    let mut tr = Tracker {
+        app,
+        cancel,
+        done: 0,
+        total: 0,
+        last: Instant::now(),
+        name: String::new(),
+        phase: "scan",
+        items_done: 0,
+        items_total: sources.len() as u64,
+    };
     let dest_dir = PathBuf::from(&dest);
-    let mut created = Vec::new();
-    for s in &sources {
-        let src = PathBuf::from(s);
-        let Some(name) = src.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
-        let is_dir = src.is_dir();
-        if is_dir && dest_dir.starts_with(&src) {
-            return Err("into-itself".into());
+    let mut created: Vec<String> = Vec::new();
+    // Replaced items are not deleted while the user waits: they are renamed aside (instant) and removed in the background afterwards.
+    // If the operation fails or is cancelled, the old item is put back.
+    let mut leftovers: Vec<PathBuf> = Vec::new();
+
+    let result = (|| -> Result<(), String> {
+        if !mv {
+            // total bytes, so the bar can show a real percentage
+            for s in &sources {
+                let (bytes, _) = scan_tree(Path::new(s), &mut tr);
+                tr.total += bytes;
+            }
+            tr.emit(true);
         }
-        let same_parent = src.parent() == Some(dest_dir.as_path());
-        if mv && same_parent {
-            created.push(s.clone());
-            continue;
-        }
-        let direct = dest_dir.join(&name);
-        let target = if !same_parent && direct.exists() {
-            match policy.as_str() {
-                "skip" => continue,
-                "replace" => {
-                    if src.starts_with(&direct) {
-                        return Err("into-itself".into());
+        tr.phase = if mv { "move" } else { "copy" };
+        for s in &sources {
+            if tr.cancelled() {
+                return Err("cancelled".into());
+            }
+            let src = PathBuf::from(s);
+            let Some(name) = src.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+            tr.name = name.clone();
+            tr.emit(true);
+            let is_dir = src.is_dir();
+            if is_dir && dest_dir.starts_with(&src) {
+                return Err("into-itself".into());
+            }
+            let same_parent = src.parent() == Some(dest_dir.as_path());
+            if mv && same_parent {
+                created.push(s.clone());
+                tr.items_done += 1;
+                continue;
+            }
+            let direct = dest_dir.join(&name);
+            let mut backup: Option<PathBuf> = None;
+            let target = if !same_parent && direct.exists() {
+                match policy.as_str() {
+                    "skip" => {
+                        tr.items_done += 1;
+                        continue;
                     }
-                    let res = if direct.is_dir() { fs::remove_dir_all(&direct) } else { fs::remove_file(&direct) };
-                    res.map_err(|e| e.to_string())?;
-                    direct
+                    "replace" => {
+                        if src.starts_with(&direct) {
+                            return Err("into-itself".into());
+                        }
+                        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+                        let aside = dest_dir.join(format!(".replaced-{stamp}-{name}"));
+                        match fs::rename(&direct, &aside) {
+                            Ok(()) => backup = Some(aside),
+                            Err(_) => remove_any(&direct).map_err(|e| e.to_string())?, // could not move it aside: delete it the slow way
+                        }
+                        direct
+                    }
+                    _ => free_name(&dest_dir, &name, is_dir, false),
                 }
-                _ => free_name(&dest_dir, &name, is_dir, false),
-            }
-        } else {
-            free_name(&dest_dir, &name, is_dir, same_parent)
-        };
-        if mv {
-            if fs::rename(&src, &target).is_err() {
-                // different volume: copy with progress, then remove the source
-                tr.total += tree_size(&src);
+            } else {
+                free_name(&dest_dir, &name, is_dir, same_parent)
+            };
+
+            let step: Result<(), String> = if mv {
+                if fs::rename(&src, &target).is_ok() {
+                    Ok(()) // same volume: nothing is copied
+                } else {
+                    // another volume: copy with progress, then remove the source
+                    let (bytes, _) = scan_tree(&src, &mut tr);
+                    tr.total += bytes;
+                    tr.phase = "move";
+                    let res = copy_tracked(&src, &target, &mut tr);
+                    let fin = finish_copy(res, &target, &tr);
+                    if fin.is_ok() {
+                        tr.phase = "clean";
+                        tr.name = name.clone();
+                        tr.emit(true);
+                        let _ = remove_any(&src);
+                        tr.phase = "move";
+                    }
+                    fin
+                }
+            } else {
                 let res = copy_tracked(&src, &target, &mut tr);
-                finish_copy(res, &target, &tr)?;
-                let _ = if is_dir { fs::remove_dir_all(&src) } else { fs::remove_file(&src) };
+                finish_copy(res, &target, &tr)
+            };
+            match step {
+                Ok(()) => {
+                    if let Some(b) = backup {
+                        leftovers.push(b);
+                    }
+                    created.push(target.to_string_lossy().into_owned());
+                    tr.items_done += 1;
+                    tr.emit(false);
+                }
+                Err(e) => {
+                    if let Some(b) = backup {
+                        let _ = remove_any(&target); // half-written new item
+                        let _ = fs::rename(&b, &target); // bring the old one back
+                    }
+                    return Err(e);
+                }
             }
-        } else {
-            let res = copy_tracked(&src, &target, &mut tr);
-            finish_copy(res, &target, &tr)?;
         }
-        created.push(target.to_string_lossy().into_owned());
-    }
+        Ok(())
+    })();
+
     tr.emit(true);
-    Ok(created)
+    if !leftovers.is_empty() {
+        std::thread::spawn(move || {
+            for p in leftovers {
+                let _ = remove_any(&p);
+            }
+        });
+    }
+    result.map(|_| created)
 }
 
 #[tauri::command]

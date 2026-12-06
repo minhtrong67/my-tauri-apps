@@ -50,7 +50,7 @@ export function Drawer() {
           })}
         </nav>
         <div className="flex flex-col gap-3 px-1 pt-3">
-          <Btn variant="tonal" icon={LocateFixed} className="w-full" disabled={locating} onClick={() => void startLocate()}>{t('nav.detect')}</Btn>
+          <Btn variant="tonal" icon={LocateFixed} className="w-full" busy={locating} onClick={() => void startLocate()}>{t('nav.detect')}</Btn>
           <div className="text-center text-xs text-on-surface-variant"><Credit /></div>
         </div>
       </aside>

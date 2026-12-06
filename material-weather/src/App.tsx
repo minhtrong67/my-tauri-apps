@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, getActive } from './lib/store';
-import { useT, wmoKey, t as tt } from './lib/i18n';
+import { t as tt, useLang, useT, wmoKey } from './lib/i18n';
 import { adaptiveSeed, applyTheme, onSystemThemeChange } from './lib/theme';
-import { applyFont, applyFontSize } from './lib/fonts';
+import { remember, startSeed, useAccent, watchAccent } from './lib/accent';
 import { initWindow, setTitle } from './lib/window';
 import { kindOf } from './lib/format';
 import { loadPlace, reload, startLocate, switchPlace } from './lib/actions';
@@ -35,19 +35,24 @@ export default function App() {
   const search = useRef<SearchHandle>(null);
   const first = useRef(true);
 
-  /* theme: MD3 palette from the seed (or from the weather when "adaptive colour" is on) */
-  const seed = s.adaptive && model ? adaptiveSeed(kindOf(model.now.code), model.now.isDay) : s.seed;
+  /* theme: MD3 palette from the seed: system accent (Auto), current weather (Weather) or a picked colour */
+  const accent = useAccent((x) => x.color);
+  const lang = useLang();
+  const seed = s.colorMode === 'auto' ? accent
+    : s.colorMode === 'weather' ? (model ? adaptiveSeed(kindOf(model.now.code), model.now.isDay) : startSeed('weather', s.seed))
+    : s.seed;
   useEffect(() => {
     applyTheme(s.theme, seed, s.palette, !first.current);
     first.current = false;
     return onSystemThemeChange(() => applyTheme(s.theme, seed, s.palette, true));
   }, [s.theme, seed, s.palette]);
-  useEffect(() => void applyFont(s.fontFamily), [s.fontFamily]);
-  useEffect(() => applyFontSize(s.fontSize), [s.fontSize]);
-  useEffect(() => { document.title = tt('app.name'); }, [s.lang]);
+  useEffect(() => { if (s.colorMode === 'weather' && model) remember('weather', seed); }, [s.colorMode, model, seed]);
+  useEffect(() => (s.colorMode === 'auto' ? watchAccent() : undefined), [s.colorMode]);
+  useEffect(() => { document.documentElement.dataset.fs = s.fontSize; }, [s.fontSize]);
+  useEffect(() => { document.documentElement.lang = lang; document.title = tt('app.name'); }, [lang]);
   useEffect(() => {
     if (model) void setTitle(`${model.place.name} ${Math.round(model.now.temp)}° · ${tt(wmoKey(model.now.code))} — ${tt('app.name')}`);
-  }, [model?.place.id, model?.now.temp, model?.now.code, s.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [model?.place.id, model?.now.temp, model?.now.code, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* boot: apply window mode, show the window, load the home / saved place or ask for the location */
   useEffect(() => {

@@ -137,3 +137,73 @@ pub fn open_folder(path: String) -> Result<(), String> {
         Err("Windows only".to_string())
     }
 }
+
+// ---------- Material You: the device accent colour ----------
+
+#[allow(dead_code)]
+fn hex_of(r: u8, g: u8, b: u8) -> String {
+    format!("#{:02X}{:02X}{:02X}", r, g, b)
+}
+
+#[cfg(windows)]
+fn read_accent() -> Option<String> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    // AccentColor is stored as 0xAABBGGRR
+    if let Ok(k) = hkcu.open_subkey("Software\\Microsoft\\Windows\\DWM") {
+        if let Ok(v) = k.get_value::<u32, _>("AccentColor") {
+            return Some(hex_of((v & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, ((v >> 16) & 0xFF) as u8));
+        }
+        // ColorizationColor is stored as 0xAARRGGBB
+        if let Ok(v) = k.get_value::<u32, _>("ColorizationColor") {
+            return Some(hex_of(((v >> 16) & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, (v & 0xFF) as u8));
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn read_accent() -> Option<String> {
+    let out = std::process::Command::new("defaults").args(["read", "-g", "AppleAccentColor"]).output().ok()?;
+    let n: i32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap_or(4);
+    Some(
+        match n {
+            -1 => "#8E8E93", // graphite
+            0 => "#FF3B30",
+            1 => "#FF9500",
+            2 => "#FFCC00",
+            3 => "#34C759",
+            5 => "#AF52DE",
+            6 => "#FF2D55",
+            _ => "#0A84FF", // blue (default)
+        }
+        .to_string(),
+    )
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn read_accent() -> Option<String> {
+    let out = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "accent-color"]).output().ok()?;
+    let name = String::from_utf8_lossy(&out.stdout).trim().trim_matches('\'').to_string();
+    Some(
+        match name.as_str() {
+            "blue" => "#3584E4",
+            "teal" => "#2190A4",
+            "green" => "#3A944A",
+            "yellow" => "#C88800",
+            "orange" => "#ED5B00",
+            "red" => "#E62D42",
+            "pink" => "#D56199",
+            "purple" => "#9141AC",
+            "slate" => "#6F8396",
+            _ => return None,
+        }
+        .to_string(),
+    )
+}
+
+/// The accent colour the user chose in the operating system, as `#RRGGBB` (None when it cannot be read)
+#[tauri::command]
+pub fn get_system_accent() -> Option<String> {
+    read_accent()
+}

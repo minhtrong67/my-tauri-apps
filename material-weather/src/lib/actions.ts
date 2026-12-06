@@ -1,7 +1,7 @@
 import { RotateCcw, Trash2 } from 'lucide-react';
-import { cacheGet, cacheSet, getActive, placeId, useStore } from './store';
+import { cacheGet, cacheSet, defaultSettings, getActive, placeId, useStore } from './store';
 import { fetchWeather, geoPermission, locateByGPS, locateByIP, unitsKey, type Found, type GeoError } from './api';
-import { t, wmoKey } from './i18n';
+import { currentLang, t, wmoKey } from './i18n';
 import { compass, deg, makeFmt, windLabel } from './format';
 import { applyWindowMode, setOnTop } from './window';
 import { checkAlerts, ensureNotifyPermission } from './notify';
@@ -13,7 +13,7 @@ let token = 0;
 const key = (p: Place) => `${p.id}|${unitsKey(useStore.getState().settings)}`;
 const st = () => useStore.getState();
 
-export async function loadPlace(place: Place | null, { force = false, notify = false } = {}) {
+export async function loadPlace(place: Place | null, { force = false, manual = false } = {}) {
   if (!place) return st().patch({ model: null, error: false });
   const my = ++token;
   const cached = cacheGet(key(place));
@@ -28,32 +28,31 @@ export async function loadPlace(place: Place | null, { force = false, notify = f
     cacheSet(key(place), m);
     st().upsertPlace({ id: place.id, temp: m.now.temp, code: m.now.code, isDay: m.now.isDay });
     st().patch({ model: m, offline: false, error: false });
-    if (notify) toast.success(t('status.refreshed'), { duration: 1800 });
     if (st().settings.alerts) {
-      const f = makeFmt(st().settings.lang, st().settings.timeFormat, t);
+      const f = makeFmt(currentLang(), st().settings.timeFormat, t);
       void checkAlerts(m, f.hour);
     }
   } catch (e) {
     if (my !== token) return;
     console.warn('weather failed', e);
     if (st().model) {
+      // Tell the user once when going offline, and again only if they retry by hand.
+      const first = !st().offline;
       st().patch({ offline: true });
-      toast.warning(t('status.offline'));
+      if (first || manual) toast.warning(t('status.offline'));
     } else st().patch({ error: true });
   } finally {
     if (my === token) st().patch({ loading: false });
   }
 }
-export const reload = (notify = false) => loadPlace(getActive(), { force: true, notify });
+export const reload = (manual = false) => loadPlace(getActive(), { force: true, manual });
 
-export function selectFound(p: Found, { notify = false, approx = false } = {}) {
+export function selectFound(p: Found, { approx = false } = {}) {
   const place: Place = { id: placeId(p.lat, p.lon), name: p.name, admin: p.admin, country: p.country, lat: p.lat, lon: p.lon };
-  const isNew = !st().places.some((x) => x.id === place.id);
   st().upsertPlace(place);
   st().setActive(place.id);
   ui().set({ navOpen: false });
-  if (notify && isNew) toast.success(t('status.added', { name: place.name }), { duration: 2200 });
-  if (approx) toast.info(t('loc.approxUsed'), { duration: 3200 });
+  if (approx) toast.info(t('loc.approxUsed'));
   void loadPlace(st().places.find((x) => x.id === place.id)!);
 }
 export function activate(id: string) {
@@ -73,7 +72,6 @@ export async function removePlaceFlow(id: string) {
   const ok = await askConfirm({ title: t('confirm.removeTitle', { name: p.name }), message: t('confirm.removeBody'), confirmLabel: t('action.delete'), cancelLabel: t('action.cancel'), tone: 'error', icon: Trash2, headIcon: Trash2 });
   if (!ok) return;
   st().removePlace(id);
-  toast.info(t('status.removed', { name: p.name }), { duration: 2200 });
   if (id === st().activeId) {
     const next = st().homeId ? st().places.find((x) => x.id === st().homeId) : st().places[0];
     st().setActive(next?.id ?? null);
@@ -81,22 +79,15 @@ export async function removePlaceFlow(id: string) {
   }
 }
 export function toggleHome(id: string) {
-  const p = st().places.find((x) => x.id === id);
-  if (!p) return;
-  if (st().homeId === id) {
-    st().setHome(null);
-    toast.info(t('toast.homeUnset'), { duration: 2200 });
-  } else {
-    st().setHome(id);
-    toast.success(t('toast.homeSet', { name: p.name }), { duration: 2400 });
-  }
+  if (!st().places.some((x) => x.id === id)) return;
+  st().setHome(st().homeId === id ? null : id);
 }
 
 /* ---------- location: ask permission, fall back to IP ---------- */
 const setLocating = (v: boolean) => ui().set({ locating: v });
 
 function applyLocation(p: Found, approx: boolean) {
-  selectFound({ ...p, name: p.name || t('loc.mine'), admin: p.name ? p.admin : `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}` }, { notify: true, approx });
+  selectFound({ ...p, name: p.name || t('loc.mine'), admin: p.name ? p.admin : `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}` }, { approx });
 }
 export async function runIP() {
   setLocating(true);
@@ -110,9 +101,8 @@ export async function runIP() {
 }
 export async function runGPS(onDismiss?: () => void) {
   setLocating(true);
-  toast.info(t('loc.waiting'), { duration: 2500 });
   try {
-    applyLocation(await locateByGPS(st().settings.lang), false);
+    applyLocation(await locateByGPS(currentLang()), false);
     setLocating(false);
   } catch (e) {
     setLocating(false);
@@ -120,7 +110,6 @@ export async function runGPS(onDismiss?: () => void) {
       ui().set({ location: { mode: 'denied', onAllow: () => void runGPS(onDismiss), onApprox: () => void runIP(), onDismiss } });
       return;
     }
-    toast.warning(t('loc.fallback'), { duration: 3000 });
     await runIP();
   }
 }
@@ -147,11 +136,10 @@ export async function changeSetting(patch: Partial<Settings>) {
   if (('tempUnit' in patch && prev.tempUnit !== s.tempUnit) || ('windUnit' in patch && prev.windUnit !== s.windUnit)) void reload();
   if ('alerts' in patch && s.alerts) {
     if (await ensureNotifyPermission()) {
-      toast.success(t('toast.alertsOn'), { duration: 2400 });
-      if (st().model) void checkAlerts(st().model!, makeFmt(s.lang, s.timeFormat, t).hour);
+      if (st().model) void checkAlerts(st().model!, makeFmt(currentLang(), s.timeFormat, t).hour);
     } else {
       st().setSettings({ alerts: false });
-      toast.warning(t('toast.alertsDenied'), { duration: 6000 });
+      toast.warning(t('toast.alertsDenied'));
     }
   }
 }
@@ -163,7 +151,6 @@ export async function resetSettingsFlow() {
   void applyWindowMode();
   void setOnTop(false);
   if (prev.tempUnit !== st().settings.tempUnit || prev.windUnit !== st().settings.windUnit) void reload();
-  toast.success(t('toast.reset'), { duration: 2400 });
 }
 
 export async function copySummary() {
@@ -182,7 +169,7 @@ export async function copySummary() {
     ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
     document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
   }
-  toast.success(t('status.copied'), { duration: 1800 });
+  toast.success(t('status.copied'));
 }
 
 /* ---------- backup: settings + places via the clipboard ---------- */
@@ -191,24 +178,33 @@ export async function exportData() {
   const text = JSON.stringify({ app: 'material-weather', v: 1, settings, places, homeId }, null, 2);
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(t('toast.exported'), { duration: 2200 });
+    toast.success(t('toast.exported'));
   } catch {
-    toast.error(t('toast.importFail'));
+    toast.error(t('toast.copyFail'));
   }
+}
+/** Keeps only known, valid setting values from a backup (also upgrades older backups). */
+function sanitize(raw: Record<string, unknown>): Partial<Settings> {
+  const base = defaultSettings() as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(base)) if (typeof raw[k] === typeof base[k]) out[k] = raw[k];
+  if (raw.adaptive === true && !('colorMode' in raw)) out.colorMode = 'weather';
+  if (!['system', 'en', 'vi'].includes(out.lang as string)) delete out.lang;
+  return out as Partial<Settings>;
 }
 export async function importData() {
   try {
     const d = JSON.parse(await navigator.clipboard.readText());
     if (d?.app !== 'material-weather' || typeof d.settings !== 'object') throw new Error('invalid');
     const prev = st().settings;
-    st().setSettings(d.settings);
+    st().setSettings(sanitize(d.settings));
     if (Array.isArray(d.places)) d.places.slice(0, 15).forEach((p: Place) => p?.id && p.name && st().upsertPlace(p));
     if (typeof d.homeId === 'string') st().setHome(d.homeId);
     void applyWindowMode();
     void setOnTop(st().settings.alwaysOnTop);
     if (prev.tempUnit !== st().settings.tempUnit || prev.windUnit !== st().settings.windUnit) void reload();
-    toast.success(t('toast.imported'), { duration: 2400 });
+    toast.success(t('toast.imported'));
   } catch {
-    toast.error(t('toast.importFail'), { duration: 4000 });
+    toast.error(t('toast.importFail'));
   }
 }

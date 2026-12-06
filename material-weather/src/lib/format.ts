@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { localeOf, useT, type TFn } from './i18n';
+import { localeOf, useLang, useT, type TFn } from './i18n';
 import { useStore } from './store';
 import type { Lang, Settings, Weather } from './types';
 
@@ -61,7 +61,7 @@ export type Fmt = ReturnType<typeof makeFmt>;
 /** Formatters bound to the current language + time-format settings. */
 export function useFmt(): Fmt {
   const t = useT();
-  const lang = useStore((s) => s.settings.lang);
+  const lang = useLang();
   const tf = useStore((s) => s.settings.timeFormat);
   return useMemo(() => makeFmt(lang, tf, t), [lang, tf, t]);
 }

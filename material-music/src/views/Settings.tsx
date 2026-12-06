@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { getActiveLang, tr } from '../lib/i18n';
-import { AuthorCredit, Button, Chip, Icon, Logo, Segmented, Select, Switch } from '../components/ui';
+import { Button, Chip, Icon, Logo, Segmented, Select, Switch } from '../components/ui';
 import { engine } from '../lib/audio';
-import { listen } from '@tauri-apps/api/event';
-import { getBackupDir, lyricsCacheClear, openFolder, pickOne, scrobbleValidate, ytdlpInstall, ytdlpRemove, ytdlpStatus, type OnlineProgress, type YtdlpStatus } from '../lib/tauri';
-import { onlineErrorText } from '../lib/online';
-import { FONT_OPTIONS, MATERIAL_COLORS } from '../lib/theme';
+import { getBackupDir, openFolder, scrobbleValidate } from '../lib/tauri';
+import { FONT_OPTIONS, MATERIAL_COLORS, useSystemAccent } from '../lib/theme';
 import { useDerived, useStore } from '../lib/store';
 import { fmtSize } from '../lib/utils';
 
@@ -146,85 +144,6 @@ function ScrobbleToken() {
   );
 }
 
-/** yt-dlp (YouTube): status, install / update / remove, or pick your own copy */
-function YtdlpPanel() {
-  const custom = useStore((st) => st.settings.ytdlpPath);
-  const update = useStore((st) => st.updateSettings);
-  const [status, setStatus] = useState<YtdlpStatus | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [prog, setProg] = useState<OnlineProgress | null>(null);
-  const toast = useStore.getState().showToast;
-
-  const refresh = () => void ytdlpStatus().then(setStatus).catch(() => setStatus(null));
-  useEffect(() => { refresh(); }, [custom]);
-  useEffect(() => {
-    const un = listen<OnlineProgress>('online-progress', (e) => setProg(e.payload));
-    return () => { void un.then((f) => f()).catch(() => undefined); };
-  }, []);
-
-  const install = async () => {
-    setBusy(true);
-    setProg(null);
-    try {
-      const st = await ytdlpInstall(true);
-      setStatus(st);
-      toast(tr('ytInstalled', { v: st.version || '' }), undefined, undefined, 'success');
-    } catch (e) {
-      toast(onlineErrorText(e), tr('retry'), () => void install(), 'error');
-    } finally {
-      setBusy(false);
-      setProg(null);
-    }
-  };
-  const remove = () =>
-    useStore.getState().openDialog({
-      type: 'confirm', title: tr('ytRemoveQ'), text: tr('ytRemoveText'), confirmLabel: tr('delete'), danger: true,
-      onConfirm: () => void ytdlpRemove().then(setStatus).then(() => toast(tr('ytRemoved'), undefined, undefined, 'success')).catch((e) => toast(onlineErrorText(e), undefined, undefined, 'error')),
-    });
-  const choose = async () => {
-    const p = await pickOne(['exe'], 'yt-dlp');
-    if (p) update({ ytdlpPath: p });
-  };
-
-  const pct = prog && prog.total > 0 ? Math.min(100, Math.round((prog.done / prog.total) * 100)) : null;
-  const stage = prog?.stage === 'runtime' ? tr('ytStageRuntime') : prog?.stage === 'ytdlp' ? tr('ytStageDownload') : tr('ytStageCheck');
-  return (
-    <div className="px-5 py-4 space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${status?.installed ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-highest text-on-surface-variant'}`}><Icon name={status?.installed ? 'check_circle' : 'cloud_download'} size={22} /></span>
-        <div className="min-w-0 flex-1">
-          <div className="text-body-lg">{status?.installed ? tr('ytReady', { v: status.version || '?' }) : tr('ytNotInstalled')}</div>
-          <div className="text-body-sm text-on-surface-variant break-all line-clamp-1" title={status?.path}>
-            {status?.installed ? status.path : tr('ytNotInstalledDesc')}
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <span className={`px-3 h-7 inline-flex items-center gap-1.5 rounded-full text-label-md ${status?.runtime ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container'}`}>
-          <Icon name={status?.runtime ? 'check' : 'info'} size={14} />{status?.runtime ? tr('ytRuntimeOk', { r: status.runtime }) : tr('ytRuntimeMissing')}
-        </span>
-        {custom && <span className="px-3 h-7 inline-flex items-center rounded-full bg-tertiary-container text-on-tertiary-container text-label-md">{tr('ytCustomPath')}</span>}
-      </div>
-      {busy && (
-        <div className="animate-fade-in">
-          <div className="text-body-sm text-on-surface-variant mb-1.5">{stage}{pct !== null ? ` · ${pct}%` : ''}</div>
-          <div className="h-2 rounded-full bg-surface-container-highest overflow-hidden"><div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${pct ?? 8}%` }} /></div>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button icon={status?.managed ? 'sync' : 'download'} disabled={busy} onClick={() => void install()}>{status?.managed ? tr('ytUpdate') : tr('ytInstall')}</Button>
-        <Button variant="tonal" icon="folder_open" disabled={busy} onClick={() => void choose()}>{tr('ytChoose')}</Button>
-        {custom && <Button variant="outlined" icon="restart" disabled={busy} onClick={() => update({ ytdlpPath: '' })}>{tr('ytUseAuto')}</Button>}
-        {status?.managed && <Button variant="outlined" danger icon="delete" disabled={busy} onClick={remove}>{tr('ytRemove')}</Button>}
-      </div>
-      <div className="rounded-2xl bg-tertiary-container/60 text-on-tertiary-container px-4 py-3 flex gap-3 text-body-sm">
-        <Icon name="info" size={20} className="shrink-0 mt-0.5" />
-        <span>{tr('ytLegal')}</span>
-      </div>
-    </div>
-  );
-}
-
 /* ───────────── page ───────────── */
 
 const JUMPS: { id: string; icon: string; label: () => string }[] = [
@@ -232,8 +151,7 @@ const JUMPS: { id: string; icon: string; label: () => string }[] = [
   { id: 'appearance', icon: 'palette', label: () => tr('appearance') },
   { id: 'playback', icon: 'graphic_eq', label: () => tr('playbackSection') },
   { id: 'library', icon: 'library_music', label: () => tr('librarySection') },
-  { id: 'music-online', icon: 'public', label: () => tr('onlineMusicSection') },
-  { id: 'online', icon: 'radio', label: () => tr('scrobbleSection') },
+  { id: 'services', icon: 'lyrics', label: () => tr('scrobbleSection') },
   { id: 'about', icon: 'info', label: () => tr('aboutSection') },
 ];
 
@@ -275,6 +193,9 @@ export function SettingsView() {
   const seed = s.seedColor.toUpperCase();
   const isPreset = MATERIAL_COLORS.some((c) => c.hex.toLowerCase() === seed.toLowerCase());
   const vi = getActiveLang() === 'vi';
+  const accent = useSystemAccent();
+  const useYou = s.materialYou && !!accent;
+  const shown = useYou ? accent! : seed;
 
   return (
     <div ref={scroller} className="h-full overflow-y-auto scroll-smooth">
@@ -288,7 +209,7 @@ export function SettingsView() {
         {/* General */}
         <Section id="general" title={tr('generalSection')} icon="settings">
           <Row title={tr('language')} desc={tr('languageDesc')}>
-            <Segmented value={s.language} onChange={(v) => update({ language: v })} options={[{ value: 'auto', label: tr('langAuto') }, { value: 'en', label: 'English' }, { value: 'vi', label: 'Tiếng Việt' }]} />
+            <Segmented value={s.language} onChange={(v) => update({ language: v })} options={[{ value: 'auto', label: tr('langAuto'), icon: 'language' }, { value: 'en', label: 'English' }, { value: 'vi', label: 'Tiếng Việt' }]} />
           </Row>
           <Row title={tr('startMode')} desc={tr('startModeDesc')}>
             <Segmented value={s.startMode} onChange={(v) => update({ startMode: v })} options={[{ value: 'remember', label: tr('startModeRemember'), icon: 'straighten' }, { value: 'maximized', label: tr('startModeMaximized'), icon: 'fit_screen' }]} />
@@ -303,24 +224,26 @@ export function SettingsView() {
             <Segmented value={s.themeMode} onChange={(v) => update({ themeMode: v })} options={[{ value: 'system', label: tr('themeSystem'), icon: 'brightness_auto' }, { value: 'light', label: tr('themeLight'), icon: 'light_mode' }, { value: 'dark', label: tr('themeDark'), icon: 'dark_mode' }]} />
           </Row>
 
+          <ToggleRow title={tr('materialYou')} desc={accent ? tr('materialYouDesc') : tr('materialYouNA')} checked={s.materialYou && !!accent} onChange={(v) => accent && update({ materialYou: v })} />
+
           <BlockRow
-            title={tr('themeColor')} desc={tr('themeColorDesc')}
+            title={tr('themeColor')} desc={useYou ? tr('themeColorLocked') : tr('themeColorDesc')}
             aside={
               <span className="shrink-0 inline-flex items-center gap-2 h-8 pl-2 pr-3 rounded-full bg-surface-container-high text-label-lg">
-                <span className="w-4 h-4 rounded-full ring-1 ring-outline-variant" style={{ background: seed }} />
-                {colorName(seed)} <span className="text-on-surface-variant font-normal tabular-nums">{seed}</span>
+                <span className="w-4 h-4 rounded-full ring-1 ring-outline-variant" style={{ background: shown }} />
+                {useYou ? tr('materialYou') : colorName(seed)} <span className="text-on-surface-variant font-normal tabular-nums">{shown.toUpperCase()}</span>
               </span>
             }
           >
-            <div className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(40px,1fr))]">
+            <div className={`grid grid-cols-8 gap-2 transition-opacity duration-300 ${useYou ? 'opacity-40 pointer-events-none' : ''}`} aria-disabled={useYou}>
               {MATERIAL_COLORS.map((c) => {
-                const on = c.hex.toLowerCase() === seed.toLowerCase();
+                const on = !useYou && c.hex.toLowerCase() === seed.toLowerCase();
                 const name = vi ? c.vi : c.en;
                 return (
                   <button
-                    key={c.hex} type="button" title={name} aria-label={name} aria-pressed={on}
+                    key={c.hex} type="button" title={name} aria-label={name} aria-pressed={on} tabIndex={useYou ? -1 : 0}
                     onClick={() => update({ seedColor: c.hex })} style={{ background: c.hex }}
-                    className={`relative aspect-square max-w-[44px] rounded-full flex items-center justify-center transition-all duration-200 ease-emphasized hover:scale-110 active:scale-95 focus-ring ${on ? 'ring-2 ring-offset-2 ring-offset-surface-container ring-on-surface' : ''}`}
+                    className={`relative aspect-square w-full max-w-[44px] justify-self-center rounded-full flex items-center justify-center transition-all duration-200 ease-emphasized hover:scale-110 active:scale-95 focus-ring ${on ? 'ring-2 ring-offset-2 ring-offset-surface-container ring-on-surface' : ''}`}
                   >
                     {on && <Icon name="check" size={20} className={`animate-pop ${isLight(c.hex) ? 'text-black/80' : 'text-white'}`} />}
                   </button>
@@ -328,11 +251,11 @@ export function SettingsView() {
               })}
               <label
                 title={tr('customColor')}
-                className={`relative aspect-square max-w-[44px] rounded-full border-2 border-dashed flex items-center justify-center cursor-pointer transition-all duration-200 ease-emphasized hover:scale-110 focus-within:ring-2 ring-primary ${!isPreset ? 'border-transparent ring-2 ring-offset-2 ring-offset-surface-container ring-on-surface' : 'border-outline text-on-surface-variant hover:bg-on-surface/[.08]'}`}
-                style={!isPreset ? { background: seed } : undefined}
+                className={`relative aspect-square w-full max-w-[44px] justify-self-center rounded-full border-2 border-dashed flex items-center justify-center cursor-pointer transition-all duration-200 ease-emphasized hover:scale-110 focus-within:ring-2 ring-primary ${!isPreset && !useYou ? 'border-transparent ring-2 ring-offset-2 ring-offset-surface-container ring-on-surface' : 'border-outline text-on-surface-variant hover:bg-on-surface/[.08]'}`}
+                style={!isPreset && !useYou ? { background: seed } : undefined}
               >
-                <Icon name="colorize" size={20} className={!isPreset ? (isLight(seed) ? 'text-black/80' : 'text-white') : ''} />
-                <input type="color" className="absolute inset-0 opacity-0 cursor-pointer" aria-label={tr('customColor')} value={seed.toLowerCase()} onChange={(e) => update({ seedColor: e.target.value.toUpperCase() })} />
+                <Icon name="colorize" size={20} className={!isPreset && !useYou ? (isLight(seed) ? 'text-black/80' : 'text-white') : ''} />
+                <input type="color" tabIndex={useYou ? -1 : 0} className="absolute inset-0 opacity-0 cursor-pointer" aria-label={tr('customColor')} value={seed.toLowerCase()} onChange={(e) => update({ seedColor: e.target.value.toUpperCase() })} />
               </label>
             </div>
           </BlockRow>
@@ -421,22 +344,8 @@ export function SettingsView() {
           </Row>
         </Section>
 
-        {/* Online music */}
-        <Section id="music-online" title={tr('onlineMusicSection')} icon="public">
-          <Row title={tr('onlineMusicInfoTitle')} desc={tr('onlineMusicInfoDesc')}>
-            <span className="w-10 h-10 rounded-2xl bg-primary text-on-primary flex items-center justify-center"><Icon name="play_arrow" fill size={22} /></span>
-          </Row>
-          <ToggleRow title={tr('onlineLyrics')} desc={tr('onlineLyricsDesc')} checked={s.onlineLyrics} onChange={(v) => update({ onlineLyrics: v })} />
-          <Row title={tr('lyricsCache')} desc={tr('lyricsCacheDesc')}>
-            <Button variant="tonal" icon="delete" onClick={() => void lyricsCacheClear().then((n) => st.showToast(tr('lyricsCacheCleared', { n }), undefined, undefined, 'success')).catch(() => st.showToast(tr('onErrDisk'), undefined, undefined, 'error'))}>{tr('clear')}</Button>
-          </Row>
-          <BlockRow title={tr('ytTitle')} desc={tr('ytDesc')}>
-            <div className="-mx-5 -mb-4"><YtdlpPanel /></div>
-          </BlockRow>
-        </Section>
-
         {/* Online */}
-        <Section id="online" title={tr('scrobbleSection')} icon="radio">
+        <Section id="services" title={tr('scrobbleSection')} icon="lyrics">
           <ToggleRow title={tr('autoLyrics')} desc={tr('autoLyricsDesc')} checked={s.autoLyrics} onChange={(v) => update({ autoLyrics: v })} />
           <ToggleRow title={tr('scrobbleTitle')} desc={tr('scrobbleDesc')} checked={s.scrobble} onChange={(v) => update({ scrobble: v })} />
           <Row title={tr('scrobbleToken')} desc={tr('scrobbleTokenDesc')}>
@@ -446,7 +355,7 @@ export function SettingsView() {
 
         {/* About */}
         <Section id="about" title={tr('aboutSection')} icon="info">
-          <div className="px-5 py-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="px-5 py-5 flex items-center gap-4">
             <Logo size={64} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
@@ -454,9 +363,17 @@ export function SettingsView() {
                 <span className="px-2.5 h-6 inline-flex items-center rounded-full bg-secondary-container text-on-secondary-container text-label-md">{tr('version')} {__APP_VERSION__}</span>
               </div>
               <div className="text-body-md text-on-surface-variant mt-0.5">{tr('aboutTagline')}</div>
-              <div className="mt-2"><AuthorCredit /></div>
             </div>
           </div>
+          <Row title={tr('aboutAuthorRow')}>
+            <span className="px-4 h-8 inline-flex items-center rounded-full bg-primary text-on-primary text-label-lg">minhtrong67</span>
+          </Row>
+          <Row title={tr('withAi')}>
+            <span className="px-4 h-8 inline-flex items-center gap-1.5 rounded-full bg-tertiary-container text-on-tertiary-container text-label-lg"><Icon name="auto_awesome" size={16} fill />Claude Sonnet 5.5</span>
+          </Row>
+          <Row title={tr('aboutLicense')}>
+            <span className="px-4 h-8 inline-flex items-center rounded-full bg-surface-container-highest text-on-surface-variant text-label-lg">{tr('aboutLicenseValue')}</span>
+          </Row>
           <Row title={tr('shortcutsBtn')} desc={tr('shortcutsDesc')}>
             <Button variant="tonal" icon="keyboard" onClick={() => st.openDialog({ type: 'shortcuts' })}>{tr('open')}</Button>
           </Row>

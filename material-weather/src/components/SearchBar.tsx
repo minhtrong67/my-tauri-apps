@@ -1,8 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { MapPin, Search, X } from 'lucide-react';
 import { searchPlaces, type Found } from '../lib/api';
-import { useStore } from '../lib/store';
-import { useT } from '../lib/i18n';
+import { useLang, useT } from '../lib/i18n';
 import { placeSub } from '../lib/format';
 import { selectFound } from '../lib/actions';
 import { cn } from './ui/cn';
@@ -13,7 +12,7 @@ export interface SearchHandle { focus: () => void }
 /** Search bar with debounced geocoding, request cancellation and keyboard navigation. */
 export const SearchBar = forwardRef<SearchHandle>(function SearchBar(_, ref) {
   const t = useT();
-  const lang = useStore((s) => s.settings.lang);
+  const lang = useLang();
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Found[]>([]);
@@ -43,7 +42,7 @@ export const SearchBar = forwardRef<SearchHandle>(function SearchBar(_, ref) {
   const pick = (p?: Found) => {
     if (!p) return;
     setQ(''); setOpen(false); input.current?.blur();
-    selectFound(p, { notify: true });
+    selectFound(p);
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { setQ(''); setOpen(false); input.current?.blur(); e.stopPropagation(); return; }

@@ -4,9 +4,7 @@ export default {
   content: ["./src/**/*.{html,ts,tsx}"],
   theme: {
     extend: {
-      fontFamily: {
-        sans: ['var(--ui-font)'],
-      },
+      fontFamily: { sans: ["var(--ui-font)"] },
       colors: {
         primary: c("primary"), "on-primary": c("on-primary"),
         "primary-container": c("primary-container"), "on-primary-container": c("on-primary-container"),
@@ -35,10 +33,9 @@ export default {
         fadeIn: { from: { opacity: 0 }, to: { opacity: 1 } },
         rise: { from: { opacity: 0, transform: "translateY(10px) scale(.98)" }, to: { opacity: 1, transform: "none" } },
         slideIn: { from: { opacity: 0, transform: "translateX(24px)" }, to: { opacity: 1, transform: "none" } },
-        toast: { from: { opacity: 0, transform: "translateY(16px)" }, to: { opacity: 1, transform: "none" } },
+        toast: { from: { opacity: 0, transform: "translateY(12px) scale(.97)" }, to: { opacity: 1, transform: "none" } },
         spin360: { to: { transform: "rotate(360deg)" } },
         pop: { "0%": { opacity: 0, transform: "scale(.86)" }, "60%": { opacity: 1, transform: "scale(1.03)" }, "100%": { opacity: 1, transform: "none" } },
-        toastIn: { "0%": { opacity: 0, transform: "translateY(24px) scale(.92)" }, "60%": { opacity: 1, transform: "translateY(-3px) scale(1.01)" }, "100%": { opacity: 1, transform: "none" } },
         shrink: { from: { transform: "scaleX(1)" }, to: { transform: "scaleX(0)" } },
         shimmer: { from: { backgroundPosition: "200% 0" }, to: { backgroundPosition: "-200% 0" } },
         flash: { "0%": { opacity: 0 }, "30%": { opacity: .55 }, "100%": { opacity: 0 } },
@@ -48,10 +45,9 @@ export default {
         fadeIn: "fadeIn .2s ease-out both",
         rise: "rise .32s cubic-bezier(.2,0,0,1) both",
         slideIn: "slideIn .3s cubic-bezier(.2,0,0,1) both",
-        toast: "toast .25s cubic-bezier(.2,0,0,1) both",
+        toast: "toast .28s cubic-bezier(.2,0,0,1) both",
         gear: "spin360 .6s cubic-bezier(.2,0,0,1)",
         pop: "pop .42s cubic-bezier(.34,1.56,.64,1) both",
-        toastIn: "toastIn .5s cubic-bezier(.34,1.56,.64,1) both",
         shrink: "shrink linear forwards",
         shimmer: "shimmer 1.6s linear infinite",
         flash: "flash .7s ease-out both",

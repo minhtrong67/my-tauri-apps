@@ -56,32 +56,10 @@ export const RATIOS: { id: string; label: string; w: number; h: number }[] = [
   { id: "9:16", label: "9:16", w: 720, h: 1280 },
 ];
 
-export const FONTS: { id: string; label: string; family: string }[] = [
-  { id: "jetbrains-mono", label: "JetBrains Mono", family: '"JetBrains Mono"' },
-  { id: "fira-code", label: "Fira Code", family: '"Fira Code"' },
-  { id: "source-code-pro", label: "Source Code Pro", family: '"Source Code Pro"' },
-  { id: "cascadia-code", label: "Cascadia Code", family: '"Cascadia Code"' },
-  { id: "roboto-mono", label: "Roboto Mono", family: '"Roboto Mono"' },
-  { id: "ibm-plex-mono", label: "IBM Plex Mono", family: '"IBM Plex Mono"' },
-  { id: "ubuntu-mono", label: "Ubuntu Mono", family: '"Ubuntu Mono"' },
-  { id: "space-mono", label: "Space Mono", family: '"Space Mono"' },
-  { id: "inconsolata", label: "Inconsolata", family: "Inconsolata" },
-  { id: "dm-mono", label: "DM Mono", family: '"DM Mono"' },
-];
-
-export const MONO_FALLBACK = 'ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace';
+/** The one code font. Bundled, with system monospace fonts as a fallback. */
+export const CODE_FONT = '"JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace';
 
 export const DEFAULT_SEED = "#E91E63";
-
-export const UI_FONTS: { id: string; label: string; family: string }[] = [
-  { id: "system", label: "System", family: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
-  { id: "google-sans-flex", label: "Google Sans Flex", family: '"Google Sans Flex Variable", system-ui, sans-serif' },
-  { id: "roboto-flex", label: "Roboto Flex", family: '"Roboto Flex Variable", system-ui, sans-serif' },
-  { id: "roboto", label: "Roboto", family: 'Roboto, system-ui, sans-serif' },
-  { id: "arial", label: "Arial", family: 'Arial, "Helvetica Neue", Helvetica, sans-serif' },
-  { id: "inter", label: "Inter", family: '"Inter Variable", system-ui, sans-serif' },
-  { id: "be-vietnam-pro", label: "Be Vietnam Pro", family: '"Be Vietnam Pro", system-ui, sans-serif' },
-];
 
 /** Built-in style presets (partial design overrides). */
 export const BUILTIN_PRESETS: { id: string; name: string; patch: Record<string, string | number | boolean> }[] = [
@@ -97,8 +75,7 @@ export const M3_SEEDS = [
   "#FFEB3B", "#FFC107", "#FF9800", "#FF5722", "#795548", "#607D8B",
 ];
 
-export interface Lang_ { id: string; name: string; exts: string[] }
-export const LANGUAGES: Lang_[] = [
+export const LANGUAGES: { id: string; name: string; exts: string[] }[] = [
   { id: "javascript", name: "JavaScript", exts: ["js", "jsx", "mjs", "cjs"] },
   { id: "typescript", name: "TypeScript", exts: ["ts", "tsx"] },
   { id: "python", name: "Python", exts: ["py"] },

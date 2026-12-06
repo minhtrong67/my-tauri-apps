@@ -79,17 +79,14 @@ pub fn capture_window_state(window: &Window) -> Option<WinState> {
         return None;
     }
     let mut cur = tracker.state.lock().ok().and_then(|g| g.clone()).unwrap_or(WinState {
-        width: 0,
-        height: 0,
-        x: 0,
-        y: 0,
+        width: 1240,
+        height: 800,
+        x: i32::MIN,
+        y: i32::MIN,
         maximized: false,
     });
     if window.is_maximized().unwrap_or(false) {
         cur.maximized = true; // keep the previous normal size so "restore down" returns to it
-        if cur.width == 0 {
-            return None;
-        }
     } else {
         let size = window.inner_size().ok()?;
         let pos = window.outer_position().ok()?;
@@ -160,12 +157,13 @@ pub fn restore_window_state(app: &AppHandle) {
         if let Ok(txt) = fs::read_to_string(path) {
             if let Ok(st) = serde_json::from_str::<WinState>(&txt) {
                 if st.width >= 300 && st.height >= 200 {
-                    let _ = w.set_size(tauri::PhysicalSize::new(st.width, st.height));
-                    if on_screen(&w, &st) {
+                    // position first, so the size is applied with the DPI of the monitor the window will be on
+                    if st.x != i32::MIN && on_screen(&w, &st) {
                         let _ = w.set_position(tauri::PhysicalPosition::new(st.x, st.y));
                     } else {
                         let _ = w.center();
                     }
+                    let _ = w.set_size(tauri::PhysicalSize::new(st.width, st.height));
                     if st.maximized {
                         let _ = w.maximize();
                     }

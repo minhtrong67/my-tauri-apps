@@ -23,7 +23,6 @@ export interface Design {
   solid: string;
   ratio: string;
   fit: boolean;
-  fontId: string;
   fontSize: number;
   padding: number;
   radius: number;
@@ -52,9 +51,12 @@ export interface Settings {
   lang: Lang;
   windowMode: WindowMode;
   winSize: { w: number; h: number } | null;
+  winMax: boolean;
+  mica: boolean;
+  autoColor: boolean;
+  autoSeed: string | null; // last accent read from the system (used until the live value arrives)
   askBeforeSave: boolean;
   saveDir: string | null;
-  uiFont: string;
   formatOnPaste: boolean;
   showLeft: boolean;
   showRight: boolean;
@@ -91,7 +93,6 @@ export const defaultDesign: Design = {
   solid: "#6750a4",
   ratio: "auto",
   fit: true,
-  fontId: "jetbrains-mono",
   fontSize: 15,
   padding: 56,
   radius: 14,
@@ -117,9 +118,12 @@ const defaultSettings: Settings = {
   lang: "system",
   windowMode: "remember",
   winSize: null,
+  winMax: false,
+  mica: true,
+  autoColor: true,
+  autoSeed: null,
   askBeforeSave: true,
   saveDir: null,
-  uiFont: "system",
   formatOnPaste: true,
   showLeft: true,
   showRight: true,
@@ -160,7 +164,7 @@ export const useApp = create<AppState>()(
       set: (p) => set(p),
       setDesign: (p) => set((s) => ({ design: { ...s.design, ...p } })),
       resetDesign: () => set((s) => ({ design: { ...defaultDesign, code: s.design.code, fileName: s.design.fileName } })),
-      resetSettings: () => set((s) => ({ ...defaultSettings, winSize: s.winSize })),
+      resetSettings: () => set((s) => ({ ...defaultSettings, winSize: s.winSize, winMax: s.winMax, autoSeed: s.autoSeed })),
       savePreset: (name) => set((s) => {
         const { code: _c, fileName: _f, language: _l, ...style } = s.design;
         return { presets: [...s.presets, { id: Math.random().toString(36).slice(2, 9), name, design: style }].slice(-12) };
@@ -169,11 +173,19 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "code-image",
-      version: 2,
+      version: 3,
       storage,
       migrate: (persisted, version) => {
-        const p = (persisted ?? {}) as Partial<AppState>;
+        const p = (persisted ?? {}) as Partial<AppState> & { uiFont?: string };
         if (version < 2 && (!p.seed || p.seed.toLowerCase() === "#2196f3")) p.seed = DEFAULT_SEED;
+        if (version < 3) {
+          // Keep a colour the user picked; otherwise switch to the system accent.
+          p.autoColor = !p.seed || p.seed.toLowerCase() === DEFAULT_SEED.toLowerCase();
+          delete p.uiFont; // the interface font is no longer configurable
+          const strip = (d?: object) => { if (d) delete (d as { fontId?: string }).fontId; };
+          strip(p.design);
+          p.presets?.forEach((x) => strip(x.design));
+        }
         return p as AppState;
       },
       merge: (persisted, current) => {

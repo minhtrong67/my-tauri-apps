@@ -1,30 +1,14 @@
 @import "@fontsource/jetbrains-mono/latin-400.css";
-@import "@fontsource/fira-code/latin-400.css";
-@import "@fontsource/source-code-pro/latin-400.css";
-@import "@fontsource/cascadia-code/latin-400.css";
-@import "@fontsource/roboto-mono/latin-400.css";
-@import "@fontsource/ibm-plex-mono/latin-400.css";
-@import "@fontsource/ubuntu-mono/latin-400.css";
-@import "@fontsource/space-mono/latin-400.css";
-@import "@fontsource/inconsolata/latin-400.css";
-@import "@fontsource/dm-mono/latin-400.css";
-
-@import "@fontsource-variable/google-sans-flex/index.css";
-@import "@fontsource-variable/roboto-flex/index.css";
-@import "@fontsource-variable/inter/index.css";
-@import "@fontsource/roboto/400.css";
-@import "@fontsource/roboto/500.css";
-@import "@fontsource/roboto/700.css";
-@import "@fontsource/be-vietnam-pro/400.css";
-@import "@fontsource/be-vietnam-pro/500.css";
-@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/jetbrains-mono/latin-ext-400.css";
+@import "@fontsource/jetbrains-mono/vietnamese-400.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ui-font: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mica-base: .42; --mica-pane: .8;
   --md-primary: 188 0 75; --md-on-primary: 255 255 255;
   --md-primary-container: 255 217 222; --md-on-primary-container: 64 0 20;
   --md-secondary: 117 86 91; --md-on-secondary: 255 255 255;
@@ -42,6 +26,7 @@
   --md-info: 0 100 150; --md-on-info: 255 255 255; --md-info-container: 205 230 255; --md-on-info-container: 0 30 50;
 }
 .dark {
+  --mica-base: .55; --mica-pane: .72;
   --md-success: 120 220 140; --md-on-success: 0 55 18; --md-success-container: 15 80 35; --md-on-success-container: 200 240 205;
   --md-warning: 255 185 70; --md-on-warning: 70 42 0; --md-warning-container: 95 60 0; --md-on-warning-container: 255 222 160;
   --md-info: 140 200 255; --md-on-info: 0 50 80; --md-info-container: 0 75 115; --md-on-info-container: 205 230 255;
@@ -57,6 +42,15 @@ body {
   transition: background-color .3s ease, color .3s ease;
 }
 textarea, input { user-select: text; }
+
+/* Surfaces. Opaque by default; translucent when the Mica backdrop is active (html.mica). */
+.app-bg { background-color: rgb(var(--md-surface)); transition: background-color .3s ease; }
+.pane { background-color: rgb(var(--md-surface-container)); transition: background-color .3s ease; }
+.pane-high { background-color: rgb(var(--md-surface-high)); transition: background-color .3s ease; }
+html.mica, html.mica body { background: transparent !important; }
+html.mica .app-bg { background-color: rgb(var(--md-surface) / var(--mica-base)); }
+html.mica .pane { background-color: rgb(var(--md-surface-container) / var(--mica-pane)); }
+html.mica .pane-high { background-color: rgb(var(--md-surface-high) / var(--mica-pane)); }
 * { scrollbar-width: thin; scrollbar-color: rgb(var(--md-outline-variant)) transparent; }
 ::selection { background: rgb(var(--md-primary) / .3); }
 :focus-visible { outline: 2px solid rgb(var(--md-primary)); outline-offset: 2px; }

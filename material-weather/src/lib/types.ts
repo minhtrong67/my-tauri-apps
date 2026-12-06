@@ -1,6 +1,9 @@
 export type Lang = 'en' | 'vi';
+/** Language setting: follow the system or force one language. */
+export type LangPref = 'system' | Lang;
+/** Where the theme colour comes from: system accent, current weather or a picked colour. */
+export type ColorMode = 'auto' | 'weather' | 'custom';
 export type ThemeMode = 'light' | 'dark' | 'system';
-export type FontId = 'system' | 'roboto' | 'inter' | 'open-sans' | 'be-vietnam-pro';
 export type PaletteStyle = 'tonal' | 'vibrant' | 'expressive';
 export type FontSize = 'sm' | 'md' | 'lg';
 
@@ -17,12 +20,11 @@ export interface Place {
 }
 
 export interface Settings {
-  lang: Lang;
+  lang: LangPref;
   theme: ThemeMode;
+  colorMode: ColorMode;
   seed: string;
   palette: PaletteStyle;
-  adaptive: boolean;
-  fontFamily: FontId;
   fontSize: FontSize;
   tempUnit: 'c' | 'f';
   windUnit: 'kmh' | 'ms' | 'mph';

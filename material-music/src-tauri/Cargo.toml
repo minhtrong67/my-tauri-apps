@@ -1,7 +1,7 @@
 [package]
 name = "material-music"
-version = "1.5.0"
-description = "Material Music - Material Design 3 music player for Windows"
+version = "1.6.0"
+description = "Material Music - offline music player (Material 3 Expressive)"
 authors = ["minhtrong67"]
 edition = "2021"
 
@@ -11,6 +11,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
@@ -25,5 +28,3 @@ serde_json = "1"
 lofty = "0.22"
 walkdir = "2"
 base64 = "0.22"
-sha2 = "0.10"
-zip = { version = "2", default-features = false, features = ["deflate"] }

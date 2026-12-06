@@ -311,7 +311,7 @@ export function Modal({ onClose, children, className, label }: { onClose: () => 
     return () => { el.removeEventListener("keydown", key); prev?.focus?.(); };
   }, []);
   return createPortal(
-    <div className="fixed inset-0 z-50 grid animate-fadeIn place-items-center bg-black/45 p-3 backdrop-blur-[3px]"
+    <div className="fixed inset-0 z-50 grid animate-fadeIn place-items-center bg-black/45 p-3"
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={label}
         className={cx("animate-pop overflow-hidden rounded-m3xxl bg-surface-container shadow-e3 ring-1 ring-outline-variant/60", className)}>

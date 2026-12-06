@@ -107,6 +107,13 @@ export const enShort: Record<string, string> = {
   "about.builtTitle": "Built with",
   "conflict.msg": "{n} item(s) with the same name already exist in the destination:\n{names}",
   "address.edit": "Edit path",
+  "op.scan": "Preparing",
+  "op.copy": "Copying",
+  "op.move": "Moving",
+  "op.clean": "Cleaning up",
+  "op.found": "{n} files found",
+  "op.items": "{done} / {total} items",
+  "op.replacing": "Replacing items…",
   'search.deep': 'In subfolders',
   'search.here': 'In this folder'
 };

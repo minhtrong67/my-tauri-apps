@@ -6,12 +6,14 @@ import {
   greenFromArgb,
   redFromArgb,
 } from '@material/material-color-utilities';
+import { useEffect, useState } from 'react';
+import { getSystemAccent } from './tauri';
 import type { ThemeMode } from './types';
 
 /** Default theme: the Material Theme Builder export shipped with the project (material-theme-blue.json, seed #2196F3) */
 export const DEFAULT_SEED = '#2196F3';
 
-/** The Material Design 2014 colour palette (500 swatches) used as theme colours */
+/** 15 hand-picked theme colours, ordered around the colour wheel (the picker shows them as 2 even rows with the custom tile) */
 export const MATERIAL_COLORS: { hex: string; en: string; vi: string }[] = [
   { hex: '#F44336', en: 'Red', vi: 'Đỏ' },
   { hex: '#E91E63', en: 'Pink', vi: 'Hồng' },
@@ -19,15 +21,12 @@ export const MATERIAL_COLORS: { hex: string; en: string; vi: string }[] = [
   { hex: '#673AB7', en: 'Deep purple', vi: 'Tím đậm' },
   { hex: '#3F51B5', en: 'Indigo', vi: 'Chàm' },
   { hex: '#2196F3', en: 'Blue', vi: 'Xanh dương' },
-  { hex: '#03A9F4', en: 'Light blue', vi: 'Xanh da trời' },
   { hex: '#00BCD4', en: 'Cyan', vi: 'Xanh lơ' },
   { hex: '#009688', en: 'Teal', vi: 'Xanh ngọc' },
   { hex: '#4CAF50', en: 'Green', vi: 'Xanh lá' },
-  { hex: '#8BC34A', en: 'Light green', vi: 'Xanh lá nhạt' },
-  { hex: '#CDDC39', en: 'Lime', vi: 'Xanh chanh' },
-  { hex: '#FFEB3B', en: 'Yellow', vi: 'Vàng' },
-  { hex: '#FFC107', en: 'Amber', vi: 'Hổ phách' },
-  { hex: '#FF9800', en: 'Orange', vi: 'Cam' },
+  { hex: '#AFB42B', en: 'Lime', vi: 'Xanh chanh' },
+  { hex: '#FFB300', en: 'Amber', vi: 'Hổ phách' },
+  { hex: '#FB8C00', en: 'Orange', vi: 'Cam' },
   { hex: '#FF5722', en: 'Deep orange', vi: 'Cam đậm' },
   { hex: '#795548', en: 'Brown', vi: 'Nâu' },
   { hex: '#607D8B', en: 'Blue grey', vi: 'Xám xanh' },
@@ -128,4 +127,49 @@ export function applyTheme(seedHex: string, mode: ThemeMode) {
 
 export function applyFont(id: string) {
   document.documentElement.style.setProperty('--app-font', fontStack(id));
+}
+
+// ---------- Material You: the device accent colour ----------
+
+let accent: string | null = null;
+const accentListeners = new Set<() => void>();
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Reads the accent colour from the system (Tauri command, then the WebView's own `AccentColor` as a fallback) */
+export async function refreshAccent(): Promise<string | null> {
+  let next: string | null = null;
+  try {
+    const v = await getSystemAccent();
+    if (v && HEX.test(v)) next = v.toUpperCase();
+  } catch { /* ignore */ }
+  if (!next) {
+    try {
+      const probe = document.createElement('span');
+      probe.style.color = 'AccentColor';
+      document.body.appendChild(probe);
+      const m = /rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(getComputedStyle(probe).color);
+      probe.remove();
+      if (m) next = '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase();
+    } catch { /* ignore */ }
+  }
+  if (next !== accent) {
+    accent = next;
+    accentListeners.forEach((f) => f());
+  }
+  return accent;
+}
+
+/** The current device accent colour (null = unknown). Re-read whenever the window regains focus, so a change in system settings shows up. */
+export function useSystemAccent(): string | null {
+  const [v, setV] = useState<string | null>(accent);
+  useEffect(() => {
+    const on = () => setV(accent);
+    accentListeners.add(on);
+    void refreshAccent().then(on);
+    const focus = () => void refreshAccent();
+    window.addEventListener('focus', focus);
+    return () => { accentListeners.delete(on); window.removeEventListener('focus', focus); };
+  }, []);
+  return v;
 }

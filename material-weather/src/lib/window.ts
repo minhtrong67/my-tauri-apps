@@ -6,7 +6,12 @@ let win: Win | null = null;
 let Logical: typeof import('@tauri-apps/api/window').LogicalSize | null = null;
 let timer = 0;
 const MIN = { w: 820, h: 600 };
+const DEFAULT = { w: 1120, h: 780 };
 
+/**
+ * Applies the saved window mode while the window is still hidden, then shows it.
+ * Size and maximized state are saved on every resize and again right before the window closes.
+ */
 export async function initWindow() {
   if (!inTauri()) return;
   try {
@@ -17,7 +22,11 @@ export async function initWindow() {
     if (useStore.getState().settings.alwaysOnTop) await win.setAlwaysOnTop(true);
     await win.onResized(() => {
       clearTimeout(timer);
-      timer = window.setTimeout(saveSize, 400);
+      timer = window.setTimeout(() => void saveSize(), 250);
+    });
+    await win.onCloseRequested(async () => {
+      clearTimeout(timer);
+      await saveSize();
     });
   } catch (e) {
     console.warn('window init failed', e);
@@ -35,15 +44,18 @@ async function saveSize() {
   const st = useStore.getState();
   if (!win || st.settings.windowMode !== 'remember') return;
   try {
-    if ((await win.isMaximized()) || (await win.isMinimized()) || (await win.isFullscreen())) return;
+    if ((await win.isMinimized()) || (await win.isFullscreen())) return;
+    const prev = st.size ?? DEFAULT;
+    if (await win.isMaximized()) return st.saveSize({ w: prev.w, h: prev.h, max: true });
     const sz = (await win.innerSize()).toLogical(await win.scaleFactor());
-    st.saveSize({ w: Math.round(sz.width), h: Math.round(sz.height) });
+    if (sz.width < MIN.w - 2 || sz.height < MIN.h - 2) return; // ignore transient tiny sizes
+    st.saveSize({ w: Math.round(sz.width), h: Math.round(sz.height), max: false });
   } catch {
     /* ignore */
   }
 }
 
-/** Applies the "remember size" / "always maximized" option (also when the user switches it). */
+/** Applies "Remember window size" / "Always open maximized" (also when the user switches the option). */
 export async function applyWindowMode() {
   if (!win || !Logical) return;
   const { settings, size } = useStore.getState();
@@ -51,8 +63,11 @@ export async function applyWindowMode() {
     if (settings.windowMode === 'maximized') return void (await win.maximize());
     if (await win.isMaximized()) await win.unmaximize();
     if (size) {
-      await win.setSize(new Logical(Math.min(Math.max(size.w, MIN.w), screen.availWidth), Math.min(Math.max(size.h, MIN.h), screen.availHeight)));
+      const w = Math.min(Math.max(size.w, MIN.w), screen.availWidth);
+      const h = Math.min(Math.max(size.h, MIN.h), screen.availHeight);
+      await win.setSize(new Logical(w, h));
       await win.center();
+      if (size.max) await win.maximize();
     }
   } catch (e) {
     console.warn('applyWindowMode failed', e);

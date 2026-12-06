@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Lang, Place, Settings, Weather } from './types';
+import type { Place, Settings, Weather } from './types';
 
 const K = { settings: 'wx.settings.v2', places: 'wx.places.v1', active: 'wx.active.v1', home: 'wx.home.v1', size: 'wx.winsize.v1', cache: 'wx.cache.v2' };
 
@@ -19,13 +19,14 @@ function write(k: string, v: unknown) {
   }
 }
 
+export const DEFAULT_SEED = '#0B57D0';
+
 export const defaultSettings = (): Settings => ({
-  lang: ((navigator.language || 'en').toLowerCase().startsWith('vi') ? 'vi' : 'en') as Lang,
+  lang: 'system',
   theme: 'system',
-  seed: '#0B57D0',
+  colorMode: 'auto',
+  seed: DEFAULT_SEED,
   palette: 'vibrant',
-  adaptive: false,
-  fontFamily: 'system',
   fontSize: 'md',
   tempUnit: 'c',
   windUnit: 'kmh',
@@ -38,12 +39,25 @@ export const defaultSettings = (): Settings => ({
   alerts: false,
 });
 
+export interface WinSize { w: number; h: number; max?: boolean }
+
+/** Loads saved settings, upgrading older versions (adaptive colour, font family, fixed language). */
+function loadSettings(): Settings {
+  const saved = read<Record<string, unknown>>(K.settings, {});
+  const { adaptive, fontFamily: _font, ...rest } = saved;
+  void _font;
+  const s = { ...defaultSettings(), ...rest } as Settings;
+  if (!('colorMode' in saved)) s.colorMode = adaptive ? 'weather' : 'seed' in saved ? 'custom' : 'auto';
+  if (!['system', 'en', 'vi'].includes(s.lang)) s.lang = 'system';
+  return s;
+}
+
 interface State {
   settings: Settings;
   places: Place[];
   activeId: string | null;
   homeId: string | null;
-  size: { w: number; h: number } | null;
+  size: WinSize | null;
   model: Weather | null;
   offline: boolean;
   loading: boolean;
@@ -54,16 +68,16 @@ interface State {
   removePlace: (id: string) => void;
   setActive: (id: string | null) => void;
   setHome: (id: string | null) => void;
-  saveSize: (s: { w: number; h: number }) => void;
+  saveSize: (s: WinSize) => void;
   patch: (p: Partial<Pick<State, 'model' | 'offline' | 'loading' | 'error'>>) => void;
 }
 
 export const useStore = create<State>((set, get) => ({
-  settings: { ...defaultSettings(), ...read<Partial<Settings>>(K.settings, {}) },
+  settings: loadSettings(),
   places: read<Place[]>(K.places, []),
   activeId: read<string | null>(K.active, null),
   homeId: read<string | null>(K.home, null),
-  size: read(K.size, null),
+  size: read<WinSize | null>(K.size, null),
   model: null,
   offline: false,
   loading: false,

@@ -643,7 +643,7 @@ pub struct SizeItem {
     size: u64,
 }
 
-/// Like `tree_size` but never follows links, so junction cycles cannot loop forever.
+/// Measures a folder tree without ever following links, so junction cycles cannot loop forever.
 fn plain_size(p: &Path) -> u64 {
     let Ok(md) = fs::symlink_metadata(p) else { return 0 };
     if md.file_type().is_symlink() {

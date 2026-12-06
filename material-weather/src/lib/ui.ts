@@ -36,6 +36,7 @@ export const ui = () => useUI.getState();
 export const askConfirm = (o: ConfirmOptions) => new Promise<boolean>((resolve) => useUI.getState().set({ confirm: { ...o, resolve } }));
 
 // ---- toasts ----------------------------------------------------------------
+// One toast at a time: a new one replaces the current one. Short by default, longer when it asks for action.
 export type ToastType = 'info' | 'success' | 'warning' | 'error';
 export interface ToastItem {
   id: number;
@@ -45,16 +46,18 @@ export interface ToastItem {
   action?: { label: string; run: () => void };
 }
 interface ToastState {
-  items: ToastItem[];
+  item: ToastItem | null;
   push: (t: Omit<ToastItem, 'id'>) => void;
   dismiss: (id: number) => void;
 }
 let seq = 1;
 export const useToasts = create<ToastState>((set) => ({
-  items: [],
-  push: (t) => set((s) => ({ items: [...s.items.filter((x) => x.message !== t.message).slice(-2), { ...t, id: seq++ }] })),
-  dismiss: (id) => set((s) => ({ items: s.items.filter((x) => x.id !== id) })),
+  item: null,
+  push: (t) => set({ item: { ...t, id: seq++ } }),
+  dismiss: (id) => set((s) => (s.item?.id === id ? { item: null } : s)),
 }));
+const DURATION: Record<ToastType, number> = { info: 2400, success: 2400, warning: 4000, error: 5000 };
 type Opts = { duration?: number; action?: ToastItem['action'] };
-const make = (type: ToastType) => (message: string, o: Opts = {}) => useToasts.getState().push({ type, message, duration: o.duration ?? 4200, action: o.action });
+const make = (type: ToastType) => (message: string, o: Opts = {}) =>
+  useToasts.getState().push({ type, message, duration: o.duration ?? (o.action ? 6000 : DURATION[type]), action: o.action });
 export const toast = { info: make('info'), success: make('success'), warning: make('warning'), error: make('error') };

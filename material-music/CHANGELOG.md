@@ -2,6 +2,25 @@
 
 All notable changes to Material Music. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-06
+
+### Removed
+- **Online music.** The app is now offline-only: the Discover page, YouTube Music search and streaming, the yt-dlp manager, the loopback proxy and the lyrics cache are gone. Online songs saved by older versions are cleaned from the library on first start. Lyrics lookup (LRCLIB) and ListenBrainz scrobbling remain as optional extras for local songs.
+
+### Added
+- **Material You**: use the device accent color as the theme color (Settings → Appearance).
+- **Resizable sidebar**: drag its edge (200–360 px), double-click to reset. The width is remembered.
+- **About** section in Settings with the author (minhtrong67) and the AI assistant (Claude Sonnet 5.5).
+- Complete icon set including `icon.icns`.
+
+### Changed
+- Settings are tidier: 15 theme colors plus a custom tile in two even rows, language is System / English / Tiếng Việt, and every title and description is shorter.
+- Toasts are shorter, appear only when an action has no visible result, disappear after 2.5–5 s and never repeat the same message.
+- Lower idle CPU: the playback timer runs only while music plays and the sleep timer only while one is set.
+
+### Fixed
+- Window state: position is applied before size (correct on mixed-DPI monitors), the geometry is saved when quitting from the tray, "Always maximized" and "Last size" are applied on the first launch, and leaving the mini player restores a maximized window.
+
 ## [1.5.0] - 2026-11-08
 
 ### Changed

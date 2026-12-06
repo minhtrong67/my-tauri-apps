@@ -1,11 +1,12 @@
-import { Check, Info, Keyboard, LocateFixed, MapPinOff, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Check, CloudSun, ExternalLink, Info, Keyboard, LocateFixed, MapPinOff, Scale, Sparkles, UserRound, X, type LucideIcon } from 'lucide-react';
 import { useT } from '../lib/i18n';
 import { useUI } from '../lib/ui';
 import { Dialog, DialogActions, DialogHeader } from './ui/Dialog';
 import { Btn } from './ui/Button';
 import { openExternal } from '../lib/window';
 import { cn } from './ui/cn';
-import { APP_VERSION } from '../lib/meta';
+import { AI_MODEL, APP_VERSION } from '../lib/meta';
 
 /* ---------- confirm dialog (label + icon + coloured action) ---------- */
 export function ConfirmHost() {
@@ -75,6 +76,16 @@ export function LocationDialog() {
 }
 
 /* ---------- about ---------- */
+function InfoRow({ icon: Icon, label, children, onClick }: { icon: LucideIcon; label: string; children: ReactNode; onClick?: () => void }) {
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag onClick={onClick} className={cn('flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left', onClick && 'ripple press-morph rounded-[20px] hover:bg-sc')}>
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary-container text-on-secondary-container"><Icon size={18} /></span>
+      <span className="flex-1 text-sm text-on-surface-variant">{label}</span>
+      <span className="flex items-center gap-1.5 font-semibold">{children}</span>
+    </Tag>
+  );
+}
 export function AboutDialog() {
   const open = useUI((s) => s.about);
   const set = useUI((s) => s.set);
@@ -82,16 +93,25 @@ export function AboutDialog() {
   const close = () => set({ about: false });
   return (
     <Dialog open={open} onClose={close} label={t('about.title')} className="max-w-[440px]">
-      <div className="flex flex-col items-center gap-2 px-7 pb-3 pt-9 text-center">
-        <img src="/logo.svg" width={96} height={96} alt="" className="animate-[float_4s_ease-in-out_infinite] rounded-[24px] shadow-e2" />
-        <h2 className="mt-2 text-3xl font-medium">{t('app.name')}</h2>
-        <div className="text-on-surface-variant">{t('about.version', { v: APP_VERSION })}</div>
-        <p className="text-on-surface-variant">{t('about.desc')}</p>
-        <div className="my-2 flex items-center gap-5">
-          <div className="flex flex-col items-center gap-1.5"><small className="text-on-surface-variant">{t('about.createdBy')}</small><span className="rounded-full bg-primary-container px-4 py-1 text-lg font-bold text-on-primary-container">minhtrong67</span></div>
-          <div className="flex flex-col items-center gap-1.5"><small className="text-on-surface-variant">{t('about.withAi')}</small><span className="rounded-full bg-gradient-to-r from-[#d97757] to-[#c15f3c] px-4 py-1 text-lg font-bold text-white">Claude</span></div>
+      <div className="dlg-scroll flex flex-col gap-3 overflow-y-auto p-4 pb-2">
+        <div className="relative flex flex-col items-center gap-1 overflow-hidden rounded-[28px] bg-primary-container px-6 pb-6 pt-8 text-center text-on-primary-container">
+          <span className="shape-flower absolute -left-10 -top-12 size-36 bg-primary/10" />
+          <span className="shape-cookie absolute -bottom-14 -right-10 size-40 bg-primary/10" />
+          <img src="/logo.svg" width={96} height={96} alt="" className="relative animate-[float_4s_ease-in-out_infinite] drop-shadow-lg" />
+          <h2 className="relative mt-2 text-3xl font-semibold tracking-tight">{t('app.name')}</h2>
+          <span className="relative mt-1 rounded-full bg-primary px-3 py-0.5 text-xs font-bold text-on-primary">{t('about.version', { v: APP_VERSION })}</span>
+          <p className="relative mt-2 max-w-72 text-sm opacity-85">{t('about.desc')}</p>
         </div>
-        <button className="text-sm text-primary underline-offset-2 hover:underline" onClick={() => void openExternal('https://open-meteo.com/')}>{t('about.data')}</button>
+        <div className="flex flex-col rounded-[28px] bg-sc-low p-1.5">
+          <InfoRow icon={UserRound} label={t('about.createdBy')}>minhtrong67</InfoRow>
+          <InfoRow icon={Sparkles} label={t('about.aiLabel')}>
+            <span className="rounded-full bg-gradient-to-r from-[#d97757] to-[#c15f3c] px-3 py-0.5 text-sm font-bold text-white">{AI_MODEL}</span>
+          </InfoRow>
+          <InfoRow icon={CloudSun} label={t('about.dataLabel')} onClick={() => void openExternal('https://open-meteo.com/')}>
+            Open-Meteo<ExternalLink size={14} className="text-on-surface-variant" />
+          </InfoRow>
+          <InfoRow icon={Scale} label={t('about.licenseLabel')}>MIT</InfoRow>
+        </div>
       </div>
       <DialogActions><Btn variant="filled" icon={Check} onClick={close} data-autofocus>{t('action.ok')}</Btn></DialogActions>
     </Dialog>

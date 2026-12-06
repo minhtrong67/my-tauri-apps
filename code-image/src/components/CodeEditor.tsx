@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState, type RefObject } from "react";
 import { useApp } from "../lib/store";
 import { useT } from "../lib/i18n";
-import { CODE_THEMES, FONTS, LANGUAGES, MONO_FALLBACK } from "../lib/constants";
+import { CODE_FONT, CODE_THEMES, LANGUAGES } from "../lib/constants";
 import { highlightCode } from "../lib/highlight";
 import { formatCode, normalize } from "../lib/format";
 import { themeVars } from "./CodeCanvas";
@@ -22,11 +22,10 @@ export function insertText(el: HTMLTextAreaElement, start: number, end: number, 
 /** A small real code editor: syntax colours, line numbers, current line, auto-indent, Tab / Shift+Tab, format on paste. */
 export function CodeEditor({ taRef, onFormat }: { taRef: RefObject<HTMLTextAreaElement>; onFormat: () => void }) {
   const t = useT();
-  const { code, language, themeId, fontId } = useApp((s) => s.design);
+  const { code, language, themeId } = useApp((s) => s.design);
   const formatOnPaste = useApp((s) => s.formatOnPaste);
   const setDesign = useApp((s) => s.setDesign);
   const theme = CODE_THEMES.find((x) => x.id === themeId) ?? CODE_THEMES[0];
-  const font = `${(FONTS.find((f) => f.id === fontId) ?? FONTS[0]).family}, ${MONO_FALLBACK}`;
   const [caret, setCaret] = useState({ ln: 1, col: 1 });
 
   const deferred = useDeferredValue(code);
@@ -81,7 +80,7 @@ export function CodeEditor({ taRef, onFormat }: { taRef: RefObject<HTMLTextAreaE
   };
 
   const digits = String(lineCount).length;
-  const mono = { fontFamily: font, fontSize: 13, lineHeight: `${LH}px`, fontVariantLigatures: "none", tabSize: 2 } as React.CSSProperties;
+  const mono = { fontFamily: CODE_FONT, fontSize: 13, lineHeight: `${LH}px`, fontVariantLigatures: "none", tabSize: 2 } as React.CSSProperties;
 
   return (
     <div className="flex min-h-[220px] flex-1 flex-col overflow-hidden rounded-m3 border border-outline-variant transition-colors duration-300"

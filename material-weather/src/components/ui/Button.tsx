@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { cn } from './cn';
 import { Tooltip } from './Tooltip';
 
@@ -16,10 +16,10 @@ const V: Record<Variant, string> = {
  * Material 3 Expressive button: pill shape that morphs to a rounded square while pressed (spring motion).
  * Dialog / sheet actions always combine an icon, a label and a colour.
  */
-export function Btn({ variant = 'filled', icon: Icon, children, className, ...p }: { variant?: Variant; icon?: LucideIcon } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Btn({ variant = 'filled', icon: Icon, busy, children, className, disabled, ...p }: { variant?: Variant; icon?: LucideIcon; busy?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button {...p} className={cn('ripple press-morph inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold active:scale-[0.97] active:rounded-xl', V[variant], className)}>
-      {Icon && <Icon size={18} strokeWidth={2.2} />}
+    <button {...p} disabled={disabled || busy} aria-busy={busy} className={cn('ripple press-morph inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold active:scale-[0.97] active:rounded-xl', V[variant], className)}>
+      {busy ? <LoaderCircle size={18} strokeWidth={2.2} className="animate-spin" /> : Icon && <Icon size={18} strokeWidth={2.2} />}
       {children}
     </button>
   );

@@ -36,7 +36,6 @@ const PLAN: Record<string, { parsers: [string, string[]][] }> = {
   yaml: { parsers: [["yaml", ["yaml"]]] },
 };
 
-export const canFormat = (lang: string) => lang in PLAN;
 
 /** Format code with Prettier when the language is supported, otherwise just clean it up. Never throws. */
 export async function formatCode(code: string, language: string): Promise<string> {

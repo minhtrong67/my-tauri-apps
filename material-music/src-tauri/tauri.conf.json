@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Material Music",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "identifier": "com.minhtrong67.material-music",
   "build": {
     "beforeDevCommand": "npm run vite:dev",
@@ -26,7 +26,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob: https:; media-src 'self' asset: http://asset.localhost blob: http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob:; media-src 'self' asset: http://asset.localhost blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "assetProtocol": {
         "enable": true,
         "scope": []
@@ -40,12 +40,14 @@
     ],
     "icon": [
       "icons/32x32.png",
+      "icons/64x64.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
+      "icons/icon.icns",
       "icons/icon.png",
       "icons/icon.ico"
     ],
-    "shortDescription": "Material Design 3 music player for Windows",
+    "shortDescription": "Offline music player with Material 3 Expressive design",
     "fileAssociations": [
       {
         "ext": [
@@ -76,7 +78,7 @@
         "installMode": "currentUser"
       }
     },
-    "longDescription": "A beautiful local music player with a Material Design 3 interface, English and Vietnamese UI, themes, equalizer, lyrics and playlists.",
+    "longDescription": "A fast, offline music player for your local library. Material 3 Expressive interface, Material You colors, equalizer, synced lyrics and playlists. English and Vietnamese.",
     "publisher": "minhtrong67",
     "category": "Music",
     "copyright": "Copyright (c) 2026 minhtrong67 - MIT License"

@@ -1,6 +1,5 @@
 #![allow(unused_imports)]
 mod lyrics;
-mod online;
 mod scan;
 mod state;
 mod system;
@@ -79,7 +78,6 @@ pub fn run() {
         })
         .setup(|app| {
             let handle = app.handle();
-            online::init(handle);
             // the asset protocol serves nothing by default: only the cover cache here, library folders as they are scanned / loaded
             if let Ok(dir) = app.path().app_cache_dir() {
                 let covers = dir.join("covers");
@@ -180,27 +178,27 @@ pub fn run() {
             system::allow_paths,
             system::set_media_keys,
             system::set_global_hotkeys,
+            system::get_system_accent,
             window::set_close_to_tray,
             window::set_window_tracking,
             window::set_start_mode,
             window::app_ready,
             window::set_tray_labels,
             lyrics::fetch_lyrics_online,
-            online::online_search,
-            online::online_resolve,
-            online::online_image,
-            online::online_ytdlp_configure,
-            online::online_ytdlp_status,
-            online::online_ytdlp_install,
-            online::online_ytdlp_remove,
-            online::lyrics_cache_get,
-            online::lyrics_cache_put,
-            online::lyrics_cache_clear,
             watch::watch_folders,
             scrobble::scrobble_now_playing,
             scrobble::scrobble_listen,
             scrobble::scrobble_validate
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start Material Music");
+        .build(tauri::generate_context!())
+        .expect("failed to build Material Music")
+        .run(|app, event| {
+            // quitting from the tray (or the OS) skips CloseRequested: save the window geometry here too
+            if let tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit = event {
+                if let Some(w) = app.get_webview_window("main") {
+                    remember_window(&w.as_ref().window(), true);
+                }
+                write_window_state(app);
+            }
+        });
 }

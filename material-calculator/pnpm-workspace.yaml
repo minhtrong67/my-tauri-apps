@@ -1,0 +1,10 @@
+# Single-package workspace. This file only exists to configure pnpm.
+packages:
+  - '.'
+
+# Let esbuild run its install script (Vite needs its native binary).
+# `allowBuilds` is read by pnpm 11+; `onlyBuiltDependencies` by pnpm 10.
+allowBuilds:
+  esbuild: true
+onlyBuiltDependencies:
+  - esbuild

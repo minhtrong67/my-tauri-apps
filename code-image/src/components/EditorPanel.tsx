@@ -34,6 +34,12 @@ export function EditorPanel() {
     if (out !== code) insertText(el, 0, el.value.length, out, (v) => setDesign({ code: v }));
   };
 
+  // Ready to paste: focus the editor when it is on screen.
+  useEffect(() => {
+    const el = ta.current;
+    if (el && el.offsetParent !== null) el.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     window.addEventListener("ci:open", open);
     return () => window.removeEventListener("ci:open", open);

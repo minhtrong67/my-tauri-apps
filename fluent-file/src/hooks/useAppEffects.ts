@@ -5,7 +5,7 @@ import { api, appWindow, IS_TAURI, listen, onFileDrop } from '../lib/api';
 import { applyTheme, AUTO_SEED, onSystemSchemeChange, setSystemAccent } from '../lib/theme';
 import { useSettings } from '../store/settings';
 import { t } from '../lib/i18n';
-import { newTab, onFileOp, refresh, runPaste, toggleTreeRefresh, useExplorer, openNewWindow } from '../store/explorer';
+import { type FileOpEvent, newTab, onFileOp, refresh, runPaste, toggleTreeRefresh, useExplorer, openNewWindow } from '../store/explorer';
 import { useUI, toast } from '../store/ui';
 import { isVirtual } from '../lib/paths';
 import { isNativeDragActive } from '../lib/nativeDrag';
@@ -99,7 +99,7 @@ export function useAppEffects() {
   // backend events
   useEffect(() => {
     const offs: (() => void)[] = [];
-    void listen<{ done: number; total: number; name: string }>('fileop', onFileOp).then((u) => offs.push(u));
+    void listen<FileOpEvent>('fileop', onFileOp).then((u) => offs.push(u));
     void listen<string | null>('open-path', (path) => { if (path) newTab(useExplorer.getState().activePane, path); }).then((u) => offs.push(u));
     void listen<{ id: PaneId; path: string }>('fs-changed', (p) => { void refresh(p.id); toggleTreeRefresh(p.path); }).then((u) => offs.push(u));
     void listen('tray-new-window', () => { void openNewWindow(useExplorer.getState().panes.a.path); }).then((u) => offs.push(u));
